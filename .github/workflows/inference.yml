@@ -62,7 +62,10 @@ jobs:
               if(!stages.hidden||!['Загрузка модели…','Подготовка фотографии…','Работа нейросети…','Формирование результата…'].every(s=>stages.events.some(e=>e.status===s&&e.visible)))throw Error('Progress stages invariant failed');
               console.log(status);
               await page.screenshot({path:'evidence/page.png',fullPage:true});
-              if(status!=='Готово ('+process.env.TEST_EP+' FP32)')throw Error(status);
+              if(status!=='Готово')throw Error(status);
+              const layout=await page.evaluate(()=>{const r=s=>document.querySelector(s).getBoundingClientRect();return {photoBottom:r('.views').bottom,optionsTop:r('.options').top,track:r('.track').width,fill:r('.track span').width,overlayHidden:document.querySelector('#overlay').hidden,state:document.querySelector('#activity').dataset.state};});
+              fs.writeFileSync('evidence/layout.json',JSON.stringify(layout,null,2));
+              if(layout.photoBottom>layout.optionsTop||Math.abs(layout.track-layout.fill)>1||!layout.overlayHidden||layout.state!=='done')throw Error('Final layout invariant failed');
               const stats=await page.evaluate(()=>{
                 const c=document.querySelector('#result'),o=document.querySelector('#original');
                 const a=c.getContext('2d').getImageData(0,0,c.width,c.height).data,b=o.getContext('2d').getImageData(0,0,o.width,o.height).data;
