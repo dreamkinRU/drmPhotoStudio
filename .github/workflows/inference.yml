@@ -31,7 +31,10 @@ jobs:
               page.on('console',m=>console.log('browser:',m.type(),m.text()));
               page.on('pageerror',e=>console.log('pageerror:',e.message));
               page.on('requestfailed',r=>console.log('requestfailed:',r.url(),r.failure()));
-              await page.goto('http://localhost:8765/');
+              await page.goto('http://localhost:8765/?ep=wasm');
+              const gpu=await page.evaluate(async()=>({available:!!(navigator.gpu&&await navigator.gpu.requestAdapter().catch(()=>null))}));
+              fs.writeFileSync('evidence/gpu.json',JSON.stringify(gpu,null,2));
+              console.log('GPU probe',gpu);
               await page.locator('#photo').setInputFiles('evidence/input.jpg');
               await page.locator('#run').click();
               const start=Date.now();
@@ -58,25 +61,6 @@ jobs:
           })().catch(e=>{console.error(e);process.exitCode=1});
           JS
           node acceptance.cjs
-      - name: Native ONNX differential diagnosis
-        if: failure()
-        run: |
-          python -m pip install onnxruntime pillow numpy huggingface_hub
-          python - <<'PY' | tee evidence/native-diagnosis.txt
-          import onnxruntime as ort, numpy as np
-          from huggingface_hub import hf_hub_download
-          from PIL import Image
-          p=hf_hub_download("onnx-community/BiRefNet_lite-ONNX","onnx/model.onnx")
-          opts=ort.SessionOptions()
-          opts.intra_op_num_threads=1
-          session=ort.InferenceSession(p,opts,providers=["CPUExecutionProvider"])
-          print("inputs",[(i.name,i.shape,i.type) for i in session.get_inputs()],flush=True)
-          print("outputs",[(i.name,i.shape,i.type) for i in session.get_outputs()],flush=True)
-          x=np.asarray(Image.open("evidence/input.jpg").convert("RGB").resize((1024,1024)),dtype=np.float32)/255
-          x=((x-np.array([.485,.456,.406],dtype=np.float32))/np.array([.229,.224,.225],dtype=np.float32)).transpose(2,0,1)[None]
-          y=session.run(None,{"input_image":x})
-          print("native output",[(a.shape,str(a.dtype),float(a.min()),float(a.max()),bool(np.isfinite(a).all())) for a in y],flush=True)
-          PY
       - uses: actions/upload-artifact@v4
         if: always()
         with:
