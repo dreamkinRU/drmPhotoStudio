@@ -1,19 +1,33 @@
-name: Release v0.1
+name: Release v0.1.1
 on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/release.yml']
   workflow_dispatch:
 permissions:
   contents: write
+  actions: read
+concurrency:
+  group: release-v0.1.1
+  cancel-in-progress: false
 jobs:
   release:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TARGET: 650d29c8faef0e32411674d558fee0afa235b8ad
     steps:
-      - uses: actions/checkout@v4
-      - name: Require successful Pages and browser CI for this commit
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Verify accepted commit and publish
         run: |
+          set -euo pipefail
           for workflow in pages.yml inference.yml; do
-            gh run list --workflow "$workflow" --commit "$GITHUB_SHA" --event push --json conclusion --jq 'any(.[]; .conclusion == "success")' | grep -qx true
+            gh run list --workflow "$workflow" --commit "$TARGET" --event push --json conclusion --jq 'any(.[]; .conclusion == "success")' | grep -qx true
           done
-          gh release create v0.1.0 --target "$GITHUB_SHA" --title "drmPhotoStudio v0.1.0" --notes "Stable WASM background removal. WebGPU is experimental. Hair detail and physical mobile devices are not fully validated."
+          if gh release view v0.1.1 >/dev/null 2>&1; then
+            test "$(gh api "repos/$GH_REPO/git/ref/tags/v0.1.1" --jq .object.sha)" = "$TARGET"
+            exit 0
+          fi
+          gh release create v0.1.1 --target "$TARGET" --title "drmPhotoStudio v0.1.1" --notes "Stable WASM background removal, mobile layout and processing indicator. Browser acceptance passed. WebGPU remains experimental; physical mobile devices are not fully validated."
+          test "$(gh api "repos/$GH_REPO/git/ref/tags/v0.1.1" --jq .object.sha)" = "$TARGET"
