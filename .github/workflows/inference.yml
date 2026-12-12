@@ -6,7 +6,13 @@ on:
 permissions:
   contents: read
 jobs:
-  wasm:
+  browser:
+    strategy:
+      fail-fast: false
+      matrix:
+        ep: [wasm, webgpu]
+    env:
+      TEST_EP: ${{ matrix.ep }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -25,16 +31,17 @@ jobs:
           const {chromium}=require('playwright');
           const fs=require('node:fs');
           (async()=>{
-            const browser=await chromium.launch();
+            const browser=await chromium.launch({args:process.env.TEST_EP==='webgpu'?['--enable-unsafe-webgpu','--use-angle=swiftshader','--enable-unsafe-swiftshader']:[]});
             try {
               const page=await browser.newPage({viewport:{width:390,height:844},acceptDownloads:true});
               page.on('console',m=>console.log('browser:',m.type(),m.text()));
               page.on('pageerror',e=>console.log('pageerror:',e.message));
               page.on('requestfailed',r=>console.log('requestfailed:',r.url(),r.failure()));
-              await page.goto('http://localhost:8765/?ep=wasm');
+              await page.goto('http://localhost:8765/?ep='+process.env.TEST_EP+'');
               const gpu=await page.evaluate(async()=>({available:!!(navigator.gpu&&await navigator.gpu.requestAdapter().catch(()=>null))}));
               fs.writeFileSync('evidence/gpu.json',JSON.stringify(gpu,null,2));
               console.log('GPU probe',gpu);
+              if(process.env.TEST_EP==='webgpu'&&!gpu.available)throw Error('WebGPU adapter unavailable');
               await page.locator('#photo').setInputFiles('evidence/input.jpg');
               await page.locator('#run').click();
               const start=Date.now();
@@ -42,7 +49,7 @@ jobs:
               const status=await page.locator('#status').textContent();
               console.log(status);
               await page.screenshot({path:'evidence/page.png',fullPage:true});
-              if(!status.startsWith('Готово'))throw Error(status);
+              if(status!=='Готово ('+process.env.TEST_EP+' FP32)')throw Error(status);
               const stats=await page.evaluate(()=>{
                 const c=document.querySelector('#result'),o=document.querySelector('#original');
                 const a=c.getContext('2d').getImageData(0,0,c.width,c.height).data,b=o.getContext('2d').getImageData(0,0,o.width,o.height).data;
@@ -64,5 +71,5 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: inference-evidence
+          name: inference-evidence-${{ matrix.ep }}
           path: evidence/
