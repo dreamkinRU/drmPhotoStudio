@@ -1,19 +1,23 @@
 let engine;
+let storageWarning='';
+const warn=e=>{storageWarning='Модель не сохранена: браузер ограничивает хранилище';console.warn('Model storage:',String(e));postMessage({storageWarning})};
+function db(){return new Promise((resolve,reject)=>{const r=indexedDB.open('drmPhotoStudio-models',1);r.onupgradeneeded=()=>r.result.createObjectStore('weights');r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);r.onblocked=()=>reject(Error('Storage blocked'))})}
+async function stored(url,blob){const d=await db();try{return await new Promise((resolve,reject)=>{const t=d.transaction('weights',blob?'readwrite':'readonly'),s=t.objectStore('weights'),r=blob?s.put(blob,url):s.get(url);t.oncomplete=()=>resolve(r.result);t.onerror=()=>reject(t.error);t.onabort=()=>reject(t.error)})}finally{d.close()}}
 const send=(status,percent=null)=>postMessage({status,percent});
 async function weights(url){
-  let cache;try{cache=await caches.open('drmPhotoStudio-model-v1')}catch{}
-  let response=await cache?.match(url);
-  if(response){send('Загрузка модели из кэша…');return response.arrayBuffer()}
+  let cache,response;try{cache=await caches.open('drmPhotoStudio-model-v1');response=await cache.match(url);if(response){const bytes=await response.arrayBuffer();send('Загрузка модели из кэша…');return bytes}}catch(e){console.warn('Cache read failed',String(e))}
+  try{const blob=await stored(url);if(blob){const bytes=await blob.arrayBuffer();send('Загрузка модели из кэша…');return bytes}}catch(e){console.warn('IndexedDB read failed',String(e))}
   send('Скачивание модели…');
   response=await fetch(url);if(!response.ok)throw Error('Model HTTP '+response.status);
   const total=Number(response.headers.get('content-length'))||0;
   const reader=response.body.getReader(),chunks=[];let loaded=0;
   for(;;){const {done,value}=await reader.read();if(done)break;chunks.push(value);loaded+=value.byteLength;send('Скачивание модели…',total?Math.min(100,Math.floor(loaded/total*100)):null)}
-  const blob=new Blob(chunks);try{await cache?.put(url,new Response(blob))}catch(e){console.warn('Cache write failed',String(e))}
+  const blob=new Blob(chunks);try{if(!cache)throw Error('Cache unavailable');await cache.put(url,new Response(blob));if(!(await cache.match(url)))throw Error('Cache verification failed')}catch(e){try{await stored(url,blob);if(!(await stored(url)))throw Error('IndexedDB verification failed')}catch(f){warn(f)}}
   return blob.arrayBuffer();
 }
 self.onmessage=async({data:{mode,size,pixels}})=>{
  try{
+  storageWarning='';
   if(!engine||engine.mode!==mode||engine.size!==size){
    if(engine)await engine.session.release();engine=null;
    const ort=await import(mode==='webgpu'?'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/ort.webgpu.min.mjs':'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/ort.min.mjs');
@@ -22,7 +26,7 @@ self.onmessage=async({data:{mode,size,pixels}})=>{
    send('Загрузка модели в память…');
    const session=await ort.InferenceSession.create(bytes,{executionProviders:mode==='webgpu'?['webgpu','wasm']:['wasm'],enableCpuMemArena:false,enableMemPattern:false});
    engine={ort,session,mode,size};
-  }
+  }else{send('Модель уже в памяти…')}
   send('Подготовка фотографии…');
   const plane=size*size,input=new Float32Array(plane*3),mean=[.485,.456,.406],std=[.229,.224,.225];
   for(let i=0;i<plane;i++)for(let c=0;c<3;c++)input[c*plane+i]=(pixels[i*4+c]/255-mean[c])/std[c];

@@ -1,7 +1,7 @@
 name: Real browser inference
 on:
   push:
-    branches: [main, feature/v0.1.2]
+    branches: [main, feature/v0.1.2, feature/v0.1.3]
   workflow_dispatch:
     inputs:
       experimental_webgpu:
@@ -88,16 +88,47 @@ jobs:
               const responsiveness={samples:heartbeat.length,maxGapMs:Math.max(0,...heartbeat)};
               fs.writeFileSync('evidence/responsiveness.json',JSON.stringify(responsiveness,null,2));
               if(heartbeat.length<2||responsiveness.maxGapMs>500)throw Error('Inference UI heartbeat invariant failed');
-              await page.reload();
-              await page.locator('#photo').setInputFiles('evidence/input.jpg');
-              await page.evaluate(()=>{window.cacheStages=[];new MutationObserver(()=>window.cacheStages.push(document.querySelector('#status').textContent)).observe(document.querySelector('#status'),{childList:true,subtree:true,characterData:true})});
+              await page.close();
+              const reopened=await context.newPage();
+              await reopened.goto('http://localhost:8765/?ep='+process.env.TEST_EP);
+              await reopened.locator('#photo').setInputFiles('evidence/input.jpg');
+              await reopened.evaluate(()=>{window.cacheStages=[];new MutationObserver(()=>window.cacheStages.push(document.querySelector('#status').textContent)).observe(document.querySelector('#status'),{childList:true,subtree:true,characterData:true})});
               await context.route('**/birefnet_lite_*_fp16w.onnx',route=>route.abort());
-              await page.locator('#run').click();
-              await page.waitForFunction(()=>/^(Готово|Ошибка:)/.test(document.querySelector('#status').textContent),null,{timeout:720000});
-              const warm=await page.evaluate(()=>({status:document.querySelector('#status').textContent,stages:window.cacheStages}));
+              await reopened.locator('#run').click();
+              await reopened.waitForFunction(()=>/^(Готово|Ошибка:)/.test(document.querySelector('#status').textContent),null,{timeout:720000});
+              const warm=await reopened.evaluate(()=>({status:document.querySelector('#status').textContent,stages:window.cacheStages}));
               fs.writeFileSync('evidence/cache.json',JSON.stringify(warm,null,2));
               fs.writeFileSync('evidence/benchmark.json',JSON.stringify({provider:process.env.TEST_EP,size:512,timings,softwareGpu:process.env.TEST_EP==='webgpu'},null,2));
               if(warm.status!=='Готово'||!warm.stages.includes('Загрузка модели из кэша…')||warm.stages.includes('Скачивание модели…'))throw Error('Persistent cache invariant failed');
+              await context.close();
+              for(const both of [false,true]){
+                const fault=await browser.newContext();
+                await fault.route('**/inference-worker.js',async route=>{
+                  const response=await route.fetch();
+                  const injection="Object.defineProperty(self,'caches',{get(){throw Error('Injected CacheStorage failure')}});"+(both?"Object.defineProperty(self,'indexedDB',{get(){throw Error('Injected IndexedDB failure')}});":"");
+                  await route.fulfill({response,body:injection+await response.text()});
+                });
+                const p=await fault.newPage();
+                await p.goto('http://localhost:8765/?ep='+process.env.TEST_EP);
+                await p.locator('#photo').setInputFiles('evidence/input.jpg');
+                await p.locator('#run').click();
+                await p.waitForFunction(()=>/^(Готово|Ошибка:)/.test(document.querySelector('#status').textContent),null,{timeout:180000});
+                if(await p.locator('#status').textContent()!=='Готово')throw Error('Storage failure prevented inference');
+                const hint=await p.locator('#hint').textContent();
+                if(both!==hint.includes('Модель не сохранена'))throw Error('Storage warning invariant failed');
+                if(!both){
+                  await p.close();
+                  const q=await fault.newPage();
+                  await fault.route('**/birefnet_lite_*_fp16w.onnx',route=>route.abort());
+                  await q.goto('http://localhost:8765/?ep='+process.env.TEST_EP);
+                  await q.locator('#photo').setInputFiles('evidence/input.jpg');
+                  await q.locator('#run').click();
+                  await q.waitForFunction(()=>/^(Готово|Ошибка:)/.test(document.querySelector('#status').textContent),null,{timeout:180000});
+                  if(await q.locator('#status').textContent()!=='Готово')throw Error('IndexedDB fallback reopen failed');
+                }
+                console.log('Storage fault regression PASS',both?'both unavailable':'IndexedDB fallback');
+                await fault.close();
+              }
             }finally{await browser.close()}
           })().catch(e=>{console.error(e);process.exitCode=1});
           JS
