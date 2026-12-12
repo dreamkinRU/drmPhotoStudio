@@ -1,0 +1,35 @@
+name: Real portrait WASM quality
+on:
+  push:
+    branches: [feature/v0.2.0]
+    paths: ['tools/real_fixtures.py','tools/real_wasm.cjs','.github/workflows/real-quality.yml']
+permissions:
+  contents: read
+jobs:
+  quality:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        size: [512,768]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: pip install datasets==3.6.0 pillow==11.3.0
+      - run: python tools/real_fixtures.py
+      - run: npm install --no-save playwright@1.52.0 && npx playwright install --with-deps chromium
+      - run: |
+          python -m http.server 8765 &
+          sleep 2
+          SIZE=${{ matrix.size }} node tools/real_wasm.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: real-quality-${{ matrix.size }}
+          path: real-fixtures/metrics.json

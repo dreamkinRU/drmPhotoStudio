@@ -2,6 +2,7 @@ name: Quality benchmark
 on:
   push:
     branches: [feature/v0.2.0]
+    paths: ['tools/quality_benchmark.py','.github/workflows/quality.yml']
   workflow_dispatch:
 permissions:
   contents: read
