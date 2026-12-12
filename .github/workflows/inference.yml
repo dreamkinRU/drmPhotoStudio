@@ -1,0 +1,65 @@
+name: Real browser inference
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  wasm:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          npm install --no-save playwright@1.55.0
+          npx playwright install --with-deps chromium
+          mkdir -p evidence
+          curl --fail --location --retry 2 https://raw.githubusercontent.com/opencv/opencv/4.10.0/samples/data/messi5.jpg -o evidence/input.jpg
+      - run: |
+          python -m http.server 8765 > /tmp/photo-http.log 2>&1 &
+          cat > acceptance.cjs <<'JS'
+          const {chromium}=require('playwright');
+          const fs=require('node:fs');
+          (async()=>{
+            const browser=await chromium.launch();
+            try {
+              const page=await browser.newPage({viewport:{width:390,height:844},acceptDownloads:true});
+              page.on('console',m=>console.log('browser:',m.type(),m.text()));
+              page.on('pageerror',e=>console.log('pageerror:',e.message));
+              page.on('requestfailed',r=>console.log('requestfailed:',r.url(),r.failure()));
+              await page.goto('http://localhost:8765/');
+              await page.locator('#photo').setInputFiles('evidence/input.jpg');
+              await page.locator('#run').click();
+              const start=Date.now();
+              await page.waitForFunction(()=>/^(Готово|Ошибка:)/.test(document.querySelector('#status').textContent),null,{timeout:720000});
+              const status=await page.locator('#status').textContent();
+              console.log(status);
+              await page.screenshot({path:'evidence/page.png',fullPage:true});
+              if(!status.startsWith('Готово'))throw Error(status);
+              const stats=await page.evaluate(()=>{
+                const c=document.querySelector('#result'),o=document.querySelector('#original');
+                const a=c.getContext('2d').getImageData(0,0,c.width,c.height).data,b=o.getContext('2d').getImageData(0,0,o.width,o.height).data;
+                let clear=0,opaque=0,partial=0,changedOpaque=0;
+                for(let i=0;i<a.length;i+=4){if(a[i+3]<=5)clear++;else if(a[i+3]>=250)opaque++;else partial++;if(a[i+3]===255&&(a[i]!==b[i]||a[i+1]!==b[i+1]||a[i+2]!==b[i+2]))changedOpaque++;}
+                return {width:c.width,height:c.height,clear,opaque,partial,changedOpaque};
+              });
+              stats.elapsedMs=Date.now()-start;
+              fs.writeFileSync('evidence/stats.json',JSON.stringify(stats,null,2));
+              console.log(stats);
+              const download=page.waitForEvent('download');
+              await page.locator('#save').click();
+              await (await download).saveAs('evidence/result.png');
+              if(!stats.clear||!stats.opaque||stats.changedOpaque)throw Error('Mask or opaque pixel invariant failed');
+            }finally{await browser.close()}
+          })().catch(e=>{console.error(e);process.exitCode=1});
+          JS
+          node acceptance.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: inference-evidence
+          path: evidence/
