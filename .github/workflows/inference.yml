@@ -1,7 +1,7 @@
 name: Real browser inference
 on:
   push:
-    branches: [main, feature/v0.1.2, feature/v0.1.3]
+    branches: [main, feature/v0.1.2, feature/v0.1.3, feature/v0.2.0]
   workflow_dispatch:
     inputs:
       experimental_webgpu:
@@ -16,10 +16,12 @@ jobs:
       fail-fast: false
       matrix:
         ep: ${{ fromJSON((inputs.experimental_webgpu || github.ref_name == 'feature/v0.1.2') && '["wasm","webgpu"]' || '["wasm"]') }}
+        size: [512, 768]
     env:
+      TEST_SIZE: ${{ matrix.size }}
       TEST_EP: ${{ matrix.ep }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -50,6 +52,7 @@ jobs:
               fs.writeFileSync('evidence/gpu.json',JSON.stringify(gpu,null,2));
               console.log('GPU probe',gpu);
               if(process.env.TEST_EP==='webgpu'&&!gpu.available)throw Error('WebGPU adapter unavailable');
+              await page.locator('#quality').selectOption(process.env.TEST_SIZE);
               await page.locator('#photo').setInputFiles('evidence/input.jpg');
               await page.evaluate(()=>{window.stageEvidence=[];const s=document.querySelector('#status'),p=document.querySelector('#progress');new MutationObserver(()=>window.stageEvidence.push({status:s.textContent,visible:!p.hidden})).observe(s,{childList:true,subtree:true,characterData:true});});
               await page.evaluate(()=>{window.heartbeat=[];let last=performance.now();setInterval(()=>{const now=performance.now();if(document.querySelector('#status').textContent==='Работа нейросети…')window.heartbeat.push(now-last);last=now},50)});
@@ -91,6 +94,7 @@ jobs:
               await page.close();
               const reopened=await context.newPage();
               await reopened.goto('http://localhost:8765/?ep='+process.env.TEST_EP);
+              await reopened.locator('#quality').selectOption(process.env.TEST_SIZE);
               await reopened.locator('#photo').setInputFiles('evidence/input.jpg');
               await reopened.evaluate(()=>{window.cacheStages=[];new MutationObserver(()=>window.cacheStages.push(document.querySelector('#status').textContent)).observe(document.querySelector('#status'),{childList:true,subtree:true,characterData:true})});
               await context.route('**/birefnet_lite_*_fp16w.onnx',route=>route.abort());
@@ -98,7 +102,7 @@ jobs:
               await reopened.waitForFunction(()=>/^(Готово|Ошибка:)/.test(document.querySelector('#status').textContent),null,{timeout:720000});
               const warm=await reopened.evaluate(()=>({status:document.querySelector('#status').textContent,stages:window.cacheStages}));
               fs.writeFileSync('evidence/cache.json',JSON.stringify(warm,null,2));
-              fs.writeFileSync('evidence/benchmark.json',JSON.stringify({provider:process.env.TEST_EP,size:512,timings,softwareGpu:process.env.TEST_EP==='webgpu'},null,2));
+              fs.writeFileSync('evidence/benchmark.json',JSON.stringify({provider:process.env.TEST_EP,size:Number(process.env.TEST_SIZE),timings,softwareGpu:process.env.TEST_EP==='webgpu'},null,2));
               if(warm.status!=='Готово'||!warm.stages.includes('Загрузка модели из кэша…')||warm.stages.includes('Скачивание модели…'))throw Error('Persistent cache invariant failed');
               await context.close();
               for(const both of [false,true]){
@@ -110,6 +114,7 @@ jobs:
                 });
                 const p=await fault.newPage();
                 await p.goto('http://localhost:8765/?ep='+process.env.TEST_EP);
+                await p.locator('#quality').selectOption(process.env.TEST_SIZE);
                 await p.locator('#photo').setInputFiles('evidence/input.jpg');
                 await p.locator('#run').click();
                 await p.waitForFunction(()=>/^(Готово|Ошибка:)/.test(document.querySelector('#status').textContent),null,{timeout:180000});
@@ -121,6 +126,7 @@ jobs:
                   const q=await fault.newPage();
                   await fault.route('**/birefnet_lite_*_fp16w.onnx',route=>route.abort());
                   await q.goto('http://localhost:8765/?ep='+process.env.TEST_EP);
+                  await q.locator('#quality').selectOption(process.env.TEST_SIZE);
                   await q.locator('#photo').setInputFiles('evidence/input.jpg');
                   await q.locator('#run').click();
                   await q.waitForFunction(()=>/^(Готово|Ошибка:)/.test(document.querySelector('#status').textContent),null,{timeout:180000});
@@ -136,5 +142,5 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: inference-evidence-${{ matrix.ep }}
+          name: inference-evidence-${{ matrix.ep }}-${{ matrix.size }}
           path: evidence/
