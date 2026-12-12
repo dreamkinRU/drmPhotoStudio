@@ -48,10 +48,14 @@ jobs:
               console.log('GPU probe',gpu);
               if(process.env.TEST_EP==='webgpu'&&!gpu.available)throw Error('WebGPU adapter unavailable');
               await page.locator('#photo').setInputFiles('evidence/input.jpg');
+              await page.evaluate(()=>{window.stageEvidence=[];const s=document.querySelector('#status'),p=document.querySelector('#progress');new MutationObserver(()=>window.stageEvidence.push({status:s.textContent,visible:!p.hidden})).observe(s,{childList:true,subtree:true,characterData:true});});
               await page.locator('#run').click();
               const start=Date.now();
               await page.waitForFunction(()=>/^(Готово|Ошибка:)/.test(document.querySelector('#status').textContent),null,{timeout:720000});
               const status=await page.locator('#status').textContent();
+              const stages=await page.evaluate(()=>({events:window.stageEvidence,hidden:document.querySelector('#progress').hidden}));
+              fs.writeFileSync('evidence/progress.json',JSON.stringify(stages,null,2));
+              if(!stages.hidden||!['Загрузка модели…','Подготовка фотографии…','Работа нейросети…','Формирование результата…'].every(s=>stages.events.some(e=>e.status===s&&e.visible)))throw Error('Progress stages invariant failed');
               console.log(status);
               await page.screenshot({path:'evidence/page.png',fullPage:true});
               if(status!=='Готово ('+process.env.TEST_EP+' FP32)')throw Error(status);
