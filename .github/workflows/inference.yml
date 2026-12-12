@@ -1,7 +1,7 @@
 name: Real browser inference
 on:
   push:
-    branches: [main]
+    branches: [main, feature/v0.1.2]
   workflow_dispatch:
     inputs:
       experimental_webgpu:
@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        ep: ${{ fromJSON(inputs.experimental_webgpu && '["wasm","webgpu"]' || '["wasm"]') }}
+        ep: ${{ fromJSON((inputs.experimental_webgpu || github.ref_name == 'feature/v0.1.2') && '["wasm","webgpu"]' || '["wasm"]') }}
     env:
       TEST_EP: ${{ matrix.ep }}
     runs-on: ubuntu-24.04
@@ -38,7 +38,10 @@ jobs:
           (async()=>{
             const browser=await chromium.launch({args:process.env.TEST_EP==='webgpu'?['--enable-unsafe-webgpu','--use-angle=swiftshader','--enable-unsafe-swiftshader']:[]});
             try {
-              const page=await browser.newPage({viewport:{width:390,height:844},acceptDownloads:true});
+              const context=await browser.newContext({viewport:{width:390,height:844},acceptDownloads:true});
+              const page=await context.newPage();
+              const timings=[];
+              page.on('console',m=>{if(m.text().startsWith('Completed engine'))timings.push(m.text())});
               page.on('console',m=>console.log('browser:',m.type(),m.text()));
               page.on('pageerror',e=>console.log('pageerror:',e.message));
               page.on('requestfailed',r=>console.log('requestfailed:',r.url(),r.failure()));
@@ -49,6 +52,7 @@ jobs:
               if(process.env.TEST_EP==='webgpu'&&!gpu.available)throw Error('WebGPU adapter unavailable');
               await page.locator('#photo').setInputFiles('evidence/input.jpg');
               await page.evaluate(()=>{window.stageEvidence=[];const s=document.querySelector('#status'),p=document.querySelector('#progress');new MutationObserver(()=>window.stageEvidence.push({status:s.textContent,visible:!p.hidden})).observe(s,{childList:true,subtree:true,characterData:true});});
+              await page.evaluate(()=>{window.heartbeat=[];let last=performance.now();setInterval(()=>{const now=performance.now();if(document.querySelector('#status').textContent==='Работа нейросети…')window.heartbeat.push(now-last);last=now},50)});
               await page.locator('#run').click();
               await page.locator('#overlay').waitFor({state:'visible'});
               const visible=await page.locator('#activity').boundingBox();
@@ -59,7 +63,7 @@ jobs:
               const status=await page.locator('#status').textContent();
               const stages=await page.evaluate(()=>({events:window.stageEvidence,hidden:document.querySelector('#progress').hidden}));
               fs.writeFileSync('evidence/progress.json',JSON.stringify(stages,null,2));
-              if(!stages.hidden||!['Загрузка модели…','Подготовка фотографии…','Работа нейросети…','Формирование результата…'].every(s=>stages.events.some(e=>e.status===s&&e.visible)))throw Error('Progress stages invariant failed');
+              if(!stages.hidden||!['Загрузка модели в память…','Подготовка фотографии…','Работа нейросети…','Формирование результата…'].every(s=>stages.events.some(e=>e.status===s&&e.visible)))throw Error('Progress stages invariant failed');
               console.log(status);
               await page.screenshot({path:'evidence/page.png',fullPage:true});
               if(status!=='Готово')throw Error(status);
@@ -80,6 +84,20 @@ jobs:
               await page.locator('#save').click();
               await (await download).saveAs('evidence/result.png');
               if(!stats.clear||!stats.opaque||stats.changedOpaque)throw Error('Mask or opaque pixel invariant failed');
+              const heartbeat=await page.evaluate(()=>window.heartbeat);
+              const responsiveness={samples:heartbeat.length,maxGapMs:Math.max(0,...heartbeat)};
+              fs.writeFileSync('evidence/responsiveness.json',JSON.stringify(responsiveness,null,2));
+              if(heartbeat.length<2||responsiveness.maxGapMs>500)throw Error('Inference UI heartbeat invariant failed');
+              await page.reload();
+              await page.locator('#photo').setInputFiles('evidence/input.jpg');
+              await page.evaluate(()=>{window.cacheStages=[];new MutationObserver(()=>window.cacheStages.push(document.querySelector('#status').textContent)).observe(document.querySelector('#status'),{childList:true,subtree:true,characterData:true})});
+              await context.route('**/birefnet_lite_*_fp16w.onnx',route=>route.abort());
+              await page.locator('#run').click();
+              await page.waitForFunction(()=>/^(Готово|Ошибка:)/.test(document.querySelector('#status').textContent),null,{timeout:720000});
+              const warm=await page.evaluate(()=>({status:document.querySelector('#status').textContent,stages:window.cacheStages}));
+              fs.writeFileSync('evidence/cache.json',JSON.stringify(warm,null,2));
+              fs.writeFileSync('evidence/benchmark.json',JSON.stringify({provider:process.env.TEST_EP,size:512,timings,softwareGpu:process.env.TEST_EP==='webgpu'},null,2));
+              if(warm.status!=='Готово'||!warm.stages.includes('Загрузка модели из кэша…')||warm.stages.includes('Скачивание модели…'))throw Error('Persistent cache invariant failed');
             }finally{await browser.close()}
           })().catch(e=>{console.error(e);process.exitCode=1});
           JS

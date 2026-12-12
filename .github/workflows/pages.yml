@@ -23,7 +23,7 @@ jobs:
           node --check /tmp/app.mjs
       - run: |
           mkdir -p dist
-          cp index.html dist/
+          cp index.html inference-worker.js dist/
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
