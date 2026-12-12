@@ -1,4 +1,4 @@
-name: Release v0.2.0
+name: Release v0.3.0
 on:
   push:
     branches: [main]
@@ -8,7 +8,7 @@ permissions:
   contents: write
   actions: read
 concurrency:
-  group: release-v0.2.0
+  group: release-v0.3.0
   cancel-in-progress: false
 jobs:
   release:
@@ -17,7 +17,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
-      TARGET: 65f15740cdc05541d7dab7dc8282ecc2f156bc03
+      TARGET: 4c25907ef06fa86ccf70b4e2a42f0756e149c64b
     steps:
       - name: Verify accepted commit and publish
         env:
@@ -31,11 +31,11 @@ jobs:
               sleep 10
             done
           done
-          if gh release view v0.2.0 >/dev/null 2>&1; then
-            test "$(gh api "repos/$GH_REPO/git/ref/tags/v0.2.0" --jq .object.sha)" = "$TARGET"
+          if gh release view v0.3.0 >/dev/null 2>&1; then
+            test "$(gh api "repos/$GH_REPO/git/ref/tags/v0.3.0" --jq .object.sha)" = "$TARGET"
             exit 0
           fi
           export GH_TOKEN="$RELEASE_TOKEN"
           test -n "$GH_TOKEN" || { echo "Release secret missing"; exit 1; }
-          gh release create v0.2.0 --target "$TARGET" --title "drmPhotoStudio v0.2.0" --notes "Optional higher-quality WASM 768 mode; fast WASM 512 remains default. Both modes passed browser PNG, cache and mobile viewport acceptance. Physical mobile 768 performance not validated. Experimental refinement and dehalo excluded."
-          test "$(gh api "repos/$GH_REPO/git/ref/tags/v0.2.0" --jq .object.sha)" = "$TARGET"
+          gh release create v0.3.0 --target "$TARGET" --title "drmPhotoStudio v0.3.0" --notes "Sixteen local studio backgrounds: eight solid colors and eight radial gradients. Both WASM quality modes passed palette, PNG, transparency restoration and cache acceptance. No repeated inference on background changes."
+          test "$(gh api "repos/$GH_REPO/git/ref/tags/v0.3.0" --jq .object.sha)" = "$TARGET"
