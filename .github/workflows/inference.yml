@@ -1,7 +1,7 @@
 name: Real browser inference
 on:
   push:
-    branches: [main, feature/v0.1.2, feature/v0.1.3, feature/v0.2.0]
+    branches: [main, feature/v0.1.2, feature/v0.1.3, feature/v0.2.0, feature/v0.3.0]
   workflow_dispatch:
     inputs:
       experimental_webgpu:
@@ -87,6 +87,10 @@ jobs:
               await page.locator('#save').click();
               await (await download).saveAs('evidence/result.png');
               if(!stats.clear||!stats.opaque||stats.changedOpaque)throw Error('Mask or opaque pixel invariant failed');
+              const palette=await page.evaluate(()=>{const c=document.querySelector('#result'),ctx=c.getContext('2d'),before=ctx.getImageData(0,0,c.width,c.height).data,buttons=[...document.querySelectorAll('#palette button')],seen=new Set();if(buttons.length!==16)throw Error('Palette count');for(const b of buttons){b.click();const a=ctx.getImageData(0,0,c.width,c.height).data;let hash=2166136261;for(let i=0;i<a.length;i+=4){if(a[i+3]!==255)throw Error('Background not opaque');if(before[i+3]===255&&(a[i]!==before[i]||a[i+1]!==before[i+1]||a[i+2]!==before[i+2]))throw Error('Foreground changed');for(let j=0;j<3;j++)hash=Math.imul(hash^a[i+j],16777619)}seen.add(hash);if(b.getAttribute('aria-pressed')!=='true')throw Error('Selection state')}if(seen.size!==16)throw Error('Duplicate backgrounds');return {count:buttons.length,distinct:seen.size}});
+              const bgDownload=page.waitForEvent('download');await page.locator('#save').click();await (await bgDownload).saveAs('evidence/background.png');
+              await page.locator('#transparent').check();const restoredDownload=page.waitForEvent('download');await page.locator('#save').click();await (await restoredDownload).saveAs('evidence/restored.png');
+              if(!fs.readFileSync('evidence/result.png').equals(fs.readFileSync('evidence/restored.png')))throw Error('Transparent result changed');if(timings.length!==1)throw Error('Unexpected repeated inference');console.log('Palette PASS',palette);fs.writeFileSync('evidence/palette.json',JSON.stringify(palette));
               const heartbeat=await page.evaluate(()=>window.heartbeat);
               const responsiveness={samples:heartbeat.length,maxGapMs:Math.max(0,...heartbeat)};
               fs.writeFileSync('evidence/responsiveness.json',JSON.stringify(responsiveness,null,2));
