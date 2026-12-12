@@ -1,7 +1,7 @@
 name: Real browser inference
 on:
   push:
-    branches: [main, feature/v0.1.2]
+    branches: [main, feature/v0.1.2, feature/v0.1.3]
   workflow_dispatch:
     inputs:
       experimental_webgpu:
@@ -88,13 +88,15 @@ jobs:
               const responsiveness={samples:heartbeat.length,maxGapMs:Math.max(0,...heartbeat)};
               fs.writeFileSync('evidence/responsiveness.json',JSON.stringify(responsiveness,null,2));
               if(heartbeat.length<2||responsiveness.maxGapMs>500)throw Error('Inference UI heartbeat invariant failed');
-              await page.reload();
-              await page.locator('#photo').setInputFiles('evidence/input.jpg');
-              await page.evaluate(()=>{window.cacheStages=[];new MutationObserver(()=>window.cacheStages.push(document.querySelector('#status').textContent)).observe(document.querySelector('#status'),{childList:true,subtree:true,characterData:true})});
+              await page.close();
+              const reopened=await context.newPage();
+              await reopened.goto('http://localhost:8765/?ep='+process.env.TEST_EP);
+              await reopened.locator('#photo').setInputFiles('evidence/input.jpg');
+              await reopened.evaluate(()=>{window.cacheStages=[];new MutationObserver(()=>window.cacheStages.push(document.querySelector('#status').textContent)).observe(document.querySelector('#status'),{childList:true,subtree:true,characterData:true})});
               await context.route('**/birefnet_lite_*_fp16w.onnx',route=>route.abort());
-              await page.locator('#run').click();
-              await page.waitForFunction(()=>/^(Готово|Ошибка:)/.test(document.querySelector('#status').textContent),null,{timeout:720000});
-              const warm=await page.evaluate(()=>({status:document.querySelector('#status').textContent,stages:window.cacheStages}));
+              await reopened.locator('#run').click();
+              await reopened.waitForFunction(()=>/^(Готово|Ошибка:)/.test(document.querySelector('#status').textContent),null,{timeout:720000});
+              const warm=await reopened.evaluate(()=>({status:document.querySelector('#status').textContent,stages:window.cacheStages}));
               fs.writeFileSync('evidence/cache.json',JSON.stringify(warm,null,2));
               fs.writeFileSync('evidence/benchmark.json',JSON.stringify({provider:process.env.TEST_EP,size:512,timings,softwareGpu:process.env.TEST_EP==='webgpu'},null,2));
               if(warm.status!=='Готово'||!warm.stages.includes('Загрузка модели из кэша…')||warm.stages.includes('Скачивание модели…'))throw Error('Persistent cache invariant failed');
