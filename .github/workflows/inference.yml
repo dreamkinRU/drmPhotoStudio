@@ -3,6 +3,11 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      experimental_webgpu:
+        description: Test experimental WebGPU via SwiftShader
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -10,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        ep: [wasm, webgpu]
+        ep: ${{ fromJSON(inputs.experimental_webgpu && '["wasm","webgpu"]' || '["wasm"]') }}
     env:
       TEST_EP: ${{ matrix.ep }}
     runs-on: ubuntu-24.04

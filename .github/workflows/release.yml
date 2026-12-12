@@ -1,0 +1,19 @@
+name: Release v0.1
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Require successful Pages and browser CI for this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for workflow in pages.yml inference.yml; do
+            gh run list --workflow "$workflow" --commit "$GITHUB_SHA" --event push --json conclusion --jq 'any(.[]; .conclusion == "success")' | grep -qx true
+          done
+          gh release create v0.1.0 --target "$GITHUB_SHA" --title "drmPhotoStudio v0.1.0" --notes "Stable WASM background removal. WebGPU is experimental. Hair detail and physical mobile devices are not fully validated."
