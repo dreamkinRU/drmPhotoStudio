@@ -1,0 +1,31 @@
+name: Quality refinement ablation
+on:
+  push:
+    branches: [feature/v0.2.0]
+    paths: ['tools/quality_refinement.py','tools/test_quality_refinement.py','.github/workflows/refinement.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  ablation:
+    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        size: [512,768,1024]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install numpy==2.2.6 pillow==11.3.0 scipy==1.15.3
+      - uses: actions/download-artifact@v4
+        with:
+          name: quality-${{ matrix.size }}
+          run-id: 49023929735
+          github-token: ${{ github.token }}
+          path: quality-evidence
+      - run: python tools/test_quality_refinement.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: refinement-${{ matrix.size }}
+          path: quality-evidence
