@@ -1,4 +1,4 @@
-name: Release v0.1.1
+name: Release v0.1.2
 on:
   push:
     branches: [main]
@@ -8,28 +8,34 @@ permissions:
   contents: write
   actions: read
 concurrency:
-  group: release-v0.1.1
+  group: release-v0.1.2
   cancel-in-progress: false
 jobs:
   release:
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 15
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
-      TARGET: 650d29c8faef0e32411674d558fee0afa235b8ad
+      TARGET: a65a532c227e565bf32ab8f173a5c105c0074fdb
     steps:
       - name: Verify accepted commit and publish
+        env:
+          RELEASE_TOKEN: ${{ secrets.DRM_RELEASE_TOKEN }}
         run: |
           set -euo pipefail
           for workflow in pages.yml inference.yml; do
-            gh run list --workflow "$workflow" --commit "$TARGET" --event push --json conclusion --jq 'any(.[]; .conclusion == "success")' | grep -qx true
+            for attempt in $(seq 1 60); do
+              if gh run list --workflow "$workflow" --commit "$TARGET" --event push --json conclusion --jq 'any(.[]; .conclusion == "success")' | grep -qx true; then break; fi
+              test "$attempt" -lt 60 || exit 1
+              sleep 10
+            done
           done
-          if gh release view v0.1.1 >/dev/null 2>&1; then
-            test "$(gh api "repos/$GH_REPO/git/ref/tags/v0.1.1" --jq .object.sha)" = "$TARGET"
+          if gh release view v0.1.2 >/dev/null 2>&1; then
+            test "$(gh api "repos/$GH_REPO/git/ref/tags/v0.1.2" --jq .object.sha)" = "$TARGET"
             exit 0
           fi
-          export GH_TOKEN="${{ secrets.DRM_RELEASE_TOKEN }}"
+          export GH_TOKEN="$RELEASE_TOKEN"
           test -n "$GH_TOKEN" || { echo "Release secret missing"; exit 1; }
-          gh release create v0.1.1 --target "$TARGET" --title "drmPhotoStudio v0.1.1" --notes "Stable WASM background removal, mobile layout and processing indicator. Browser acceptance passed. WebGPU remains experimental; physical mobile devices are not fully validated."
-          test "$(gh api "repos/$GH_REPO/git/ref/tags/v0.1.1" --jq .object.sha)" = "$TARGET"
+          gh release create v0.1.2 --target "$TARGET" --title "drmPhotoStudio v0.1.2" --notes "Stable WASM background removal with persistent model cache and worker-based inference. Browser cache and responsiveness acceptance passed. WebGPU remains experimental; physical mobile devices are not fully validated."
+          test "$(gh api "repos/$GH_REPO/git/ref/tags/v0.1.2" --jq .object.sha)" = "$TARGET"
