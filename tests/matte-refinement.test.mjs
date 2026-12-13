@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+import {refineMatte} from '../matte-refinement.mjs';
+const rgba=new Uint8ClampedArray([255,255,255,255, 150,150,150,255, 20,20,20,255]);
+const mask=new Uint8Array([0,128,255]);
+const out=refineMatte(rgba,mask,3,1);
+assert.equal(out[3],0);assert.deepEqual([...out.slice(8)],[20,20,20,255]);
+assert.ok(out[4]<150);assert.ok(out[7]>=128);
+assert.equal(rgba[4],150);
+const hair=refineMatte(new Uint8ClampedArray([100,80,60,255]),new Uint8Array([50]),1,1);
+assert.deepEqual([...hair],[100,80,60,50]);
+const transparent=refineMatte(new Uint8ClampedArray([10,20,30,100]),new Uint8Array([128]),1,1);
+assert.deepEqual([...transparent],[10,20,30,50]);
+console.log('Matte regression assertions passed');
