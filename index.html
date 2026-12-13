@@ -42,6 +42,33 @@ function inferWorker(mode,size){
   worker.postMessage({mode,size,pixels},[pixels.buffer]);
  });
 }
+function refineHair(data,mask,w,h){
+ const n=w*h,alpha=new Uint8Array(n),rgb=new Uint8ClampedArray(data);
+ for(let i=0;i<n;i++)alpha[i]=mask[4*i];
+ for(let i=0;i<n;i++){
+  const a=alpha[i],k=4*i;if(a===0||a===255||rgb[k+3]!==255)continue;
+  const x=i%w,y=Math.floor(i/w);let fg=-1,bg=-1,fd=26,bd=26;
+  for(let dy=-5;dy<=5;dy++)for(let dx=-5;dx<=5;dx++){
+   const d=dx*dx+dy*dy;if(d>25||x+dx<0||x+dx>=w||y+dy<0||y+dy>=h)continue;
+   const j=i+dy*w+dx;if(rgb[j*4+3]!==255)continue;
+   if(alpha[j]>=253&&d<fd){fg=j*4;fd=d}
+   if(alpha[j]<=2&&d<bd){bg=j*4;bd=d}
+  }
+  if(fg<0||bg<0)continue;
+  let dot=0,norm=0;for(let c=0;c<3;c++){const v=rgb[fg+c]-rgb[bg+c];dot+=(rgb[k+c]-rgb[bg+c])*v;norm+=v*v}
+  if(norm<3600)continue;
+  const p=a/255,estimate=Math.max(0,Math.min(1,dot/norm));let residual=0;
+  for(let c=0;c<3;c++)residual+=(rgb[k+c]-rgb[bg+c]-estimate*(rgb[fg+c]-rgb[bg+c]))**2;
+  if(residual>900||Math.abs(estimate-p)>.25)continue;
+  const q=Math.max(1/255,Math.min(254/255,p+.35*(estimate-p)));
+  data[k+3]=Math.round(255*q);
+  if(q<.35)continue;
+  let before=0,after=0;const recovered=[];
+  for(let c=0;c<3;c++){const v=Math.max(0,Math.min(255,(rgb[k+c]-(1-q)*rgb[bg+c])/q));recovered.push(v);before+=(rgb[k+c]-rgb[fg+c])**2;after+=(v-rgb[fg+c])**2}
+  if(after<before)for(let c=0;c<3;c++)data[k+c]=rgb[k+c]+.5*(recovered[c]-rgb[k+c]);
+ }
+ for(let i=0;i<n;i++){const k=i*4;if(data[k+3]===rgb[k+3])data[k+3]=Math.round(rgb[k+3]*alpha[i]/255)}
+}
 function applyMatte(values,size){
   const plane=size*size,png=new Uint8ClampedArray(plane*4);
   for(let i=0;i<plane;i++){
@@ -55,7 +82,7 @@ function applyMatte(values,size){
   const rc=resized.getContext('2d',{willReadFrequently:true});rc.imageSmoothingEnabled=true;rc.imageSmoothingQuality='high';rc.drawImage(mask,0,0,resized.width,resized.height);
   const alphaBytes=rc.getImageData(0,0,resized.width,resized.height).data;
   const pixels=ctx.getImageData(0,0,original.width,original.height);
-  for(let i=0;i<original.width*original.height;i++)pixels.data[4*i+3]=Math.round(pixels.data[4*i+3]*alphaBytes[i*4]/255);
+  const started=performance.now();refineHair(pixels.data,alphaBytes,original.width,original.height);console.info('Hair refinement ms',performance.now()-started);
   cut.getContext('2d').putImageData(pixels,0,0);ready=true;render();$('save').disabled=false;
 }
 $('run').onclick=async()=>{
