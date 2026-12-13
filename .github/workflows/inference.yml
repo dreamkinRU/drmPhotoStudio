@@ -1,7 +1,7 @@
 name: Real browser inference
 on:
   push:
-    branches: [main, feature/v0.1.2, feature/v0.1.3, feature/v0.2.0, feature/v0.3.0]
+    branches: [main, feature/v0.1.2, feature/v0.1.3, feature/v0.2.0, feature/v0.3.0, feature/v0.4.0]
   workflow_dispatch:
     inputs:
       experimental_webgpu:
@@ -91,6 +91,7 @@ jobs:
               const bgDownload=page.waitForEvent('download');await page.locator('#save').click();await (await bgDownload).saveAs('evidence/background.png');
               await page.locator('#transparent').check();const restoredDownload=page.waitForEvent('download');await page.locator('#save').click();await (await restoredDownload).saveAs('evidence/restored.png');
               if(!fs.readFileSync('evidence/result.png').equals(fs.readFileSync('evidence/restored.png')))throw Error('Transparent result changed');if(timings.length!==1)throw Error('Unexpected repeated inference');console.log('Palette PASS',palette);fs.writeFileSync('evidence/palette.json',JSON.stringify(palette));
+              const real=await page.evaluate(async()=>{const c=document.querySelector('#result'),$=id=>document.getElementById(id);const tick=()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));$('palette').querySelector('[data-preset="9"]').click();const baseline=c.toDataURL(),original=$('original').toDataURL();$('real').checked=true;$('real').dispatchEvent(new Event('input'));await tick();const changed=c.toDataURL();if(changed===baseline)throw Error('PhotoReal no effect');$('shadowType').value='cast';$('shadowType').dispatchEvent(new Event('input'));await tick();$('transparent').click();if(c.toDataURL()!==baseline&&$('original').toDataURL()!==original)throw Error('Original changed');$('transparent').click();$('resetReal').click();if(c.toDataURL()!==baseline||$('original').toDataURL()!==original)throw Error('PhotoReal not reversible');return {changed:true,reversible:true}});if(timings.length!==1)throw Error('PhotoReal repeated inference');console.log('PhotoReal PASS',real);fs.writeFileSync('evidence/photoreal.json',JSON.stringify(real));
               const heartbeat=await page.evaluate(()=>window.heartbeat);
               const responsiveness={samples:heartbeat.length,maxGapMs:Math.max(0,...heartbeat)};
               fs.writeFileSync('evidence/responsiveness.json',JSON.stringify(responsiveness,null,2));
