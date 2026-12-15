@@ -109,14 +109,43 @@ const fs=require('node:fs');
   out.data[k+3]=0;candidatePixels.data[k]=255;candidatePixels.data[k+1]=20;candidatePixels.data[k+2]=20;candidatePixels.data[k+3]=255;
   debug.changed++;if(hh[i])debug.highHairChanged++;if(!near[i])debug.outsideHairChanged++;
  }
+ // RGB-only experiment against the actual existing C matte, not the raw A mask.
+ const {removeHairSpill}=await import('/matte-refinement.mjs');
+ const current=await load('/evidence/'+name+'-C.png');
+ ctx.clearRect(0,0,w,h);ctx.drawImage(current,0,0,w,h);
+ const before=ctx.getImageData(0,0,w,h),after=new ImageData(new Uint8ClampedArray(before.data),w,h);
+ const dt=performance.now();let rgbChanged=0,alphaChanged=0;
+ const radius=Math.min(32,Math.max(8,Math.round(Math.max(w,h)/80)));
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+  const i=y*w+x,k=4*i,a=before.data[k+3];
+  if(!near[i]||a<8||a>=250)continue;
+  let f=-1,b=-1,fd=Infinity,bd=Infinity;
+  for(let dy=-radius;dy<=radius;dy+=2)for(let dx=-radius;dx<=radius;dx+=2){
+   const xx=x+dx,yy=y+dy;if(xx<0||xx>=w||yy<0||yy>=h)continue;
+   const j=yy*w+xx,z=4*j,d=dx*dx+dy*dy;
+   if(before.data[z+3]>=250&&hp[z]>180&&d<fd){f=z;fd=d;}
+   if(before.data[z+3]<=5&&d<bd){b=z;bd=d;}
+  }
+  if(f<0||b<0)continue;
+  const v=Array.from(before.data.slice(k,k+3)),fg=Array.from(rgb.data.slice(f,f+3)),bg=Array.from(rgb.data.slice(b,b+3));
+  const recovered=removeHairSpill(v,fg,bg);
+  for(let c=0;c<3;c++)after.data[k+c]=recovered[c];
+  if(v.some((v,c)=>v!==after.data[k+c]))rgbChanged++;
+ }
+ for(let i=0;i<n;i++)if(before.data[4*i+3]!==after.data[4*i+3])alphaChanged++;
+ if(alphaChanged)throw Error('RGB-only alpha invariant');
+ const dehaloMetrics={rgbChanged,alphaChanged,ms:performance.now()-dt};
  const changed=debug.changed;
  const refineMs=performance.now()-start;
  const png=(data,black=false)=>{ctx.clearRect(0,0,w,h);ctx.putImageData(data,0,0);if(black){ctx.globalCompositeOperation='destination-over';ctx.fillStyle='black';ctx.fillRect(0,0,w,h);ctx.globalCompositeOperation='source-over';}return canvas.toDataURL('image/png').split(',')[1]};
- records.push({name,w,h,inferenceMs,refineMs,changed,debug,roiEvidence,roiGlobal400,roiLocal400,roiOriginal400,baseBlack:png(rgba,true),hybridBlack:png(out,true),hybrid:png(out),candidateMap:png(candidatePixels),hairMask:hc.toDataURL('image/png').split(',')[1]});
+ const dehaloBefore=png(before,true),dehaloAfter=png(after,true),dehaloTransparent=png(after);
+ const cropBlack=data=>{png(data,true);roi.getContext('2d').drawImage(canvas,x0,y0,rw,rh,0,0,rw,rh);return zoomPng(roi);};
+ const dehaloBefore400=cropBlack(before),dehaloAfter400=cropBlack(after);
+ records.push({dehaloMetrics,dehaloBefore,dehaloAfter,dehaloTransparent,dehaloBefore400,dehaloAfter400,name,w,h,inferenceMs,refineMs,changed,debug,roiEvidence,roiGlobal400,roiLocal400,roiOriginal400,baseBlack:png(rgba,true),hybridBlack:png(out,true),hybrid:png(out),candidateMap:png(candidatePixels),hairMask:hc.toDataURL('image/png').split(',')[1]});
  }
  segmenter.close();return {initMs,labels,records,heapBytes:performance.memory?.usedJSHeapSize??null};
  });
- for(const r of results.records)for(const key of ['baseBlack','hybridBlack','hybrid','candidateMap','hairMask','roiGlobal400','roiLocal400','roiOriginal400']){fs.writeFileSync('evidence/hybrid/'+r.name+'-'+key+'.png',Buffer.from(r[key],'base64'));delete r[key];}
+ for(const r of results.records)for(const key of ['baseBlack','hybridBlack','hybrid','candidateMap','hairMask','roiGlobal400','roiLocal400','roiOriginal400','dehaloBefore','dehaloAfter','dehaloTransparent','dehaloBefore400','dehaloAfter400']){fs.writeFileSync('evidence/hybrid/'+r.name+'-'+key+'.png',Buffer.from(r[key],'base64'));delete r[key];}
  fs.writeFileSync('evidence/hybrid/metrics.json',JSON.stringify({...results,platform:'Linux Chromium mobile viewport; not physical phone',weightsBytes:fs.statSync('evidence/hybrid/hair.tflite').size},null,2));
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1});
