@@ -19,6 +19,7 @@ jobs:
           mkdir -p evidence
           set -o pipefail
           node tests/matte-refinement.test.mjs | tee evidence/synthetic-timing.txt
+          node --check tests/hybrid-hair.cjs
       - uses: actions/cache@v4
         with:
           path: |
