@@ -45,7 +45,7 @@ const fs=require('node:fs');
  }
  // V2 diagnostic: square-dilate only confidently recognized hair.
  // It is a visual hypothesis, not a production alpha solution.
- const n=w*h,hh=new Uint8Array(n),horizontal=new Uint8Array(n),near=new Uint8Array(n);
+ const hh=new Uint8Array(n),horizontal=new Uint8Array(n),near=new Uint8Array(n);
  for(let i=0;i<n;i++)hh[i]=hp[4*i]>180?1:0;
  for(let y=0;y<h;y++){
   let last=-2*r;for(let x=0;x<w;x++){let i=y*w+x;if(hh[i])last=x;if(x-last<=r)horizontal[i]=1;}
