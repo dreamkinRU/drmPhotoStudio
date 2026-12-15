@@ -1,7 +1,7 @@
 name: Real browser inference
 on:
   push:
-    branches: [main, feature/v0.1.2, feature/v0.1.3, feature/v0.2.0, feature/v0.3.0]
+    branches: [main, feature/v0.1.2, feature/v0.1.3, feature/v0.2.0, feature/v0.3.0, feature/v0.4.0, release/v0.4.0-integration]
   workflow_dispatch:
     inputs:
       experimental_webgpu:
@@ -32,6 +32,8 @@ jobs:
           npx playwright install --with-deps chromium
           mkdir -p evidence
           curl --fail --location --retry 2 https://raw.githubusercontent.com/opencv/opencv/4.10.0/samples/data/messi5.jpg -o evidence/input.jpg
+          curl --fail --location --retry 2 https://raw.githubusercontent.com/opencv/opencv/4.10.0/samples/data/lena.jpg -o evidence/portrait.jpg
+          curl --fail --location --retry 2 https://raw.githubusercontent.com/opencv/opencv/4.10.0/samples/data/fruits.jpg -o evidence/object.jpg
       - run: |
           python -m http.server 8765 > /tmp/photo-http.log 2>&1 &
           cat > acceptance.cjs <<'JS'
@@ -91,10 +93,20 @@ jobs:
               const bgDownload=page.waitForEvent('download');await page.locator('#save').click();await (await bgDownload).saveAs('evidence/background.png');
               await page.locator('#transparent').check();const restoredDownload=page.waitForEvent('download');await page.locator('#save').click();await (await restoredDownload).saveAs('evidence/restored.png');
               if(!fs.readFileSync('evidence/result.png').equals(fs.readFileSync('evidence/restored.png')))throw Error('Transparent result changed');if(timings.length!==1)throw Error('Unexpected repeated inference');console.log('Palette PASS',palette);fs.writeFileSync('evidence/palette.json',JSON.stringify(palette));
+              const real=await page.evaluate(async()=>{const c=document.querySelector('#result'),$=id=>document.getElementById(id);const tick=()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));const transparent=c.toDataURL(),original=$('original').toDataURL();$('palette').querySelector('[data-preset="9"]').click();const baseline=c.toDataURL();$('real').checked=true;$('real').dispatchEvent(new Event('input'));await tick();const changed=c.toDataURL();if(changed===baseline)throw Error('PhotoReal no effect');$('shadowType').value='cast';$('shadowType').dispatchEvent(new Event('input'));await tick();const cast=c.toDataURL();$('shadowType').value='contact';$('shadowType').dispatchEvent(new Event('input'));await tick();const contact=c.toDataURL();$('transparent').click();if(c.toDataURL()!==transparent||$('original').toDataURL()!==original)throw Error('Transparent or original changed');$('transparent').click();$('resetReal').click();if(c.toDataURL()!==baseline||$('original').toDataURL()!==original)throw Error('PhotoReal not reversible');return {baseline,changed,cast,contact}});if(timings.length!==1)throw Error('PhotoReal repeated inference');for(const [name,url] of Object.entries(real))fs.writeFileSync('evidence/photoreal-'+name+'.png',Buffer.from(url.split(',')[1],'base64'));console.log('PhotoReal PASS', {changed:true,reversible:true,transparent:true});
               const heartbeat=await page.evaluate(()=>window.heartbeat);
               const responsiveness={samples:heartbeat.length,maxGapMs:Math.max(0,...heartbeat)};
               fs.writeFileSync('evidence/responsiveness.json',JSON.stringify(responsiveness,null,2));
               if(heartbeat.length<2||responsiveness.maxGapMs>500)throw Error('Inference UI heartbeat invariant failed');
+              for(const fixture of ['portrait','object']){
+                await page.locator('#photo').setInputFiles('evidence/'+fixture+'.jpg');
+                await page.locator('#run').click();
+                await page.waitForFunction(()=>/^(Готово|Ошибка:)/.test(document.querySelector('#status').textContent),null,{timeout:720000});
+                if(await page.locator('#status').textContent()!=='Готово')throw Error('Fixture inference failed '+fixture);
+                const images=await page.evaluate(async fixture=>{const $=id=>document.getElementById(id),c=$('result'),tick=()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));$('resetReal').click();if(!$('transparent').checked)$('transparent').click();const transparent=c.toDataURL();$('palette').querySelector('[data-preset="9"]').click();const baseline=c.toDataURL();$('real').checked=true;$('real').dispatchEvent(new Event('input'));await tick();const light=c.toDataURL();$('shadowType').value='contact';$('shadowType').dispatchEvent(new Event('input'));await tick();const contact=c.toDataURL();$('shadowType').value='cast';$('shadowType').dispatchEvent(new Event('input'));await tick();const cast=c.toDataURL();$('transparent').click();if(c.toDataURL()!==transparent)throw Error('Fixture transparency changed');$('resetReal').click();return {transparent,baseline,light,contact,cast}},fixture);
+                for(const [name,url] of Object.entries(images))fs.writeFileSync('evidence/'+fixture+'-'+name+'.png',Buffer.from(url.split(',')[1],'base64'));
+                console.log('PhotoReal fixture',fixture,{lightChanged:images.light!==images.baseline,contactChanged:images.contact!==images.light,castChanged:images.cast!==images.light});
+              }
               await page.close();
               const reopened=await context.newPage();
               await reopened.goto('http://localhost:8765/?ep='+process.env.TEST_EP);

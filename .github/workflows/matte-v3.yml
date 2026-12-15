@@ -1,0 +1,38 @@
+name: Adaptive Edge v3 acceptance
+on:
+  push:
+    branches: [feature/adaptive-matte-20261213, release/v0.4.0-integration]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  matte:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Synthetic matte regressions
+        run: node tests/matte-refinement.test.mjs
+      - name: Install browser
+        run: |
+          npm install --no-save playwright@1.55.0
+          npx playwright install --with-deps chromium
+      - name: Get public test fixtures and pinned previous matte
+        run: |
+          mkdir -p evidence
+          curl --fail --location --retry 2 https://raw.githubusercontent.com/opencv/opencv/4.10.0/samples/data/lena.jpg -o evidence/portrait.jpg
+          curl --fail --location --retry 2 https://raw.githubusercontent.com/opencv/opencv/4.10.0/samples/data/fruits.jpg -o evidence/object.jpg
+          curl --fail --location --retry 2 https://raw.githubusercontent.com/dreamkinRU/drmPhotoStudio/5cf11b931cbbf9e0f3f2a6164c0861b1f439d44d/matte-refinement.mjs -o tests/matte-v1.mjs
+      - name: A/B/C real photo inference
+        run: |
+          python3 -m http.server 8765 --bind 127.0.0.1 > /tmp/photostudio-http.log 2>&1 &
+          node tests/matte-abc.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: adaptive-edge-v3-abc
+          path: evidence/
+          if-no-files-found: warn
