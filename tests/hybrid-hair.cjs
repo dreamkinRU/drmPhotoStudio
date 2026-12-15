@@ -24,6 +24,28 @@ const fs=require('node:fs');
  const hc=document.createElement('canvas');hc.width=mw;hc.height=mh;const hx=hc.getContext('2d'),hd=hx.createImageData(mw,mh);
  for(let i=0;i<prob.length;i++){hd.data[4*i]=hd.data[4*i+1]=hd.data[4*i+2]=Math.round(255*prob[i]);hd.data[4*i+3]=255;}hx.putImageData(hd,0,0);seg.close();
  ctx.clearRect(0,0,w,h);ctx.drawImage(hc,0,0,w,h);const hp=ctx.getImageData(0,0,w,h).data;
+ // ROI experiment: use the existing confident hair extent, padded by 20%.
+ let x0=w,y0=h,x1=-1,y1=-1;
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(hp[4*(y*w+x)]>180){x0=Math.min(x0,x);y0=Math.min(y0,y);x1=Math.max(x1,x);y1=Math.max(y1,y);}
+ if(x1<x0)throw Error('No confident hair ROI');
+ const pad=Math.ceil(Math.max(x1-x0+1,y1-y0+1)*.2);
+ x0=Math.max(0,x0-pad);y0=Math.max(0,y0-pad);x1=Math.min(w-1,x1+pad);y1=Math.min(h-1,y1+pad);
+ const rw=x1-x0+1,rh=y1-y0+1,roi=document.createElement('canvas');roi.width=rw;roi.height=rh;
+ const rc=roi.getContext('2d');rc.putImageData(rgb,-x0,-y0);
+ const rt=performance.now(),rs=segmenter.segment(roi),roiMs=performance.now()-rt;
+ const rm=rs.confidenceMasks[hairIndex],rp=rm.getAsFloat32Array(),rmw=rm.width,rmh=rm.height;
+ const native=document.createElement('canvas');native.width=rmw;native.height=rmh;
+ const nc=native.getContext('2d'),nd=nc.createImageData(rmw,rmh);
+ for(let j=0;j<rp.length;j++){nd.data[4*j]=nd.data[4*j+1]=nd.data[4*j+2]=Math.round(255*rp[j]);nd.data[4*j+3]=255;}
+ nc.putImageData(nd,0,0);rs.close();
+ const local=document.createElement('canvas');local.width=rw;local.height=rh;const lc=local.getContext('2d');lc.drawImage(native,0,0,rw,rh);
+ const lp=lc.getImageData(0,0,rw,rh).data;
+ let abs=0,down=0,up=0;for(let y=0;y<rh;y++)for(let x=0;x<rw;x++){const d=lp[4*(y*rw+x)]-hp[4*((y+y0)*w+x+x0)];abs+=Math.abs(d);if(d<0)down++;if(d>0)up++;}
+ const globalCrop=document.createElement('canvas');globalCrop.width=rw;globalCrop.height=rh;globalCrop.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(hp),w,h),-x0,-y0);
+ const zoom=document.createElement('canvas');zoom.width=rw*4;zoom.height=rh*4;const zc=zoom.getContext('2d');zc.imageSmoothingEnabled=false;
+ const zoomPng=c=>{zc.drawImage(c,0,0,zoom.width,zoom.height);return zoom.toDataURL('image/png').split(',')[1]};
+ const roiEvidence={globalOutput:[mw,mh],localOutput:[rmw,rmh],roi:{x:x0,y:y0,width:rw,height:rh},roiMs,meanAbsoluteProbabilityDifference:abs/(rw*rh*255),lower:down,higher:up};
+ const roiGlobal400=zoomPng(globalCrop),roiLocal400=zoomPng(local),roiOriginal400=zoomPng(roi);
  const out=new ImageData(new Uint8ClampedArray(rgba.data),w,h),start=performance.now();
  // Evidence only: first count which original v1 guard blocks candidates.
  // This pipeline does not change application sources.
@@ -90,11 +112,11 @@ const fs=require('node:fs');
  const changed=debug.changed;
  const refineMs=performance.now()-start;
  const png=(data,black=false)=>{ctx.clearRect(0,0,w,h);ctx.putImageData(data,0,0);if(black){ctx.globalCompositeOperation='destination-over';ctx.fillStyle='black';ctx.fillRect(0,0,w,h);ctx.globalCompositeOperation='source-over';}return canvas.toDataURL('image/png').split(',')[1]};
- records.push({name,w,h,inferenceMs,refineMs,changed,debug,baseBlack:png(rgba,true),hybridBlack:png(out,true),hybrid:png(out),candidateMap:png(candidatePixels),hairMask:hc.toDataURL('image/png').split(',')[1]});
+ records.push({name,w,h,inferenceMs,refineMs,changed,debug,roiEvidence,roiGlobal400,roiLocal400,roiOriginal400,baseBlack:png(rgba,true),hybridBlack:png(out,true),hybrid:png(out),candidateMap:png(candidatePixels),hairMask:hc.toDataURL('image/png').split(',')[1]});
  }
  segmenter.close();return {initMs,labels,records,heapBytes:performance.memory?.usedJSHeapSize??null};
  });
- for(const r of results.records)for(const key of ['baseBlack','hybridBlack','hybrid','candidateMap','hairMask']){fs.writeFileSync('evidence/hybrid/'+r.name+'-'+key+'.png',Buffer.from(r[key],'base64'));delete r[key];}
+ for(const r of results.records)for(const key of ['baseBlack','hybridBlack','hybrid','candidateMap','hairMask','roiGlobal400','roiLocal400','roiOriginal400']){fs.writeFileSync('evidence/hybrid/'+r.name+'-'+key+'.png',Buffer.from(r[key],'base64'));delete r[key];}
  fs.writeFileSync('evidence/hybrid/metrics.json',JSON.stringify({...results,platform:'Linux Chromium mobile viewport; not physical phone',weightsBytes:fs.statSync('evidence/hybrid/hair.tflite').size},null,2));
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1});
