@@ -1,0 +1,66 @@
+name: Hybrid hair browser experiment
+on:
+  push:
+    branches: [feature/hair-matting-v4-speed]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  matte:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - name: Synthetic matte regressions
+        run: |
+          mkdir -p evidence
+          set -o pipefail
+          node tests/matte-refinement.test.mjs | tee evidence/synthetic-timing.txt
+          node --check tests/hybrid-hair.cjs
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.npm
+            ~/.cache/ms-playwright
+          key: playwright-shell-v1-${{ runner.os }}-${{ runner.arch }}-ubuntu24-1.55.0
+      - name: Install browser
+        run: |
+          mkdir -p evidence
+          start=$(date +%s)
+          npm install --no-save --prefer-offline playwright@1.55.0
+          npx playwright install --only-shell chromium
+          if ! node -e "require('playwright').chromium.launch().then(b=>b.close()).catch(e=>{console.error(e);process.exit(1)})"; then
+            echo "Browser launch failed; installing system dependencies"
+            npx playwright install-deps chromium
+            node -e "require('playwright').chromium.launch().then(b=>b.close()).catch(e=>{console.error(e);process.exit(1)})"
+          fi
+          echo "setup_seconds=$(($(date +%s)-start))" | tee evidence/ci-setup.txt
+          du -sb ~/.cache/ms-playwright | tee -a evidence/ci-setup.txt
+      - name: Get public test fixtures and pinned previous matte
+        run: |
+          mkdir -p evidence
+          curl --fail --location --retry 2 https://raw.githubusercontent.com/opencv/opencv/4.10.0/samples/data/lena.jpg -o evidence/portrait.jpg
+          curl --fail --location --retry 2 'https://raw.githubusercontent.com/ageitgey/face_recognition/9f3061aaeed9a8756d2c970f5dfe066617a8281d/examples/knn_examples/test/alex_lacamoire1.jpg' -o evidence/hair-portrait.jpg
+          curl --fail --location --retry 2 https://raw.githubusercontent.com/opencv/opencv/4.10.0/samples/data/fruits.jpg -o evidence/object.jpg
+          curl --fail --location --retry 2 https://raw.githubusercontent.com/dreamkinRU/drmPhotoStudio/82d12ed59a768f9507212141fa7ab83df2f50830/matte-refinement.mjs -o tests/matte-v1.mjs
+      - name: A/B/C real photo inference
+        run: |
+          python3 -m http.server 8765 --bind 127.0.0.1 > /tmp/photostudio-http.log 2>&1 &
+          node tests/matte-abc.cjs
+      - name: Browser hybrid hair experiment
+        run: |
+          npm install --no-save --prefer-offline playwright@1.55.0 @mediapipe/tasks-vision@0.10.21
+          mkdir -p evidence/hybrid
+          curl -fL --retry 2 https://storage.googleapis.com/mediapipe-models/image_segmenter/hair_segmenter/float32/1/hair_segmenter.tflite -o evidence/hybrid/hair.tflite
+          python3 -m http.server 8766 --bind 127.0.0.1 > /tmp/hybrid-http.log 2>&1 &
+          for i in {1..20}; do curl -fs http://127.0.0.1:8766/ >/dev/null && break; sleep 1; done
+          node tests/hybrid-hair.cjs
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: hybrid-hair-comparison
+          path: evidence/
+          if-no-files-found: warn
