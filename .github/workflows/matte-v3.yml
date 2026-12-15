@@ -1,4 +1,4 @@
-name: Adaptive Edge v4 candidate acceptance
+name: Adaptive Edge v5 candidate acceptance
 on:
   push:
     branches: [feature/hair-matting-v4-speed]
@@ -10,8 +10,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: '22'
       - name: Synthetic matte regressions
@@ -30,9 +30,9 @@ jobs:
         run: |
           python3 -m http.server 8765 --bind 127.0.0.1 > /tmp/photostudio-http.log 2>&1 &
           node tests/matte-abc.cjs
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         if: always()
         with:
-          name: adaptive-edge-v4-abc
+          name: adaptive-edge-v5-abc
           path: evidence/
           if-no-files-found: warn

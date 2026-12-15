@@ -1,5 +1,5 @@
 // Real ONNX inference is run once per photograph in a browser.
-// A: unmodified mask, B: pinned released v3 matte, C: candidate v4.
+// A: unmodified mask, B: pinned released v3 matte, C: candidate v5.
 // Do not identify A/B/C as quality PASS without visual inspection.
 const {chromium}=require('playwright');
 const fs=require('node:fs');
@@ -38,7 +38,7 @@ const path=require('node:path');
         const a=new Uint8ClampedArray(rgba);
         for(let i=0;i<mask.length;i++)a[4*i+3]=Math.round(a[4*i+3]*mask[i]/255);
         const b=oldFn(rgba,mask,w,h);
-        const now=performance.now(),c=newFn(rgba,mask,w,h),v4ms=performance.now()-now;
+        const now=performance.now(),c=newFn(rgba,mask,w,h),v5ms=performance.now()-now;
         const toPng=d=>{const cvs=document.createElement('canvas');cvs.width=w;cvs.height=h;cvs.getContext('2d').putImageData(new ImageData(d,w,h),0,0);return cvs.toDataURL('image/png').split(',')[1]};
         const metrics=(x,y)=>{let color=0,alpha=0,increased=0,decreased=0;for(let i=0;i<mask.length;i++){const k=i*4;if(x[k+3]!==y[k+3]){alpha++;if(x[k+3]>y[k+3])increased++;else decreased++;}if(x[k]!==y[k]||x[k+1]!==y[k+1]||x[k+2]!==y[k+2])color++;}return {colorPixels:color,alphaPixels:alpha,alphaIncreased:increased,alphaDecreased:decreased}};
         // Find an actual region with most partial-alpha pixels.
@@ -46,7 +46,7 @@ const path=require('node:path');
         const cw=Math.min(96,w),ch=Math.min(96,h),step=24;
         for(let y=0;y<=h-ch;y+=step)for(let x=0;x<=w-cw;x+=step){let count=0;for(let yy=y;yy<y+ch;yy+=3)for(let xx=x;xx<x+cw;xx+=3){const v=c[(yy*w+xx)*4+3];if(v>5&&v<250)count++;}if(count>best){best=count;cx=x;cy=y}}
         const zoom=d=>{const src=document.createElement('canvas');src.width=w;src.height=h;src.getContext('2d').putImageData(new ImageData(d,w,h),0,0);const dst=document.createElement('canvas');dst.width=cw*4;dst.height=ch*4;const ctx=dst.getContext('2d');ctx.imageSmoothingEnabled=false;ctx.drawImage(src,cx,cy,cw,ch,0,0,dst.width,dst.height);return dst.toDataURL('image/png').split(',')[1]};
-        return {width:w,height:h,v4ms,partialRegionCount:best,crop:{x:cx,y:cy,width:cw,height:ch},compareAB:metrics(b,a),compareBC:metrics(c,b),png:{A:toPng(a),B:toPng(b),C:toPng(c)},zoom:{A:zoom(a),B:zoom(b),C:zoom(c)}};
+        return {width:w,height:h,v5ms,partialRegionCount:best,crop:{x:cx,y:cy,width:cw,height:ch},compareAB:metrics(b,a),compareBC:metrics(c,b),png:{A:toPng(a),B:toPng(b),C:toPng(c)},zoom:{A:zoom(a),B:zoom(b),C:zoom(c)}};
       });
       const folder='evidence';
       for(const [letter,base64] of Object.entries(data.png))fs.writeFileSync(path.join(folder,name+'-'+letter+'.png'),Buffer.from(base64,'base64'));
@@ -57,5 +57,7 @@ const path=require('node:path');
     }
     fs.writeFileSync('evidence/model-timings.json',JSON.stringify(modelTimings,null,2));
     await page.close();
+    // Same browser context, cached weights, fresh worker per graph setting.
+    const bench=[],benchContext=await browser.newContext();for(const graph of ['all','basic','basic','all']){const p=await benchContext.newPage();try{await p.goto('http://127.0.0.1:8765/?ep=wasm&graph='+graph);await p.locator('#quality').selectOption('512');p.on('console',m=>{if(m.text().startsWith('Model timing '))bench.push(JSON.parse(m.text().slice(13)))});await p.locator('#photo').setInputFiles('evidence/portrait.jpg');await p.locator('#run').click();await p.waitForFunction(()=>/^(Готово|Ошибка:)/.test(document.querySelector('#status').textContent),null,{timeout:720000});if(await p.locator('#status').textContent()!=='Готово')throw Error('Graph benchmark failed');}finally{await p.close()}}await benchContext.close();fs.writeFileSync('evidence/graph-benchmark.json',JSON.stringify(bench,null,2));
   }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});

@@ -34,7 +34,7 @@ $('photo').onchange=async()=>{
   $('activity').dataset.state='idle';$('hint').textContent='Фото обрабатывается на вашем устройстве';ready=false;$('save').disabled=true;$('run').disabled=true;
   try{
     const f=$('photo').files[0];if(!f)return;
-    const im=await createImageBitmap(f),portrait=im.height>=im.width,s=Math.min(1,(portrait?1000:1500)/im.width,(portrait?1500:1000)/im.height);
+    const im=await createImageBitmap(f),s=Math.min(1,Math.sqrt(12000000/(im.width*im.height)),8192/Math.max(im.width,im.height));
     original.width=result.width=cut.width=Math.max(1,Math.round(im.width*s));
     original.height=result.height=cut.height=Math.max(1,Math.round(im.height*s));
     ctx.drawImage(im,0,0,original.width,original.height);im.close();
@@ -49,7 +49,7 @@ function inferWorker(mode,size){
  return new Promise((resolve,reject)=>{
   worker.onmessage=({data})=>{if(data.storageWarning){storageWarning=data.storageWarning;return}if(data.status){$('status').textContent=data.status;$('overlayText').textContent=data.status;$('hint').textContent=data.percent==null?'Не закрывайте страницу':data.percent+'%';const track=document.querySelector('.track span');track.style.animation=data.percent==null?'':'none';track.style.width=data.percent==null?'':data.percent+'%';}else if(data.error){reject(Error(data.error))}else resolve(data)};
   worker.onerror=e=>{worker.terminate();worker=null;reject(Error(e.message))};
-  worker.postMessage({mode,size,pixels},[pixels.buffer]);
+  worker.postMessage({mode,size,pixels,graphOptimizationLevel:new URLSearchParams(location.search).get('graph')==='basic'?'basic':'all'},[pixels.buffer]);
  });
 }
 function applyMatte(values,size){
@@ -83,7 +83,7 @@ $('run').onclick=async()=>{
     await stage('Подготовка фотографии…');
     const result=await inferWorker(mode,size);
     await stage('Формирование результата…');
-    applyMatte(result.values,result.size);console.info('Completed engine',mode,'FP32',result.inferenceMs);$('status').textContent='Готово';
+    applyMatte(result.values,result.size);console.info('Completed engine',mode,'FP32',result.inferenceMs);console.info('Model timing',JSON.stringify(result.timing));$('status').textContent='Готово';
   }catch(e){console.error('AI Engine failure',String(e),e?.stack);$('status').textContent='Ошибка: не удалось обработать фото'}
   finally{document.querySelector('.track span').removeAttribute('style');$('progress').hidden=true;$('overlay').hidden=true;$('activity').dataset.state=ready?'done':'error';$('hint').textContent=ready?(storageWarning||'Результат можно сохранить в PNG'):'Попробуйте повторить обработку';busy=false;$('quality').disabled=false;$('run').disabled=$('photo').disabled=false}
 };

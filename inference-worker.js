@@ -18,17 +18,17 @@ async function weights(url,timing){
   const blob=new Blob(chunks);try{if(!cache)throw Error('Cache unavailable');await cache.put(url,new Response(blob));if(!(await cache.match(url)))throw Error('Cache verification failed')}catch(e){try{await stored(url,blob);if(!(await stored(url)))throw Error('IndexedDB verification failed')}catch(f){warn(f)}}
   timing.cacheWriteMs=performance.now()-cacheStart;const copyStart=performance.now();const bytes=await blob.arrayBuffer();timing.copyMs=performance.now()-copyStart;return bytes;
 }
-self.onmessage=async({data:{mode,size,pixels}})=>{
+self.onmessage=async({data:{mode,size,pixels,graphOptimizationLevel='all'}})=>{
  try{
-  storageWarning='';const timing={source:'memory'};
-  if(!engine||engine.mode!==mode||engine.size!==size){
+  storageWarning='';const timing={source:'memory',graphOptimizationLevel};
+  if(!engine||engine.mode!==mode||engine.size!==size||engine.graphOptimizationLevel!==graphOptimizationLevel){
    if(engine)await engine.session.release();engine=null;
    const runtimeStart=performance.now();const ort=await import(mode==='webgpu'?'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/ort.webgpu.min.mjs':'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/ort.min.mjs');
    timing.runtimeImportMs=performance.now()-runtimeStart;ort.env.wasm.wasmPaths='https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/';ort.env.wasm.numThreads=1;
    const bytes=await weights('https://huggingface.co/clevr-tools/birefnet-lite-web/resolve/main/birefnet_lite_'+size+'_fp16w.onnx',timing);
    send('Загрузка модели в память…');
-   const sessionStart=performance.now();const session=await ort.InferenceSession.create(bytes,{executionProviders:mode==='webgpu'?['webgpu','wasm']:['wasm'],enableCpuMemArena:false,enableMemPattern:false});
-   timing.sessionMs=performance.now()-sessionStart;engine={ort,session,mode,size};
+   const sessionStart=performance.now();const session=await ort.InferenceSession.create(bytes,{executionProviders:mode==='webgpu'?['webgpu','wasm']:['wasm'],graphOptimizationLevel,enableCpuMemArena:false,enableMemPattern:false});
+   timing.sessionMs=performance.now()-sessionStart;engine={ort,session,mode,size,graphOptimizationLevel};
   }else{send('Модель уже в памяти…')}
   send('Подготовка фотографии…');
   const plane=size*size,input=new Float32Array(plane*3),mean=[.485,.456,.406],std=[.229,.224,.225];
@@ -36,6 +36,6 @@ self.onmessage=async({data:{mode,size,pixels}})=>{
   send('Работа нейросети…');const start=performance.now();
   const outputs=await engine.session.run({input_image:new engine.ort.Tensor('float32',input,[1,3,size,size])});
   const logits=outputs.output_image;if(!logits||logits.dims.join(',')!==[1,1,size,size].join(','))throw Error('Unexpected output shape');
-  console.info('Model timing',JSON.stringify(timing));const values=new Float32Array(logits.data);postMessage({values,size,mode,inferenceMs:performance.now()-start,timing},[values.buffer]);
+  const values=new Float32Array(logits.data);postMessage({values,size,mode,inferenceMs:performance.now()-start,timing},[values.buffer]);
  }catch(e){postMessage({error:String(e)})}
 };
