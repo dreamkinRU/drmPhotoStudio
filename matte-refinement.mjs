@@ -26,37 +26,11 @@ export function refineObjectMatte(rgba,mask,w,h){
 
  // Conservative texture selector: require a broad uncertain band and directional
  // color variation. Hard contours and ambiguous regions retain Object Matting.
- export function refineMatte(rgba,mask,w,h){
- const out=refineObjectMatte(rgba,mask,w,h);
- if(w<32||h<32)return out;
- const n=w*h;
- for(let y=8;y<h-8;y++)for(let x=8;x<w-8;x++){
- const i=y*w+x,k=4*i,p=mask[i]/255;
- if(p<.025||p>.85||rgba[k+3]!==255)continue;
- let uncertain=0,texture=0,fg=-1,bg=-1,df=Infinity,db=Infinity;
- for(let dy=-8;dy<=8;dy+=2)for(let dx=-8;dx<=8;dx+=2){
- const j=i+dy*w+dx;if(rgba[4*j+3]!==255)continue;
- const a=mask[j]/255,d=dx*dx+dy*dy;
- if(a>.08&&a<.92)uncertain++;
- if(a>=.985&&d<df){fg=j;df=d;}
- if(a<=.015&&d<db){bg=j;db=d;}
- if(a>.08&&a<.92){let v=0;for(let c=0;c<3;c++)v+=(rgba[4*j+c]-rgba[k+c])**2;if(v>900)texture++;}
- }
- if(uncertain<24||texture<12||fg<0||bg<0)continue;
- let contrast=0,dot=0;for(let c=0;c<3;c++){const d=rgba[4*fg+c]-rgba[4*bg+c];contrast+=d*d;dot+=(rgba[k+c]-rgba[4*bg+c])*d;}
- if(contrast<2500)continue;
- const q=clamp(dot/contrast);let error=0;for(let c=0;c<3;c++)error+=(rgba[k+c]-rgba[4*bg+c]-q*(rgba[4*fg+c]-rgba[4*bg+c]))**2;
- if(error>contrast*.025+50||q<.025||q>.95)continue;
- const a=clamp(.25*p+.75*q);out[k+3]=Math.round(255*a);
- const reg=.06+.18*(1-a)**2;
- for(let c=0;c<3;c++)out[k+c]=clamp((a*(rgba[k+c]-(1-a)*rgba[4*bg+c])+reg*rgba[4*fg+c])/(a*a+reg),0,255);
- // RGB-only spill correction along the local background-to-hair color axis.
- const F=[0,1,2].map(c=>rgba[4*fg+c]),B=[0,1,2].map(c=>rgba[4*bg+c]);
- const rgb=removeHairSpill([out[k],out[k+1],out[k+2]],F,B);
- for(let c=0;c<3;c++)out[k+c]=rgb[c];
- }
- return out;
- }
+import {refineHairClosedForm} from "./closed-form-hair.mjs";
+// Object pass is unchanged; closed-form solver only modifies selected hair patches.
+export function refineMatte(rgba,mask,w,h){
+ return refineHairClosedForm(rgba,mask,w,h,refineObjectMatte(rgba,mask,w,h));
+}
 
 export function removeHairSpill(rgb,f,b){
  const axis=b.map((v,c)=>v-f[c]);

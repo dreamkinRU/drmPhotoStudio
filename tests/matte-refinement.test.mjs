@@ -43,3 +43,18 @@ assert.deepEqual(refineMatte(rgba,m,w,h),refineObjectMatte(rgba,m,w,h),'hard obj
 assert.ok(removeHairSpill([110,100,90],[30,20,10],[230,220,210])[0]<40,'light spill removed');
 assert.deepEqual(removeHairSpill([30,20,10],[30,20,10],[230,220,210]),[30,20,10]);
 assert.deepEqual(removeHairSpill([220,210,200],[230,220,210],[30,20,10]),[220,210,200]);
+
+ // Multi-strand trimap regression: an actual Laplacian solve must modify only
+ // uncertain textured alpha while keeping definite foreground/background fixed.
+ const hw=120,hh=120,hn=hw*hh,hr=new Uint8ClampedArray(hn*4),hm=new Uint8Array(hn);
+ for(let y=0;y<hh;y++)for(let x=0;x<hw;x++){
+  let a=0;if(y>75)a=1;else if(x>15&&x<100){const p=x%12;a=p===2||p===3?.6:p===4||p===5?.25:p===6||p===7?.95:0;}
+  const k=4*(y*hw+x);hm[y*hw+x]=Math.round(255*a);
+  for(let c=0;c<3;c++)hr[k+c]=Math.round(235*(1-a)+30*a);
+  hr[k+3]=255;
+ }
+ const hf=refineMatte(hr,hm,hw,hh),ho=refineObjectMatte(hr,hm,hw,hh);
+ let alphaChanges=0;
+ for(let i=0;i<hn;i++){if(hf[4*i+3]!==ho[4*i+3])alphaChanges++;if(hm[i]===0||hm[i]===255)assert.equal(hf[4*i+3],ho[4*i+3],'trimap constraints preserved');}
+ assert.ok(alphaChanges>20,'closed-form matting must solve textured partial-alpha regions');
+ console.log('Closed-form hair Laplacian synthetic PASS',alphaChanges);
