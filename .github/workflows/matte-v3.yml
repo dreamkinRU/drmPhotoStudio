@@ -15,7 +15,10 @@ jobs:
         with:
           node-version: '22'
       - name: Synthetic matte regressions
-        run: node tests/matte-refinement.test.mjs
+        run: |
+          mkdir -p evidence
+          set -o pipefail
+          node tests/matte-refinement.test.mjs | tee evidence/synthetic-timing.txt
       - name: Install browser
         run: |
           npm install --no-save playwright@1.55.0

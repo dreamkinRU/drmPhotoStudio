@@ -21,3 +21,8 @@ const large=refineMatte(rgba,m,w,h);
 assert.equal(large[(35*w+50)*4+3],255);
 assert.equal(large[(35*w+2)*4+3],0);
 console.log('Adaptive Edge v3 regression PASS');
+
+// Source-resolution stress test: preserve hard interior/exterior and record cost.
+const sw=4000,sh=3000,sn=sw*sh,sr=new Uint8ClampedArray(sn*4),sm=new Uint8Array(sn);
+for(let i=0;i<sn;i++){const inside=i%sw>1000&&i%sw<3000;sm[i]=inside?255:0;sr[i*4]=sr[i*4+1]=sr[i*4+2]=inside?30:240;sr[i*4+3]=255;}
+const start=performance.now(),so=refineMatte(sr,sm,sw,sh);assert.equal(so.length,sn*4);assert.equal(so[3],0);assert.equal(so[2000*4+3],255);console.log('12MP synthetic timing ms',performance.now()-start,'memory',JSON.stringify(process.memoryUsage()));

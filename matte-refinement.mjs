@@ -55,7 +55,8 @@ export function refineMatte(rgba,mask,w,h){
     if(p<.02&&(fd[i]>Math.max(2,maxRadius/3)||estimate<.35||confidence<.90||local<.15))continue;
     // Edge-aware confidence: prevent eroding thin strands and hard silhouettes.
     const proximity=clamp((maxRadius-Math.max(fd[i],bd[i])+1)/maxRadius);
-    const correction=clamp((estimate-p)*.85*proximity*confidence,-.18,.40);
+    const strand=p<.12&&estimate>.35&&confidence>.90&&local>.15&&fd[i]<=Math.max(2,maxRadius/3);
+    const correction=strand?clamp((estimate-p)*.85*proximity*confidence,0,.40):clamp((estimate-p)*.18*proximity*confidence,-.035,.035);
     const q=clamp(p+correction,Math.max(0,p-.18),Math.min(1,p+.40));
     out[k+3]=Math.round(inputA*q);
     // Decontaminate only when the recovered color agrees with a trusted fg.
