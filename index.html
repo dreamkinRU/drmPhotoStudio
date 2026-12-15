@@ -49,7 +49,7 @@ function inferWorker(mode,size){
  return new Promise((resolve,reject)=>{
   worker.onmessage=({data})=>{if(data.storageWarning){storageWarning=data.storageWarning;return}if(data.status){$('status').textContent=data.status;$('overlayText').textContent=data.status;$('hint').textContent=data.percent==null?'Не закрывайте страницу':data.percent+'%';const track=document.querySelector('.track span');track.style.animation=data.percent==null?'':'none';track.style.width=data.percent==null?'':data.percent+'%';}else if(data.error){reject(Error(data.error))}else resolve(data)};
   worker.onerror=e=>{worker.terminate();worker=null;reject(Error(e.message))};
-  worker.postMessage({mode,size,pixels,graphOptimizationLevel:new URLSearchParams(location.search).get('graph')==='basic'?'basic':'all'},[pixels.buffer]);
+  worker.postMessage({mode,size,pixels,graphOptimizationLevel:new URLSearchParams(location.search).get('graph')==='all'||mode==='webgpu'?'all':'basic'},[pixels.buffer]);
  });
 }
 function applyMatte(values,size){
@@ -83,7 +83,7 @@ $('run').onclick=async()=>{
     await stage('Подготовка фотографии…');
     const result=await inferWorker(mode,size);
     await stage('Формирование результата…');
-    applyMatte(result.values,result.size);console.info('Completed engine',mode,'FP32',result.inferenceMs);console.info('Model timing',JSON.stringify(result.timing));$('status').textContent='Готово';
+    applyMatte(result.values,result.size);console.info('Completed engine',mode,'FP32',result.inferenceMs);console.info('Model timing',JSON.stringify({...result.timing,inferenceMs:result.inferenceMs}));$('status').textContent='Готово';
   }catch(e){console.error('AI Engine failure',String(e),e?.stack);$('status').textContent='Ошибка: не удалось обработать фото'}
   finally{document.querySelector('.track span').removeAttribute('style');$('progress').hidden=true;$('overlay').hidden=true;$('activity').dataset.state=ready?'done':'error';$('hint').textContent=ready?(storageWarning||'Результат можно сохранить в PNG'):'Попробуйте повторить обработку';busy=false;$('quality').disabled=false;$('run').disabled=$('photo').disabled=false}
 };

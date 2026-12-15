@@ -35,8 +35,10 @@ export function refineMatte(rgba,mask,w,h){
   for(let i=0;i<n;i++){
     const k=4*i,p=alpha[i],inputA=rgba[k+3];
     out[k+3]=Math.round(inputA*p);
-    if(inputA!==255||p>=.98||fg[i]<0||bg[i]<0)continue;
-    const fi=4*fg[i],bi=4*bg[i];
+    if(inputA!==255||p>=.98||fg[i]<0||bg[i]<0||(p<.02&&fd[i]>Math.max(2,maxRadius/3)))continue;
+    const fi=4*fg[i];let bi=4*bg[i];
+    // A zero-mask strand cannot serve as its own background reference.
+    if(bg[i]===i){const x=i%w,y=Math.floor(i/w);let best=0;for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,-1],[1,-1],[-1,1]]){for(const r of [2,4,8]){const xx=x+dx*r,yy=y+dy*r;if(xx<0||xx>=w||yy<0||yy>=h)continue;const j=yy*w+xx;if(alpha[j]>.015||rgba[j*4+3]!==255||fd[j]<=fd[i])continue;let d=0;for(let c=0;c<3;c++)d+=(rgba[j*4+c]-rgba[fi+c])**2;if(d>best){best=d;bi=j*4;}}}if(!best)continue;}
     let contrast=0,projection=0;
     for(let c=0;c<3;c++){
       const delta=rgba[fi+c]-rgba[bi+c];

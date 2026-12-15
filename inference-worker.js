@@ -18,7 +18,7 @@ async function weights(url,timing){
   const blob=new Blob(chunks);try{if(!cache)throw Error('Cache unavailable');await cache.put(url,new Response(blob));if(!(await cache.match(url)))throw Error('Cache verification failed')}catch(e){try{await stored(url,blob);if(!(await stored(url)))throw Error('IndexedDB verification failed')}catch(f){warn(f)}}
   timing.cacheWriteMs=performance.now()-cacheStart;const copyStart=performance.now();const bytes=await blob.arrayBuffer();timing.copyMs=performance.now()-copyStart;return bytes;
 }
-self.onmessage=async({data:{mode,size,pixels,graphOptimizationLevel='all'}})=>{
+self.onmessage=async({data:{mode,size,pixels,graphOptimizationLevel=mode==='wasm'?'basic':'all'}})=>{
  try{
   storageWarning='';const timing={source:'memory',graphOptimizationLevel};
   if(!engine||engine.mode!==mode||engine.size!==size||engine.graphOptimizationLevel!==graphOptimizationLevel){
