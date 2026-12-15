@@ -38,6 +38,7 @@ const path=require('node:path');
         const a=new Uint8ClampedArray(rgba);
         for(let i=0;i<mask.length;i++)a[4*i+3]=Math.round(a[4*i+3]*mask[i]/255);
         const b=oldFn(rgba,mask,w,h);
+        if(name==='object'){const {refineObjectMatte}=await import('./matte-refinement.mjs');const frozen=refineObjectMatte(rgba,mask,w,h);const candidate=newFn(rgba,mask,w,h);for(let i=0;i<frozen.length;i++)if(candidate[i]!==frozen[i])throw Error('Object Freeze mismatch byte '+i);}
         const now=performance.now(),c=newFn(rgba,mask,w,h),v5ms=performance.now()-now;
         const toPng=d=>{const cvs=document.createElement('canvas');cvs.width=w;cvs.height=h;cvs.getContext('2d').putImageData(new ImageData(d,w,h),0,0);return cvs.toDataURL('image/png').split(',')[1]};
         const metrics=(x,y)=>{let color=0,alpha=0,increased=0,decreased=0;for(let i=0;i<mask.length;i++){const k=i*4;if(x[k+3]!==y[k+3]){alpha++;if(x[k+3]>y[k+3])increased++;else decreased++;}if(x[k]!==y[k]||x[k+1]!==y[k+1]||x[k+2]!==y[k+2])color++;}return {colorPixels:color,alphaPixels:alpha,alphaIncreased:increased,alphaDecreased:decreased}};

@@ -53,7 +53,7 @@ jobs:
           curl --fail --location --retry 2 https://raw.githubusercontent.com/opencv/opencv/4.10.0/samples/data/fruits.jpg -o evidence/object.jpg
       - run: |
           mkdir -p dist
-          cp index.html inference-worker.js matte-refinement.mjs dist/
+          cp index.html inference-worker.js matte-refinement.mjs closed-form-hair.mjs dist/
           python -m http.server 8765 --directory dist > /tmp/photo-http.log 2>&1 &
           cat > acceptance.cjs <<'JS'
           const {chromium}=require('playwright');

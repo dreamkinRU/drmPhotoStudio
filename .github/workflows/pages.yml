@@ -25,7 +25,7 @@ jobs:
           node --check /tmp/app.mjs
       - run: |
           mkdir -p dist
-          cp index.html inference-worker.js matte-refinement.mjs dist/
+          cp index.html inference-worker.js matte-refinement.mjs closed-form-hair.mjs dist/
           node --input-type=module -e "import('./dist/matte-refinement.mjs').then(m=>{if(typeof m.refineMatte!=='function')throw Error('Missing refineMatte')})"
           python -c "from pathlib import Path; import re; p=Path('dist'); s=(p/'index.html').read_text(); assert all((p/x).is_file() for x in re.findall(r'from \"\\./([^\"]+)\"',s))"
       - uses: actions/upload-pages-artifact@v3
