@@ -34,3 +34,6 @@ assert.ok(hairOut[7]>=17&&hairOut[7]<=35,'fine strand alpha retained');
 assert.ok(hairOut[4]<100,'low-alpha white spill removed');
 assert.equal(hairOut[3],0);assert.equal(hairOut[11],255);
 console.log('Low-alpha decontamination regression PASS');
+
+// Fixed trimap must not invent disconnected foreground in a hard background.
+const flat=new Uint8ClampedArray([255,255,255,255,25,25,25,255,255,255,255,255]);assert.equal(refineMatte(flat,new Uint8Array([0,255,0]),3,1)[11],0);
