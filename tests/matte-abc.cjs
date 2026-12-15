@@ -30,7 +30,7 @@ const path=require('node:path');
       await page.waitForFunction(()=>/^(Готово|Ошибка:)/.test(document.querySelector('#status').textContent),null,{timeout:720000});
       const status=await page.locator('#status').textContent();
       if(status!=='Готово')throw Error('Inference failed for '+name+': '+status);
-      const data=await page.evaluate(async()=>{
+      const data=await page.evaluate(async(name)=>{
         const {rgba,mask,w,h}=window.__matteEvidence||{};
         if(!rgba||!mask)throw Error('Missing captured actual inference matte');
         const {refineMatte:oldFn}=await import('./tests/matte-v1.mjs');
@@ -44,10 +44,11 @@ const path=require('node:path');
         // Find an actual region with most partial-alpha pixels.
         let cx=Math.floor(w/2),cy=Math.floor(h/2),best=-1;
         const cw=Math.min(96,w),ch=Math.min(96,h),step=24;
-        for(let y=0;y<=h-ch;y+=step)for(let x=0;x<=w-cw;x+=step){let count=0;for(let yy=y;yy<y+ch;yy+=3)for(let xx=x;xx<x+cw;xx+=3){const v=c[(yy*w+xx)*4+3];if(v>5&&v<250)count++;}if(count>best){best=count;cx=x;cy=y}}
+        for(let y=0;y<=Math.min(h-ch,name==='hair-portrait'?Math.floor(h*.55):h-ch);y+=step)for(let x=0;x<=w-cw;x+=step){let count=0;for(let yy=y;yy<y+ch;yy+=3)for(let xx=x;xx<x+cw;xx+=3){const v=c[(yy*w+xx)*4+3];if(v>5&&v<250)count++;}if(count>best){best=count;cx=x;cy=y}}
         const zoom=d=>{const src=document.createElement('canvas');src.width=w;src.height=h;src.getContext('2d').putImageData(new ImageData(d,w,h),0,0);const dst=document.createElement('canvas');dst.width=cw*4;dst.height=ch*4;const ctx=dst.getContext('2d');ctx.imageSmoothingEnabled=false;ctx.drawImage(src,cx,cy,cw,ch,0,0,dst.width,dst.height);return dst.toDataURL('image/png').split(',')[1]};
         return {width:w,height:h,v5ms,partialRegionCount:best,crop:{x:cx,y:cy,width:cw,height:ch},compareAB:metrics(b,a),compareBC:metrics(c,b),png:{A:toPng(a),B:toPng(b),C:toPng(c)},zoom:{A:zoom(a),B:zoom(b),C:zoom(c)}};
-      });
+      },name);
+      if(name==='hair-portrait'&&Math.max(data.width,data.height)<1000)throw Error('Portrait fixture too small');
       const folder='evidence';
       for(const [letter,base64] of Object.entries(data.png))fs.writeFileSync(path.join(folder,name+'-'+letter+'.png'),Buffer.from(base64,'base64'));
       for(const [letter,base64] of Object.entries(data.zoom))fs.writeFileSync(path.join(folder,name+'-'+letter+'-4x.png'),Buffer.from(base64,'base64'));
