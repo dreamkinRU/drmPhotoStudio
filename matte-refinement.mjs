@@ -61,19 +61,19 @@ export function refineMatte(rgba,mask,w,h){
     const correction=strand?clamp((estimate-p)*.85*proximity*confidence,0,.40):clamp((estimate-p)*.18*proximity*confidence,-.035,.035);
     const q=clamp(p+correction,Math.max(0,p-.18),Math.min(1,p+.40));
     out[k+3]=Math.round(inputA*q);
-    // Decontaminate only when the recovered color agrees with a trusted fg.
-    if(q<.12||q>.93)continue;
-    let before=0,after=0;
-    const rgb=[];
+    // Remove background spill without eroding alpha. Regularize the inverse
+    // composite toward the nearest trusted foreground at low opacity.
+    if(q<.015||q>.985)continue;
+    const rgb=[];let before=0,after=0;
     for(let c=0;c<3;c++){
-      const v=rgba[k+c],ref=rgba[fi+c],background=rgba[bi+c];
-      const recovered=clamp((v-(1-q)*background)/Math.max(.12,q),0,255);
-      rgb.push(recovered);
-      before+=(v-ref)**2;
-      after+=(recovered-ref)**2;
+      const v=rgba[k+c],f=rgba[fi+c],b=rgba[bi+c];
+      const lambda=.025+(1-q)*(1-q)*.12;
+      const recovered=clamp((q*(v-(1-q)*b)+lambda*f)/(q*q+lambda),0,255);
+      rgb.push(recovered);before+=(v-f)**2;after+=(recovered-f)**2;
     }
-    if(after<before*.80){
-      const blend=Math.min(.75,proximity*.75*confidence);
+    // Require a plausible foreground/background mixture and improvement.
+    if(confidence>.65&&estimate<.98&&after<before*.9){
+      const blend=clamp(confidence*(.55+.45*proximity));
       for(let c=0;c<3;c++)out[k+c]=rgba[k+c]*(1-blend)+rgb[c]*blend;
       corrected++;
     }

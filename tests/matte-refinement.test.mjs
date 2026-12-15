@@ -26,3 +26,11 @@ console.log('Adaptive Edge v3 regression PASS');
 const sw=4000,sh=3000,sn=sw*sh,sr=new Uint8ClampedArray(sn*4),sm=new Uint8Array(sn);
 for(let i=0;i<sn;i++){const inside=i%sw>1000&&i%sw<3000;sm[i]=inside?255:0;sr[i*4]=sr[i*4+1]=sr[i*4+2]=inside?30:240;sr[i*4+3]=255;}
 const start=performance.now(),so=refineMatte(sr,sm,sw,sh);assert.equal(so.length,sn*4);assert.equal(so[3],0);assert.equal(so[2000*4+3],255);console.log('12MP synthetic timing ms',performance.now()-start,'memory',JSON.stringify(process.memoryUsage()));
+
+// Known composite: dark strand on white, alpha 0.1. Preserve coverage while removing spill.
+const hairSrc=new Uint8ClampedArray([255,255,255,255,232,232,232,255,25,25,25,255]);
+const hairOut=refineMatte(hairSrc,new Uint8Array([0,26,255]),3,1);
+assert.ok(hairOut[7]>=17&&hairOut[7]<=35,'fine strand alpha retained');
+assert.ok(hairOut[4]<100,'low-alpha white spill removed');
+assert.equal(hairOut[3],0);assert.equal(hairOut[11],255);
+console.log('Low-alpha decontamination regression PASS');
