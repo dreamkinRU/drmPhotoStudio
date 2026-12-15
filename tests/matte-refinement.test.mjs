@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {refineMatte,refineObjectMatte} from '../matte-refinement.mjs';
+import {refineMatte,refineObjectMatte,removeHairSpill} from '../matte-refinement.mjs';
 function pixel(rgb,alpha=255){return [...rgb,alpha];}
 const src=new Uint8ClampedArray([...pixel([255,255,255]),...pixel([150,150,150]),...pixel([20,20,20])]);
 const mask=new Uint8Array([0,128,255]),old=new Uint8ClampedArray(src);
@@ -39,3 +39,7 @@ console.log('Low-alpha decontamination regression PASS');
 const flat=new Uint8ClampedArray([255,255,255,255,25,25,25,255,255,255,255,255]);assert.equal(refineMatte(flat,new Uint8Array([0,255,0]),3,1)[11],0);
 
 assert.deepEqual(refineMatte(rgba,m,w,h),refineObjectMatte(rgba,m,w,h),'hard object baseline byte identical');
+
+assert.ok(removeHairSpill([110,100,90],[30,20,10],[230,220,210])[0]<40,'light spill removed');
+assert.deepEqual(removeHairSpill([30,20,10],[30,20,10],[230,220,210]),[30,20,10]);
+assert.deepEqual(removeHairSpill([220,210,200],[230,220,210],[30,20,10]),[220,210,200]);

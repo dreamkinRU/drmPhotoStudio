@@ -50,6 +50,21 @@ export function refineObjectMatte(rgba,mask,w,h){
  const a=clamp(.25*p+.75*q);out[k+3]=Math.round(255*a);
  const reg=.06+.18*(1-a)**2;
  for(let c=0;c<3;c++)out[k+c]=clamp((a*(rgba[k+c]-(1-a)*rgba[4*bg+c])+reg*rgba[4*fg+c])/(a*a+reg),0,255);
+ // RGB-only spill correction along the local background-to-hair color axis.
+ const F=[0,1,2].map(c=>rgba[4*fg+c]),B=[0,1,2].map(c=>rgba[4*bg+c]);
+ const rgb=removeHairSpill([out[k],out[k+1],out[k+2]],F,B);
+ for(let c=0;c<3;c++)out[k+c]=rgb[c];
  }
  return out;
  }
+
+export function removeHairSpill(rgb,f,b){
+ const axis=b.map((v,c)=>v-f[c]);
+ const luma=v=>.2126*v[0]+.7152*v[1]+.0722*v[2];
+ if(luma(b)-luma(f)<35)return rgb;
+ const norm=axis.reduce((s,v)=>s+v*v,0);
+ const t=clamp(axis.reduce((s,v,c)=>s+v*(rgb[c]-f[c]),0)/norm);
+ const residual=rgb.reduce((s,v,c)=>s+(v-f[c]-t*axis[c])**2,0);
+ if(t<.025||residual>norm*.08+100)return rgb;
+ return rgb.map((v,c)=>clamp(v-t*axis[c]*.95,0,255));
+}
