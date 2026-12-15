@@ -25,31 +25,76 @@ const fs=require('node:fs');
  for(let i=0;i<prob.length;i++){hd.data[4*i]=hd.data[4*i+1]=hd.data[4*i+2]=Math.round(255*prob[i]);hd.data[4*i+3]=255;}hx.putImageData(hd,0,0);seg.close();
  ctx.clearRect(0,0,w,h);ctx.drawImage(hc,0,0,w,h);const hp=ctx.getImageData(0,0,w,h).data;
  const out=new ImageData(new Uint8ClampedArray(rgba.data),w,h),start=performance.now();
- // Require nearby confident hair on opposite sides and nearby known background.
- // Low hair probability alone is never sufficient. Match original background
- // color, reject skin-like pixels, and limit changes to supported local gaps.
- let changed=0;const r=Math.max(3,Math.round(Math.max(w,h)/160));
+ // Evidence only: first count which original v1 guard blocks candidates.
+ // This pipeline does not change application sources.
+ const r=Math.max(3,Math.round(Math.max(w,h)/160));
+ const oldFunnel={lowHairWithAlpha:0,skinPass:0,oppositeHairPass:0,nearBackgroundAnchor:0,finalPass:0};
  for(let y=2*r;y<h-2*r;y++)for(let x=2*r;x<w-2*r;x++){
- const i=y*w+x,k=4*i;if(rgba.data[k+3]<32||hp[k]>64)continue;
- const R=rgb.data[k],G=rgb.data[k+1],B=rgb.data[k+2];
- if(R>G+12&&R>B+18&&G>B+4)continue;
- let pairs=0;for(const [dx,dy] of [[r,0],[0,r],[r,r],[r,-r]])if(hp[4*((y+dy)*w+x+dx)]>180&&hp[4*((y-dy)*w+x-dx)]>180)pairs++;
- if(!pairs)continue;
- let bg=Infinity,fg=Infinity;
- for(let dy=-2*r;dy<=2*r;dy+=r)for(let dx=-2*r;dx<=2*r;dx+=r){
- const j=4*((y+dy)*w+x+dx),d=(R-rgb.data[j])**2+(G-rgb.data[j+1])**2+(B-rgb.data[j+2])**2;
- if(rgba.data[j+3]<12)bg=Math.min(bg,d);if(hp[j]>200)fg=Math.min(fg,d);
+  const k=4*(y*w+x);if(rgba.data[k+3]<32||hp[k]>64)continue;oldFunnel.lowHairWithAlpha++;
+  const R=rgb.data[k],G=rgb.data[k+1],B=rgb.data[k+2];
+  if(R>G+12&&R>B+18&&G>B+4)continue;oldFunnel.skinPass++;
+  let pairs=0;for(const [dx,dy] of [[r,0],[0,r],[r,r],[r,-r]])if(hp[4*((y+dy)*w+x+dx)]>180&&hp[4*((y-dy)*w+x-dx)]>180)pairs++;
+  if(!pairs)continue;oldFunnel.oppositeHairPass++;
+  let bg=Infinity,fg=Infinity;
+  for(let dy=-2*r;dy<=2*r;dy+=r)for(let dx=-2*r;dx<=2*r;dx+=r){
+   const j=4*((y+dy)*w+x+dx),d=(R-rgb.data[j])**2+(G-rgb.data[j+1])**2+(B-rgb.data[j+2])**2;
+   if(rgba.data[j+3]<12)bg=Math.min(bg,d);if(hp[j]>200)fg=Math.min(fg,d);
+  }
+  if(bg===Infinity)continue;oldFunnel.nearBackgroundAnchor++;
+  if(bg>900||fg<bg*2+400)continue;oldFunnel.finalPass++;
  }
- if(bg>900||fg<bg*2+400)continue;
- out.data[k+3]=Math.round(rgba.data[k+3]*Math.max(.05,hp[k]/255));changed++;
+ // V2 diagnostic: square-dilate only confidently recognized hair.
+ // It is a visual hypothesis, not a production alpha solution.
+ const n=w*h,hh=new Uint8Array(n),horizontal=new Uint8Array(n),near=new Uint8Array(n);
+ for(let i=0;i<n;i++)hh[i]=hp[4*i]>180?1:0;
+ for(let y=0;y<h;y++){
+  let last=-2*r;for(let x=0;x<w;x++){let i=y*w+x;if(hh[i])last=x;if(x-last<=r)horizontal[i]=1;}
+  last=w+2*r;for(let x=w-1;x>=0;x--){let i=y*w+x;if(hh[i])last=x;if(last-x<=r)horizontal[i]=1;}
  }
+ for(let x=0;x<w;x++){
+  let last=-2*r;for(let y=0;y<h;y++){let i=y*w+x;if(horizontal[i])last=y;if(y-last<=r)near[i]=1;}
+  last=h+2*r;for(let y=h-1;y>=0;y--){let i=y*w+x;if(horizontal[i])last=y;if(last-y<=r)near[i]=1;}
+ }
+ const model=new Float32Array(h*3),valid=new Uint8Array(h),edge=Math.max(4,Math.floor(w/10));
+ for(let y=0;y<h;y++){
+  const sum=[0,0,0],sq=[0,0,0];let count=0;
+  for(let x=0;x<w;x++){
+   if(x>=edge&&x<w-edge)continue;
+   let k=4*(y*w+x);if(rgba.data[k+3]>=16)continue;
+   count++;
+   for(let c=0;c<3;c++){let v=rgb.data[k+c];sum[c]+=v;sq[c]+=v*v;}
+  }
+  if(count<Math.max(12,Math.floor(w*.03)))continue;
+  let maxSd=0;for(let c=0;c<3;c++){
+   const mean=sum[c]/count;model[3*y+c]=mean;
+   maxSd=Math.max(maxSd,Math.sqrt(Math.max(0,sq[c]/count-mean*mean)));
+  }
+  if(maxSd<=12)valid[y]=1;
+ }
+ const debug={v1Funnel:oldFunnel,hairNear:0,lowHairOpaqueNear:0,reliableBackground:0,backgroundColorMatch:0,skinProtected:0,changed:0,highHairChanged:0,outsideHairChanged:0,rowsWithReliableBackground:valid.reduce((s,v)=>s+v,0)};
+ const candidatePixels=new ImageData(w,h);
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+  const i=y*w+x,k=4*i;
+  if(!near[i])continue;debug.hairNear++;
+  if(rgba.data[k+3]<32||hp[k]>64)continue;debug.lowHairOpaqueNear++;
+  if(!valid[y])continue;debug.reliableBackground++;
+  const R=rgb.data[k],G=rgb.data[k+1],B=rgb.data[k+2];
+  const dr=R-model[3*y],dg=G-model[3*y+1],db=B-model[3*y+2];
+  if(dr*dr+dg*dg+db*db>400)continue;debug.backgroundColorMatch++;
+  if(R>G+12&&R>B+18&&G>B+4){debug.skinProtected++;continue;}
+  // Explicit diagnostic hard rejection: if the row-color test is wrong, the
+  // black-background PNG will reveal the resulting missing hair.
+  out.data[k+3]=0;candidatePixels.data[k]=255;candidatePixels.data[k+1]=20;candidatePixels.data[k+2]=20;candidatePixels.data[k+3]=255;
+  debug.changed++;if(hh[i])debug.highHairChanged++;if(!near[i])debug.outsideHairChanged++;
+ }
+ const changed=debug.changed;
  const refineMs=performance.now()-start;
  const png=(data,black=false)=>{ctx.clearRect(0,0,w,h);ctx.putImageData(data,0,0);if(black){ctx.globalCompositeOperation='destination-over';ctx.fillStyle='black';ctx.fillRect(0,0,w,h);ctx.globalCompositeOperation='source-over';}return canvas.toDataURL('image/png').split(',')[1]};
- records.push({name,w,h,inferenceMs,refineMs,changed,baseBlack:png(rgba,true),hybridBlack:png(out,true),hybrid:png(out),hairMask:hc.toDataURL('image/png').split(',')[1]});
+ records.push({name,w,h,inferenceMs,refineMs,changed,debug,baseBlack:png(rgba,true),hybridBlack:png(out,true),hybrid:png(out),candidateMap:png(candidatePixels),hairMask:hc.toDataURL('image/png').split(',')[1]});
  }
  segmenter.close();return {initMs,labels,records,heapBytes:performance.memory?.usedJSHeapSize??null};
  });
- for(const r of results.records)for(const key of ['baseBlack','hybridBlack','hybrid','hairMask']){fs.writeFileSync('evidence/hybrid/'+r.name+'-'+key+'.png',Buffer.from(r[key],'base64'));delete r[key];}
+ for(const r of results.records)for(const key of ['baseBlack','hybridBlack','hybrid','candidateMap','hairMask']){fs.writeFileSync('evidence/hybrid/'+r.name+'-'+key+'.png',Buffer.from(r[key],'base64'));delete r[key];}
  fs.writeFileSync('evidence/hybrid/metrics.json',JSON.stringify({...results,platform:'Linux Chromium mobile viewport; not physical phone',weightsBytes:fs.statSync('evidence/hybrid/hair.tflite').size},null,2));
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1});
