@@ -1,4 +1,4 @@
-// Adaptive Edge v3: bounded guided alpha refinement with hair-safe decontamination.
+// Adaptive Edge v4 experimental: bounded guided alpha refinement with hair-safe decontamination.
 // Input pixels and mask are never mutated. This remains a deterministic CPU pass.
 const clamp=(v,lo=0,hi=1)=>Math.max(lo,Math.min(hi,v));
 export function refineMatte(rgba,mask,w,h){
@@ -12,7 +12,7 @@ export function refineMatte(rgba,mask,w,h){
   // O(8*N) time instead of a quadratic per-edge neighborhood search.
   const fg=new Int32Array(n).fill(-1),bg=new Int32Array(n).fill(-1);
   const fd=new Uint8Array(n).fill(255),bd=new Uint8Array(n).fill(255);
-  const maxRadius=6;
+  const maxRadius=Math.min(24,Math.max(8,Math.round(Math.max(w,h)/80)));
   for(let y=0;y<h;y++)for(let x=0;x<w;x++){
     const i=y*w+x,a=alpha[i];
     if(rgba[4*i+3]!==255)continue;
@@ -35,7 +35,7 @@ export function refineMatte(rgba,mask,w,h){
   for(let i=0;i<n;i++){
     const k=4*i,p=alpha[i],inputA=rgba[k+3];
     out[k+3]=Math.round(inputA*p);
-    if(inputA!==255||p<=.02||p>=.98||fg[i]<0||bg[i]<0)continue;
+    if(inputA!==255||p>=.98||fg[i]<0||bg[i]<0)continue;
     const fi=4*fg[i],bi=4*bg[i];
     let contrast=0,projection=0;
     for(let c=0;c<3;c++){
@@ -43,26 +43,29 @@ export function refineMatte(rgba,mask,w,h){
       contrast+=delta*delta;
       projection+=(rgba[k+c]-rgba[bi+c])*delta;
     }
-    if(contrast<900)continue; // Insufficient color separation: preserve hair.
+    if(contrast<900||Math.max(fd[i],bd[i])>maxRadius)continue; // Insufficient color separation: preserve hair.
     const estimate=clamp(projection/contrast);
+    let residual=0;for(let c=0;c<3;c++){const predicted=rgba[bi+c]+estimate*(rgba[fi+c]-rgba[bi+c]);residual+=(rgba[k+c]-predicted)**2;}
+    const confidence=clamp(1-residual/(contrast*.12+100));
+    if(p<.02&&(fd[i]>Math.max(2,maxRadius/3)||estimate<.25||confidence<.85))continue;
     // Edge-aware confidence: prevent eroding thin strands and hard silhouettes.
     const proximity=clamp((maxRadius-Math.max(fd[i],bd[i])+1)/maxRadius);
-    const correction=clamp((estimate-p)*.18*proximity,-.035,.035);
-    const q=clamp(p+correction,Math.max(0,p-.035),Math.min(1,p+.035));
+    const correction=clamp((estimate-p)*.65*proximity*confidence,-.12,.28);
+    const q=clamp(p+correction,Math.max(0,p-.12),Math.min(1,p+.28));
     out[k+3]=Math.round(inputA*q);
     // Decontaminate only when the recovered color agrees with a trusted fg.
-    if(p<.20||p>.93)continue;
+    if(q<.12||q>.93)continue;
     let before=0,after=0;
     const rgb=[];
     for(let c=0;c<3;c++){
       const v=rgba[k+c],ref=rgba[fi+c],background=rgba[bi+c];
-      const recovered=clamp((v-(1-p)*background)/Math.max(.15,p),0,255);
+      const recovered=clamp((v-(1-q)*background)/Math.max(.12,q),0,255);
       rgb.push(recovered);
       before+=(v-ref)**2;
       after+=(recovered-ref)**2;
     }
     if(after<before*.80){
-      const blend=Math.min(.35,proximity*.35);
+      const blend=Math.min(.75,proximity*.75*confidence);
       for(let c=0;c<3;c++)out[k+c]=rgba[k+c]*(1-blend)+rgb[c]*blend;
       corrected++;
     }

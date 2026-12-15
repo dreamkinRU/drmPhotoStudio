@@ -1,7 +1,7 @@
-name: Adaptive Edge v3 acceptance
+name: Adaptive Edge v4 candidate acceptance
 on:
   push:
-    branches: [feature/adaptive-matte-20261213, release/v0.4.0-integration]
+    branches: [feature/hair-matting-v4-speed]
   workflow_dispatch:
 permissions:
   contents: read
@@ -25,7 +25,7 @@ jobs:
           mkdir -p evidence
           curl --fail --location --retry 2 https://raw.githubusercontent.com/opencv/opencv/4.10.0/samples/data/lena.jpg -o evidence/portrait.jpg
           curl --fail --location --retry 2 https://raw.githubusercontent.com/opencv/opencv/4.10.0/samples/data/fruits.jpg -o evidence/object.jpg
-          curl --fail --location --retry 2 https://raw.githubusercontent.com/dreamkinRU/drmPhotoStudio/5cf11b931cbbf9e0f3f2a6164c0861b1f439d44d/matte-refinement.mjs -o tests/matte-v1.mjs
+          curl --fail --location --retry 2 https://raw.githubusercontent.com/dreamkinRU/drmPhotoStudio/82d12ed59a768f9507212141fa7ab83df2f50830/matte-refinement.mjs -o tests/matte-v1.mjs
       - name: A/B/C real photo inference
         run: |
           python3 -m http.server 8765 --bind 127.0.0.1 > /tmp/photostudio-http.log 2>&1 &
@@ -33,6 +33,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: adaptive-edge-v3-abc
+          name: adaptive-edge-v4-abc
           path: evidence/
           if-no-files-found: warn
