@@ -1,0 +1,71 @@
+// Adaptive Edge v3: bounded guided alpha refinement with hair-safe decontamination.
+// Input pixels and mask are never mutated. This remains a deterministic CPU pass.
+const clamp=(v,lo=0,hi=1)=>Math.max(lo,Math.min(hi,v));
+export function refineMatte(rgba,mask,w,h){
+  if(!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<1||h<1||w*h>20000000)throw new RangeError('Matte dimensions');
+  const n=w*h;
+  if(rgba.length!==4*n||mask.length!==n)throw new RangeError('Matte dimensions');
+  const out=new Uint8ClampedArray(rgba),alpha=new Float32Array(n);
+  // Preserve the model mask. Nonopaque input must retain its original alpha.
+  for(let i=0;i<n;i++)alpha[i]=mask[i]/255;
+  // Precompute nearest reliable foreground/background anchors in eight directions.
+  // O(8*N) time instead of a quadratic per-edge neighborhood search.
+  const fg=new Int32Array(n).fill(-1),bg=new Int32Array(n).fill(-1);
+  const fd=new Uint8Array(n).fill(255),bd=new Uint8Array(n).fill(255);
+  const maxRadius=6;
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+    const i=y*w+x,a=alpha[i];
+    if(rgba[4*i+3]!==255)continue;
+    if(a>=.985){fg[i]=i;fd[i]=0;}
+    if(a<=.015){bg[i]=i;bd[i]=0;}
+  }
+  // Propagate candidates in both scan directions without cross-row leakage.
+  for(const [ys,ye,yd,xs,xe,xd] of [[0,h,1,0,w,1],[h-1,-1,-1,w-1,-1,-1]]){
+    for(let y=ys;y!==ye;y+=yd)for(let x=xs;x!==xe;x+=xd){
+      const i=y*w+x;
+      for(const [nx,ny] of [[x-xd,y],[x,y-yd],[x-xd,y-yd],[x+xd,y-yd]]){
+        if(nx<0||nx>=w||ny<0||ny>=h)continue;
+        const j=ny*w+nx;
+        if(fd[j]<maxRadius&&fd[j]+1<fd[i]){fd[i]=fd[j]+1;fg[i]=fg[j];}
+        if(bd[j]<maxRadius&&bd[j]+1<bd[i]){bd[i]=bd[j]+1;bg[i]=bg[j];}
+      }
+    }
+  }
+  let corrected=0;
+  for(let i=0;i<n;i++){
+    const k=4*i,p=alpha[i],inputA=rgba[k+3];
+    out[k+3]=Math.round(inputA*p);
+    if(inputA!==255||p<=.02||p>=.98||fg[i]<0||bg[i]<0)continue;
+    const fi=4*fg[i],bi=4*bg[i];
+    let contrast=0,projection=0;
+    for(let c=0;c<3;c++){
+      const delta=rgba[fi+c]-rgba[bi+c];
+      contrast+=delta*delta;
+      projection+=(rgba[k+c]-rgba[bi+c])*delta;
+    }
+    if(contrast<900)continue; // Insufficient color separation: preserve hair.
+    const estimate=clamp(projection/contrast);
+    // Edge-aware confidence: prevent eroding thin strands and hard silhouettes.
+    const proximity=clamp((maxRadius-Math.max(fd[i],bd[i])+1)/maxRadius);
+    const correction=clamp((estimate-p)*.18*proximity,-.035,.035);
+    const q=clamp(p+correction,Math.max(0,p-.035),Math.min(1,p+.035));
+    out[k+3]=Math.round(inputA*q);
+    // Decontaminate only when the recovered color agrees with a trusted fg.
+    if(p<.20||p>.93)continue;
+    let before=0,after=0;
+    const rgb=[];
+    for(let c=0;c<3;c++){
+      const v=rgba[k+c],ref=rgba[fi+c],background=rgba[bi+c];
+      const recovered=clamp((v-(1-p)*background)/Math.max(.15,p),0,255);
+      rgb.push(recovered);
+      before+=(v-ref)**2;
+      after+=(recovered-ref)**2;
+    }
+    if(after<before*.80){
+      const blend=Math.min(.35,proximity*.35);
+      for(let c=0;c<3;c++)out[k+c]=rgba[k+c]*(1-blend)+rgb[c]*blend;
+      corrected++;
+    }
+  }
+  return out;
+}
