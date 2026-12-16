@@ -2,7 +2,7 @@
 // GitHub Actions artifact 16917310259 / hybrid/hair-portrait-dehaloAfter.png.
 // Reuses the existing v5 matte. Alpha and opaque object pixels are not modified here.
 import {removeHairSpill} from "./matte-refinement.mjs";
-import {refineLocalHairBackground,refineHairResidualAlpha} from "./hair-local-bg-refine.mjs";
+import {regionalMatte} from "./hair-regional-matte.mjs?v=060p1";
 const MODEL_SHA256="2628cf3ce5f695f604cbea2841e00befcaa3624bf80caf3664bef2656d59bf84";
 const CDN="https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.21";
 let segmenterPromise;
@@ -118,7 +118,7 @@ export function applyExperimentalHairRgb(before,originalRgb,hairMask,w,h){
  return {pixels:out,metrics:{rgbChanged,alphaChanged:0,additionalRgbChanged,protectedStrands,skippedUncertain,baselineRgbChanged:result.metrics.rgbChanged}};
 }
 
-export async function applyApprovedHairToCanvas(sourceCanvas,matte){
+export async function applyApprovedHairToCanvas(sourceCanvas,matte,engine="cplus"){
  const w=sourceCanvas.width,h=sourceCanvas.height;
  if(matte.length!==w*h*4)throw new RangeError("Hair matte canvas dimensions");
  const originalRgb=sourceCanvas.getContext("2d",{willReadFrequently:true}).getImageData(0,0,w,h).data;
@@ -135,9 +135,32 @@ export async function applyApprovedHairToCanvas(sourceCanvas,matte){
   const full=document.createElement("canvas");full.width=w;full.height=h;const c=full.getContext("2d",{willReadFrequently:true});c.drawImage(native,0,0,w,h);
   const hairMask=c.getImageData(0,0,w,h).data;
   const baseline=applyExperimentalHairRgb(matte,originalRgb,hairMask,w,h);
-  const started=performance.now();
-  const local=refineLocalHairBackground(baseline.pixels,originalRgb,hairMask,w,h);
-  const residual=refineHairResidualAlpha(local.pixels,originalRgb,hairMask,w,h);
-  return {pixels:residual.pixels,metrics:{...baseline.metrics,d65AlphaChanged:local.metrics.alphaChanged,d65RgbChanged:local.metrics.rgbChanged,d65ProtectedStrands:local.metrics.protectedStrands,d65Skipped:local.metrics.skipped,d65Ms:performance.now()-started,residualAlphaChanged:residual.metrics.alphaChanged,residualProtectedBrightStrands:residual.metrics.protectedBrightStrands,residualSkipped:residual.metrics.skipped,residualRgbChanged:residual.metrics.rgbChanged,residualMs:performance.now()-started}};
+  if(engine==="cplus")return {...baseline,metrics:{...baseline.metrics,engine:"C+"}};
+  if(engine!=="d72")throw Error("Unknown hair engine");
+  return await applyRegional(sourceCanvas,originalRgb,baseline,hairMask,w,h);
  }finally{segmentation.close();}
+}
+let multiPromise;
+async function loadMulti(){
+ if(!multiPromise)multiPromise=(async()=>{
+ const {ImageSegmenter,FilesetResolver}=await import(CDN+"/vision_bundle.mjs");
+ const files=await FilesetResolver.forVisionTasks(CDN+"/wasm");
+ const modelAssetPath=new URL("./multiclass.tflite",import.meta.url).href;
+ const m=await ImageSegmenter.createFromOptions(files,{baseOptions:{modelAssetPath,delegate:"CPU"},runningMode:"IMAGE",outputConfidenceMasks:true,outputCategoryMask:false});
+ const labels=m.getLabels();const expected=["background","hair","body-skin","face-skin","clothes","others"];
+ if(labels.join(",")!==expected.join(",")){m.close();throw Error("Unexpected multiclass labels: "+labels.join(","));}
+ return m;
+ })().catch(e=>{multiPromise=null;throw e;});
+ return multiPromise;
+}
+async function applyRegional(source,rgb,baseline,hair,w,h){
+ let x0=w,y0=h,x1=-1,y1=-1;
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(hair[4*(y*w+x)]>180){x0=Math.min(x0,x);y0=Math.min(y0,y);x1=Math.max(x1,x);y1=Math.max(y1,y);}
+ if(x1<0)return {...baseline,metrics:{...baseline.metrics,engine:"D7.2",reason:"no-hair",alphaChanged:0}};
+ const pad=Math.ceil(.2*Math.max(x1-x0+1,y1-y0+1));x0=Math.max(0,x0-pad);y0=Math.max(0,y0-pad);x1=Math.min(w-1,x1+pad);y1=Math.min(h-1,y1+pad);
+ const rw=x1-x0+1,rh=y1-y0+1,m=await loadMulti();
+ const roi=document.createElement("canvas");roi.width=rw;roi.height=rh;roi.getContext("2d").drawImage(source,x0,y0,rw,rh,0,0,rw,rh);
+ function maps(input,W,H){const result=m.segment(input);try{return result.confidenceMasks.map(mask=>{const c=document.createElement("canvas");c.width=mask.width;c.height=mask.height;const ctx=c.getContext("2d"),d=ctx.createImageData(c.width,c.height),p=mask.getAsFloat32Array();for(let i=0;i<p.length;i++){d.data[4*i]=d.data[4*i+1]=d.data[4*i+2]=Math.round(255*p[i]);d.data[4*i+3]=255;}ctx.putImageData(d,0,0);const full=document.createElement("canvas");full.width=W;full.height=H;const fc=full.getContext("2d");fc.drawImage(c,0,0,W,H);const a=fc.getImageData(0,0,W,H).data;return Uint8Array.from({length:W*H},(_,i)=>a[4*i]);});}finally{result.close();}}
+ const g=maps(source,w,h),l=maps(roi,rw,rh),r=regionalMatte(baseline.pixels,rgb,g,l,w,h,{x:x0,y:y0,width:rw,height:rh});
+ return {pixels:r.pixels,metrics:{...baseline.metrics,...r.metrics,engine:"D7.2"}};
 }
