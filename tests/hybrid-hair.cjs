@@ -178,10 +178,10 @@ const fs=require('node:fs');
  const d64Start=performance.now(),d64=refineHairResidualAlpha(d65.pixels,rgb.data,hp,w,h),d64Ms=performance.now()-d64Start;
  let d64Rgb=0,d64Alpha=0,d64Outside=0,d64Protected=0;
  for(let k=0;k<4*n;k+=4){
-  if([0,1,2].some(c=>d64.pixels[k+c]!==plus.pixels[k+c]))d64Rgb++;
-  if(d64.pixels[k+3]!==plus.pixels[k+3]){d64Alpha++;if(hp[k]<18)d64Outside++;if(hp[k]>=145||plus.pixels[k+3]<=5||plus.pixels[k+3]>=250)d64Protected++;}
+  if([0,1,2].some(c=>d64.pixels[k+c]!==d65.pixels[k+c]))d64Rgb++;
+  if(d64.pixels[k+3]!==d65.pixels[k+3]){d64Alpha++;if(hp[k]<18)d64Outside++;if(hp[k]>=145||d65.pixels[k+3]<=5||d65.pixels[k+3]>=250)d64Protected++;}
  }
- if(d64Rgb||d64Outside||d64Protected||d64Alpha!==d64.metrics.alphaChanged)throw Error('D6.4 freeze violation');
+ if(d64Rgb||d64Outside||d64Protected||d64Alpha!==d64.metrics.alphaChanged)throw Error('D6.4 freeze violation '+name+' '+JSON.stringify({d64Rgb,d64Alpha,d64Outside,d64Protected,reportedAlpha:d64.metrics.alphaChanged}));
  const d64Metrics={...d64.metrics,ms:d64Ms,rgbPixelsChanged:d64Rgb,outsideHairChanged:d64Outside,protectedChanged:d64Protected};
  const d64Data=new ImageData(d64.pixels,w,h);
  const d65Before=png(plusData),d65After=png(d65Data),d65Before400=cropBlack(plusData),d65After400=cropBlack(d65Data);
