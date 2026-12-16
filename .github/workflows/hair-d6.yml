@@ -21,3 +21,4 @@ jobs:
       - run: node --check hair-local-bg-refine.mjs
       - run: node --check hair-dehalo.mjs
       - run: node tests/hair-local-bg-refine.test.mjs
+      - run: node tests/hair-d64.test.mjs
