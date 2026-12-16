@@ -2,7 +2,7 @@
 // GitHub Actions artifact 16917310259 / hybrid/hair-portrait-dehaloAfter.png.
 // Reuses the existing v5 matte. Alpha and opaque object pixels are not modified here.
 import {removeHairSpill} from "./matte-refinement.mjs";
-import {refineLocalHairBackground} from "./hair-local-bg-refine.mjs";
+import {refineLocalHairBackground,refineHairResidualAlpha} from "./hair-local-bg-refine.mjs";
 const MODEL_SHA256="2628cf3ce5f695f604cbea2841e00befcaa3624bf80caf3664bef2656d59bf84";
 const CDN="https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.21";
 let segmenterPromise;
@@ -135,7 +135,8 @@ export async function applyApprovedHairToCanvas(sourceCanvas,matte){
   const full=document.createElement("canvas");full.width=w;full.height=h;const c=full.getContext("2d",{willReadFrequently:true});c.drawImage(native,0,0,w,h);
   const hairMask=c.getImageData(0,0,w,h).data;
   const local=refineLocalHairBackground(matte,originalRgb,hairMask,w,h);
-  const result=applyExperimentalHairRgb(local.pixels,originalRgb,hairMask,w,h);
-  return {...result,metrics:{...result.metrics,localAlphaChanged:local.metrics.alphaChanged,localRgbChanged:local.metrics.rgbChanged,protectedStrands:local.metrics.protectedStrands,localSkipped:local.metrics.skipped,localRegion:local.metrics.region}};
+  const residual=refineHairResidualAlpha(local.pixels,originalRgb,hairMask,w,h);
+  const result=applyExperimentalHairRgb(residual.pixels,originalRgb,hairMask,w,h);
+  return {...result,metrics:{...result.metrics,localAlphaChanged:local.metrics.alphaChanged,residualAlphaChanged:residual.metrics.alphaChanged,residualProtectedBrightStrands:residual.metrics.protectedBrightStrands,residualSkipped:residual.metrics.skipped,localRgbChanged:local.metrics.rgbChanged,protectedStrands:local.metrics.protectedStrands,localSkipped:local.metrics.skipped,localRegion:local.metrics.region}};
  }finally{segmentation.close();}
 }
