@@ -51,6 +51,15 @@ const fs=require('node:fs');
  x0=Math.max(0,x0-pad);y0=Math.max(0,y0-pad);x1=Math.min(w-1,x1+pad);y1=Math.min(h-1,y1+pad);
  const rw=x1-x0+1,rh=y1-y0+1,roi=document.createElement('canvas');roi.width=rw;roi.height=rh;
  const rc=roi.getContext('2d');rc.putImageData(rgb,-x0,-y0);
+ const regionalStart=performance.now(),regional=multi.segment(roi),regionalMs=performance.now()-regionalStart;
+ const regionalMasks=regional.confidenceMasks.map((mask,index)=>{
+ const c=document.createElement('canvas');c.width=mask.width;c.height=mask.height;
+ const cx=c.getContext('2d'),d=cx.createImageData(c.width,c.height),p=mask.getAsFloat32Array();
+ for(let i=0;i<p.length;i++){d.data[4*i]=d.data[4*i+1]=d.data[4*i+2]=Math.round(255*p[i]);d.data[4*i+3]=255;}
+ cx.putImageData(d,0,0);
+ return {index,label:multiclassLabels[index],width:c.width,height:c.height,png:c.toDataURL('image/png').split(',')[1]};
+ });
+ regional.close();
  const rt=performance.now(),rs=segmenter.segment(roi),roiMs=performance.now()-rt;
  const rm=rs.confidenceMasks[hairIndex],rp=rm.getAsFloat32Array(),rmw=rm.width,rmh=rm.height;
  const native=document.createElement('canvas');native.width=rmw;native.height=rmh;
@@ -205,13 +214,14 @@ const fs=require('node:fs');
  const d64Data=new ImageData(d64.pixels,w,h);
  const d65Before=png(plusData),d65After=png(d65Data),d65Before400=cropBlack(plusData),d65After400=cropBlack(d65Data);
  const d64Before=png(d65Data),d64After=png(d64Data),d64Before400=cropBlack(d65Data),d64After400=cropBlack(d64Data);
- records.push({multiclassMasks,multiclassMs,semanticMasks,d65Metrics,d65Before,d65After,d65Before400,d65After400,d64Metrics,d64Before,d64After,d64Before400,d64After400,dehaloMetrics,plusMetrics,plusBlack,plusTransparent,plus400,dehaloBefore,dehaloAfter,dehaloTransparent,dehaloBefore400,dehaloAfter400,name,w,h,inferenceMs,refineMs,changed,debug,roiEvidence,roiGlobal400,roiLocal400,roiOriginal400,baseBlack:png(rgba,true),hybridBlack:png(out,true),hybrid:png(out),candidateMap:png(candidatePixels),hairMask:hc.toDataURL('image/png').split(',')[1]});
+ records.push({regionalMasks,regionalMs,multiclassMasks,multiclassMs,semanticMasks,d65Metrics,d65Before,d65After,d65Before400,d65After400,d64Metrics,d64Before,d64After,d64Before400,d64After400,dehaloMetrics,plusMetrics,plusBlack,plusTransparent,plus400,dehaloBefore,dehaloAfter,dehaloTransparent,dehaloBefore400,dehaloAfter400,name,w,h,inferenceMs,refineMs,changed,debug,roiEvidence,roiGlobal400,roiLocal400,roiOriginal400,baseBlack:png(rgba,true),hybridBlack:png(out,true),hybrid:png(out),candidateMap:png(candidatePixels),hairMask:hc.toDataURL('image/png').split(',')[1]});
  }
  multi.close();segmenter.close();return {initMs,labels,multiclassLabels,records,heapBytes:performance.memory?.usedJSHeapSize??null};
  });
  for(const r of results.records)for(const key of ['baseBlack','hybridBlack','hybrid','candidateMap','hairMask','roiGlobal400','roiLocal400','roiOriginal400','dehaloBefore','dehaloAfter','dehaloTransparent','dehaloBefore400','dehaloAfter400','plusBlack','plusTransparent','plus400','d65Before','d65After','d65Before400','d65After400','d64Before','d64After','d64Before400','d64After400']){fs.writeFileSync('evidence/hybrid/'+r.name+'-'+key+'.png',Buffer.from(r[key],'base64'));delete r[key];}
  for(const r of results.records)for(const m of r.semanticMasks){fs.writeFileSync('evidence/hybrid/'+r.name+'-semantic-'+m.index+'.png',Buffer.from(m.png,'base64'));delete m.png;}
  for(const r of results.records)for(const m of r.multiclassMasks){fs.writeFileSync('evidence/hybrid/'+r.name+'-multiclass-'+m.index+'.png',Buffer.from(m.png,'base64'));delete m.png;}
+ for(const r of results.records)for(const m of r.regionalMasks){fs.writeFileSync('evidence/hybrid/'+r.name+'-regional-'+m.index+'.png',Buffer.from(m.png,'base64'));delete m.png;}
  fs.writeFileSync('evidence/hybrid/metrics.json',JSON.stringify({...results,platform:'Linux Chromium mobile viewport; not physical phone',weightsBytes:fs.statSync('evidence/hybrid/hair.tflite').size},null,2));
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1});
