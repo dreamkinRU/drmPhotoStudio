@@ -48,7 +48,9 @@ export function refineHairResidualAlpha(rgba,source,hairMask,w,h){
  const axis=[source[fk]-source[bk],source[fk+1]-source[bk+1],source[fk+2]-source[bk+2]],norm=axis[0]**2+axis[1]**2+axis[2]**2;if(norm<1600)continue;const delta=[source[k]-source[bk],source[k+1]-source[bk+1],source[k+2]-source[bk+2]],estimate=clamp((delta[0]*axis[0]+delta[1]*axis[1]+delta[2]*axis[2])/norm),residual=Math.hypot(delta[0]-estimate*axis[0],delta[1]-estimate*axis[1],delta[2]-estimate*axis[2]);if(residual>Math.max(14,Math.sqrt(norm)*.11))continue;
  let darkNeighbors=0,mean=0,mean2=0,count=0;for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const q=4*((y0+y+dy)*w+x0+x+dx),v=luminance(source,q);mean+=v;mean2+=v*v;count++;if((dx!==0||dy!==0)&&v<srcLum-25)darkNeighbors++;}mean/=count;const variance=Math.max(0,mean2/count-mean*mean);
  if(srcLum>fgLum+38&&hc>=40&&darkNeighbors>=2&&(variance>520||darkNeighbors>=3)){protectedBrightStrands++;continue;}
- const target=Math.round((estimate+.035)*255),current=a/255;if(target/255>current-.065)continue;const next=Math.max(8,Math.min(a,Math.max(target,Math.round(a*.72))));if(next<a-2){out[k+3]=next;alphaChanged++;}
+ // Stronger correction only for low-confidence, smooth, background-like residue.
+ const strong=hc<40&&variance<180&&estimate<.18&&residual<8;
+ const target=Math.round((estimate+(strong?.02:.035))*255),current=a/255;if(target/255>current-.065)continue;const next=Math.max(8,Math.min(a,Math.max(target,Math.round(a*(strong?.55:.72)))));if(next<a-2){out[k+3]=next;alphaChanged++;}
  }
  for(let i=0;i<n;i++){const k=4*i;if(rgba[k+3]<=5||rgba[k+3]>=250)if(out[k+3]!==rgba[k+3])throw Error("D6.4 modified definite alpha");}
  return {pixels:out,metrics:{alphaChanged,rgbChanged:0,protectedBrightStrands,skipped,region:{x:x0,y:y0,width:rw,height:rh}}};

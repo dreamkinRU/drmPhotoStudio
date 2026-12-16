@@ -134,9 +134,9 @@ export async function applyApprovedHairToCanvas(sourceCanvas,matte){
   context.putImageData(data,0,0);
   const full=document.createElement("canvas");full.width=w;full.height=h;const c=full.getContext("2d",{willReadFrequently:true});c.drawImage(native,0,0,w,h);
   const hairMask=c.getImageData(0,0,w,h).data;
-  const local=refineLocalHairBackground(matte,originalRgb,hairMask,w,h);
-  const residual=refineHairResidualAlpha(local.pixels,originalRgb,hairMask,w,h);
-  const result=applyExperimentalHairRgb(residual.pixels,originalRgb,hairMask,w,h);
-  return {...result,metrics:{...result.metrics,localAlphaChanged:local.metrics.alphaChanged,residualAlphaChanged:residual.metrics.alphaChanged,residualProtectedBrightStrands:residual.metrics.protectedBrightStrands,residualSkipped:residual.metrics.skipped,localRgbChanged:local.metrics.rgbChanged,protectedStrands:local.metrics.protectedStrands,localSkipped:local.metrics.skipped,localRegion:local.metrics.region}};
+  const baseline=applyExperimentalHairRgb(matte,originalRgb,hairMask,w,h);
+  const started=performance.now();
+  const residual=refineHairResidualAlpha(baseline.pixels,originalRgb,hairMask,w,h);
+  return {pixels:residual.pixels,metrics:{...baseline.metrics,residualAlphaChanged:residual.metrics.alphaChanged,residualProtectedBrightStrands:residual.metrics.protectedBrightStrands,residualSkipped:residual.metrics.skipped,residualRgbChanged:residual.metrics.rgbChanged,residualMs:performance.now()-started}};
  }finally{segmentation.close();}
 }
