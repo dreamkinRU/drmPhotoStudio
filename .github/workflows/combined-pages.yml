@@ -1,0 +1,64 @@
+name: Combined stable and v2 Pages package
+on:
+  push:
+    branches: [preview/hair-lab-d78]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: 950af21b5143f5c9ab7e5063a8edc57ce613aef3
+          path: stable
+      - uses: actions/checkout@v5
+        with:
+          path: next
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - name: Build pinned stable
+        working-directory: stable
+        run: |
+          mkdir -p dist
+          cp index.html inference-worker.js matte-refinement.mjs closed-form-hair.mjs hair-dehalo.mjs dist/
+          curl --fail --location --retry 2 'https://storage.googleapis.com/mediapipe-models/image_segmenter/hair_segmenter/float32/1/hair_segmenter.tflite' -o dist/hair.tflite
+          echo '2628cf3ce5f695f604cbea2841e00befcaa3624bf80caf3664bef2656d59bf84  dist/hair.tflite' | sha256sum --check
+          node --input-type=module -e "import('./dist/matte-refinement.mjs').then(m=>{if(typeof m.refineMatte!=='function')throw Error('Missing refineMatte')})"
+          python -c "from pathlib import Path; import re; p=Path('dist'); s=(p/'index.html').read_text(); assert all((p/x).is_file() for x in re.findall(r'from \"\\./([^\"]+)\"',s))"
+      - name: Build v2
+        working-directory: next
+        run: |
+          BUILD_SHA=$(git rev-parse HEAD)
+          mkdir -p preview
+          cp index.html *.mjs *.js preview/
+          sed -i "s/BUILD_SHA/${BUILD_SHA:0:12}/g" preview/index.html
+          curl -fL --retry 2 'https://storage.googleapis.com/mediapipe-models/image_segmenter/hair_segmenter/float32/1/hair_segmenter.tflite' -o preview/hair.tflite
+          echo '2628cf3ce5f695f604cbea2841e00befcaa3624bf80caf3664bef2656d59bf84  preview/hair.tflite' | sha256sum --check
+          curl -fL --retry 2 'https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_multiclass_256x256/float32/1/selfie_multiclass_256x256.tflite' -o preview/multiclass.tflite
+          sha256sum preview/*.tflite > preview/model-sha256.txt
+          sed -i "s|./hair-dehalo.mjs\"|./hair-dehalo.mjs?v=${BUILD_SHA:0:12}\"|g" preview/index.html
+          sed -i "s|./hair-regional-matte.mjs\"|./hair-regional-matte.mjs?v=${BUILD_SHA:0:12}\"|g" preview/hair-dehalo.mjs
+          node --check preview/hair-dehalo.mjs
+          node --check preview/hair-lab.mjs
+          node --check preview/hair-regional-matte.mjs
+          printf '%s\n' "$BUILD_SHA" > preview/build-sha.txt
+      - name: Assemble both versions
+        run: |
+          mkdir -p site/v2
+          cp -a stable/dist/. site/
+          cp -a next/preview/. site/v2/
+          python - <<'PY'
+          from pathlib import Path
+          p=Path('site/index.html')
+          s=p.read_text()
+          assert '</header>' in s
+          p.write_text(s.replace('</header>', '<a href="./v2/" style="color:#9be0b8">Версия 2.0 Preview</a></header>',1))
+          assert Path('site/v2/index.html').is_file()
+          PY
+      - uses: actions/upload-artifact@v5
+        with:
+          name: combined-pages-v2
+          path: site/
