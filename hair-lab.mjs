@@ -56,7 +56,8 @@ export function renderHairLab(prepared,input={},rgbCorrection=false){
   const spatial=clamp(1-p.localHair*(.3+.3*s.spatial/100),.2);
   const factor=s.cleanup/100*(.35+.65*s.alpha/100)*(.6+.4*s.dehalo/100)*trust*spatial*(1+1.5*p.halo*p.confidence*s.dehalo/100);
   const safeBoost=1+0.65*p.confidence*p.halo*clamp((p.back-.7)/.3)*(1-p.localHair)*(1-p.brightRisk);
-  const next=Math.max(8,Math.round(p.a-(p.a-p.estimate*255)*clamp(factor*safeBoost)));if(next>=p.a-1)continue;
+  const residualBoost=p.expanded&&p.confidence>=.85&&p.back>=.85&&p.localHair<=.12&&!p.brightRisk?1+.35*p.halo:1;
+  const next=Math.max(8,Math.round(p.a-(p.a-p.estimate*255)*clamp(factor*safeBoost*residualBoost)));if(next>=p.a-1)continue;
   pixels[p.k+3]=next;alphaChanged++;alphaRemoved+=p.a-next;riskyRemoved+=(p.a-next)*(p.hair*.7+p.localHair+p.brightRisk);cleanBenefit+=(p.a-next)*p.confidence*p.back*(1-p.localHair);
   if(s.rgbCorrection&&s.rgb>0&&next>=32){
    const level=Math.min(.75,s.rgb/100)*(.3+.7*trust),alpha=next/255;let changed=false;
@@ -65,7 +66,7 @@ export function renderHairLab(prepared,input={},rgbCorrection=false){
   }
  }
  const ms=(typeof performance!=="undefined"?performance.now():Date.now())-started;
- return {pixels,metrics:{engine:"D7.3",revision:"D7.7",alphaChanged,rgbChanged,alphaRemoved,protectedSemantic:prepared.protectedSemantic,protectedOpaque:prepared.protectedOpaque,protectedStrands:prepared.protectedStrands,candidates:prepared.candidates.length,expandedCandidates:prepared.candidates.filter(p=>p.expanded).length,proxyScore:Math.round(cleanBenefit-2*riskyRemoved-.03*alphaChanged),ms}};
+ return {pixels,metrics:{engine:"D7.3",revision:"D7.8",alphaChanged,rgbChanged,alphaRemoved,protectedSemantic:prepared.protectedSemantic,protectedOpaque:prepared.protectedOpaque,protectedStrands:prepared.protectedStrands,candidates:prepared.candidates.length,expandedCandidates:prepared.candidates.filter(p=>p.expanded).length,proxyScore:Math.round(cleanBenefit-2*riskyRemoved-.03*alphaChanged),ms}};
 }
 export async function optimizeHairLab(prepared,{onProgress,signal}={}){
  const candidates=[],base=LAB_PRESETS.balanced;
