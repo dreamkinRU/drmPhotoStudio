@@ -1,0 +1,31 @@
+name: Preview standalone package
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - name: Assemble standalone preview
+        run: |
+          mkdir -p preview
+          cp index.html *.mjs *.js preview/
+          sed -i "s/BUILD_SHA/${GITHUB_SHA:0:12}/g" preview/index.html
+          curl -fL --retry 2 'https://storage.googleapis.com/mediapipe-models/image_segmenter/hair_segmenter/float32/1/hair_segmenter.tflite' -o preview/hair.tflite
+          echo '2628cf3ce5f695f604cbea2841e00befcaa3624bf80caf3664bef2656d59bf84  preview/hair.tflite' | sha256sum --check
+          curl -fL --retry 2 'https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_multiclass_256x256/float32/1/selfie_multiclass_256x256.tflite' -o preview/multiclass.tflite
+          sha256sum preview/*.tflite > preview/model-sha256.txt
+          node --check preview/hair-dehalo.mjs
+          node --check preview/hair-regional-matte.mjs
+          printf '%s\n' "$GITHUB_SHA" > preview/build-sha.txt
+      - uses: actions/upload-artifact@v5
+        with:
+          name: drmPhotoStudio-v0.6.0-preview
+          path: preview/
