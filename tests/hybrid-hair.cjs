@@ -20,6 +20,13 @@ const fs=require('node:fs');
  const ctx=canvas.getContext('2d',{willReadFrequently:true});ctx.drawImage(original,0,0,w,h);const rgb=ctx.getImageData(0,0,w,h);
  ctx.clearRect(0,0,w,h);ctx.drawImage(base,0,0);const rgba=ctx.getImageData(0,0,w,h);
  const begin=performance.now(),seg=segmenter.segment(original),inferenceMs=performance.now()-begin;
+ const semanticMasks=seg.confidenceMasks.map((mask,index)=>{
+ const c=document.createElement('canvas');c.width=mask.width;c.height=mask.height;
+ const cx=c.getContext('2d'),d=cx.createImageData(c.width,c.height),p=mask.getAsFloat32Array();
+ for(let i=0;i<p.length;i++){d.data[4*i]=d.data[4*i+1]=d.data[4*i+2]=Math.round(255*p[i]);d.data[4*i+3]=255;}
+ cx.putImageData(d,0,0);
+ return {index,label:labels[index]??'unknown',width:c.width,height:c.height,png:c.toDataURL('image/png').split(',')[1]};
+ });
  const m=seg.confidenceMasks[hairIndex],prob=m.getAsFloat32Array(),mw=m.width,mh=m.height;
  const hc=document.createElement('canvas');hc.width=mw;hc.height=mh;const hx=hc.getContext('2d'),hd=hx.createImageData(mw,mh);
  for(let i=0;i<prob.length;i++){hd.data[4*i]=hd.data[4*i+1]=hd.data[4*i+2]=Math.round(255*prob[i]);hd.data[4*i+3]=255;}hx.putImageData(hd,0,0);seg.close();
@@ -186,11 +193,12 @@ const fs=require('node:fs');
  const d64Data=new ImageData(d64.pixels,w,h);
  const d65Before=png(plusData),d65After=png(d65Data),d65Before400=cropBlack(plusData),d65After400=cropBlack(d65Data);
  const d64Before=png(d65Data),d64After=png(d64Data),d64Before400=cropBlack(d65Data),d64After400=cropBlack(d64Data);
- records.push({d65Metrics,d65Before,d65After,d65Before400,d65After400,d64Metrics,d64Before,d64After,d64Before400,d64After400,dehaloMetrics,plusMetrics,plusBlack,plusTransparent,plus400,dehaloBefore,dehaloAfter,dehaloTransparent,dehaloBefore400,dehaloAfter400,name,w,h,inferenceMs,refineMs,changed,debug,roiEvidence,roiGlobal400,roiLocal400,roiOriginal400,baseBlack:png(rgba,true),hybridBlack:png(out,true),hybrid:png(out),candidateMap:png(candidatePixels),hairMask:hc.toDataURL('image/png').split(',')[1]});
+ records.push({semanticMasks,d65Metrics,d65Before,d65After,d65Before400,d65After400,d64Metrics,d64Before,d64After,d64Before400,d64After400,dehaloMetrics,plusMetrics,plusBlack,plusTransparent,plus400,dehaloBefore,dehaloAfter,dehaloTransparent,dehaloBefore400,dehaloAfter400,name,w,h,inferenceMs,refineMs,changed,debug,roiEvidence,roiGlobal400,roiLocal400,roiOriginal400,baseBlack:png(rgba,true),hybridBlack:png(out,true),hybrid:png(out),candidateMap:png(candidatePixels),hairMask:hc.toDataURL('image/png').split(',')[1]});
  }
  segmenter.close();return {initMs,labels,records,heapBytes:performance.memory?.usedJSHeapSize??null};
  });
  for(const r of results.records)for(const key of ['baseBlack','hybridBlack','hybrid','candidateMap','hairMask','roiGlobal400','roiLocal400','roiOriginal400','dehaloBefore','dehaloAfter','dehaloTransparent','dehaloBefore400','dehaloAfter400','plusBlack','plusTransparent','plus400','d65Before','d65After','d65Before400','d65After400','d64Before','d64After','d64Before400','d64After400']){fs.writeFileSync('evidence/hybrid/'+r.name+'-'+key+'.png',Buffer.from(r[key],'base64'));delete r[key];}
+ for(const r of results.records)for(const m of r.semanticMasks){fs.writeFileSync('evidence/hybrid/'+r.name+'-semantic-'+m.index+'.png',Buffer.from(m.png,'base64'));delete m.png;}
  fs.writeFileSync('evidence/hybrid/metrics.json',JSON.stringify({...results,platform:'Linux Chromium mobile viewport; not physical phone',weightsBytes:fs.statSync('evidence/hybrid/hair.tflite').size},null,2));
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1});
