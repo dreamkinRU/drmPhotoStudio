@@ -46,8 +46,11 @@ jobs:
           sha256sum preview/*.tflite > preview/model-sha256.txt
           sed -i "s|./hair-dehalo.mjs\"|./hair-dehalo.mjs?v=${BUILD_SHA:0:12}\"|g" preview/index.html
           sed -i "s|./hair-regional-matte.mjs\"|./hair-regional-matte.mjs?v=${BUILD_SHA:0:12}\"|g" preview/hair-dehalo.mjs
+          sed -i "s|./hair-halo-d74.mjs\"|./hair-halo-d74.mjs?v=${BUILD_SHA:0:12}\"|g" preview/index.html preview/hair-dehalo.mjs
           node --check preview/hair-dehalo.mjs
           node --check preview/hair-lab.mjs
+          node --check preview/hair-halo-d74.mjs
+          node --test tests/hair-lab.test.mjs tests/hair-halo-d74.test.mjs
           node --check preview/hair-regional-matte.mjs
           printf '%s\n' "$BUILD_SHA" > preview/build-sha.txt
       - name: Assemble both versions
