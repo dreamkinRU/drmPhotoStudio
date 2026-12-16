@@ -136,7 +136,8 @@ export async function applyApprovedHairToCanvas(sourceCanvas,matte){
   const hairMask=c.getImageData(0,0,w,h).data;
   const baseline=applyExperimentalHairRgb(matte,originalRgb,hairMask,w,h);
   const started=performance.now();
-  const residual=refineHairResidualAlpha(baseline.pixels,originalRgb,hairMask,w,h);
-  return {pixels:residual.pixels,metrics:{...baseline.metrics,residualAlphaChanged:residual.metrics.alphaChanged,residualProtectedBrightStrands:residual.metrics.protectedBrightStrands,residualSkipped:residual.metrics.skipped,residualRgbChanged:residual.metrics.rgbChanged,residualMs:performance.now()-started}};
+  const local=refineLocalHairBackground(baseline.pixels,originalRgb,hairMask,w,h);
+  const residual=refineHairResidualAlpha(local.pixels,originalRgb,hairMask,w,h);
+  return {pixels:residual.pixels,metrics:{...baseline.metrics,d65AlphaChanged:local.metrics.alphaChanged,d65RgbChanged:local.metrics.rgbChanged,d65ProtectedStrands:local.metrics.protectedStrands,d65Skipped:local.metrics.skipped,d65Ms:performance.now()-started,residualAlphaChanged:residual.metrics.alphaChanged,residualProtectedBrightStrands:residual.metrics.protectedBrightStrands,residualSkipped:residual.metrics.skipped,residualRgbChanged:residual.metrics.rgbChanged,residualMs:performance.now()-started}};
  }finally{segmentation.close();}
 }

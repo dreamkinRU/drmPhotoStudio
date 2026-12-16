@@ -165,8 +165,17 @@ const fs=require('node:fs');
  const dehaloBefore400=cropBlack(before),dehaloAfter400=cropBlack(after);
  const plusBlack=png(plusData,true),plusTransparent=png(plusData);
  const plus400=cropBlack(plusData);
- const {refineHairResidualAlpha}=await import('/hair-local-bg-refine.mjs');
- const d64Start=performance.now(),d64=refineHairResidualAlpha(plus.pixels,rgb.data,hp,w,h),d64Ms=performance.now()-d64Start;
+ const {refineLocalHairBackground,refineHairResidualAlpha}=await import('/hair-local-bg-refine.mjs');
+ const d65Start=performance.now(),d65=refineLocalHairBackground(plus.pixels,rgb.data,hp,w,h),d65Ms=performance.now()-d65Start;
+ let d65Rgb=0,d65Alpha=0,d65Outside=0,d65Protected=0;
+ for(let k=0;k<4*n;k+=4){
+  if([0,1,2].some(c=>d65.pixels[k+c]!==plus.pixels[k+c]))d65Rgb++;
+  if(d65.pixels[k+3]!==plus.pixels[k+3]){d65Alpha++;if(hp[k]<24)d65Outside++;if(hp[k]>=150||plus.pixels[k+3]<=5||plus.pixels[k+3]>=250)d65Protected++;}
+ }
+ if(d65Outside||d65Protected||d65Alpha!==d65.metrics.alphaChanged)throw Error('D6.5 freeze violation');
+ const d65Metrics={...d65.metrics,ms:d65Ms,rgbPixelsChanged:d65Rgb,outsideHairChanged:d65Outside,protectedChanged:d65Protected};
+ const d65Data=new ImageData(d65.pixels,w,h);
+ const d64Start=performance.now(),d64=refineHairResidualAlpha(d65.pixels,rgb.data,hp,w,h),d64Ms=performance.now()-d64Start;
  let d64Rgb=0,d64Alpha=0,d64Outside=0,d64Protected=0;
  for(let k=0;k<4*n;k+=4){
   if([0,1,2].some(c=>d64.pixels[k+c]!==plus.pixels[k+c]))d64Rgb++;
@@ -175,12 +184,12 @@ const fs=require('node:fs');
  if(d64Rgb||d64Outside||d64Protected||d64Alpha!==d64.metrics.alphaChanged)throw Error('D6.4 freeze violation');
  const d64Metrics={...d64.metrics,ms:d64Ms,rgbPixelsChanged:d64Rgb,outsideHairChanged:d64Outside,protectedChanged:d64Protected};
  const d64Data=new ImageData(d64.pixels,w,h);
- const d64Before=png(plusData),d64After=png(d64Data),d64Before400=cropBlack(plusData),d64After400=cropBlack(d64Data);
- records.push({d64Metrics,d64Before,d64After,d64Before400,d64After400,dehaloMetrics,plusMetrics,plusBlack,plusTransparent,plus400,dehaloBefore,dehaloAfter,dehaloTransparent,dehaloBefore400,dehaloAfter400,name,w,h,inferenceMs,refineMs,changed,debug,roiEvidence,roiGlobal400,roiLocal400,roiOriginal400,baseBlack:png(rgba,true),hybridBlack:png(out,true),hybrid:png(out),candidateMap:png(candidatePixels),hairMask:hc.toDataURL('image/png').split(',')[1]});
+ const d65Before=png(plusData),d65After=png(d65Data),d65Before400=cropBlack(plusData),d65After400=cropBlack(d65Data);\n const d64Before=png(d65Data),d64After=png(d64Data),d64Before400=cropBlack(d65Data),d64After400=cropBlack(d64Data);
+ records.push({d65Metrics,d65Before,d65After,d65Before400,d65After400,d64Metrics,d64Before,d64After,d64Before400,d64After400,dehaloMetrics,plusMetrics,plusBlack,plusTransparent,plus400,dehaloBefore,dehaloAfter,dehaloTransparent,dehaloBefore400,dehaloAfter400,name,w,h,inferenceMs,refineMs,changed,debug,roiEvidence,roiGlobal400,roiLocal400,roiOriginal400,baseBlack:png(rgba,true),hybridBlack:png(out,true),hybrid:png(out),candidateMap:png(candidatePixels),hairMask:hc.toDataURL('image/png').split(',')[1]});
  }
  segmenter.close();return {initMs,labels,records,heapBytes:performance.memory?.usedJSHeapSize??null};
  });
- for(const r of results.records)for(const key of ['baseBlack','hybridBlack','hybrid','candidateMap','hairMask','roiGlobal400','roiLocal400','roiOriginal400','dehaloBefore','dehaloAfter','dehaloTransparent','dehaloBefore400','dehaloAfter400','plusBlack','plusTransparent','plus400','d64Before','d64After','d64Before400','d64After400']){fs.writeFileSync('evidence/hybrid/'+r.name+'-'+key+'.png',Buffer.from(r[key],'base64'));delete r[key];}
+ for(const r of results.records)for(const key of ['baseBlack','hybridBlack','hybrid','candidateMap','hairMask','roiGlobal400','roiLocal400','roiOriginal400','dehaloBefore','dehaloAfter','dehaloTransparent','dehaloBefore400','dehaloAfter400','plusBlack','plusTransparent','plus400','d65Before','d65After','d65Before400','d65After400','d64Before','d64After','d64Before400','d64After400']){fs.writeFileSync('evidence/hybrid/'+r.name+'-'+key+'.png',Buffer.from(r[key],'base64'));delete r[key];}
  fs.writeFileSync('evidence/hybrid/metrics.json',JSON.stringify({...results,platform:'Linux Chromium mobile viewport; not physical phone',weightsBytes:fs.statSync('evidence/hybrid/hair.tflite').size},null,2));
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1});

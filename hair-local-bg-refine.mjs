@@ -18,7 +18,7 @@ export function refineLocalHairBackground(rgba,source,hairMask,w,h){
  const vr=[source[fk]-source[bk],source[fk+1]-source[bk+1],source[fk+2]-source[bk+2]],norm=vr[0]*vr[0]+vr[1]*vr[1]+vr[2]*vr[2];if(norm<900)continue;
  const dot=(source[k]-source[bk])*vr[0]+(source[k+1]-source[bk+1])*vr[1]+(source[k+2]-source[bk+2])*vr[2],estimate=clamp(dot/norm);
  const residual=Math.hypot(source[k]-(source[bk]+estimate*vr[0]),source[k+1]-(source[bk+1]+estimate*vr[1]),source[k+2]-(source[bk+2]+estimate*vr[2]));if(residual>Math.max(18,Math.sqrt(norm)*.14)||estimate>=a/255-.055)continue;
- let mean=0,mean2=0,count=0;for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const q=4*((y0+y+dy)*w+x0+x+dx),v=lum(source,q);mean+=v;mean2+=v*v;count++;}mean/=count;const variance=Math.max(0,mean2/count-mean*mean);if(variance>6000){protectedStrands++;continue;}
+ let mean=0,mean2=0,count=0;for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const q=4*((y0+y+dy)*w+x0+x+dx),v=lum(source,q);mean+=v;mean2+=v*v;count++;}mean/=count;const variance=Math.max(0,mean2/count-mean*mean);if(variance>6000){protectedStrands++;continue;}let darkerRidge=0;for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){if(!dx&&!dy)continue;const q=4*((y0+y+dy)*w+x0+x+dx);if(lum(source,q)<lum(source,k)-22)darkerRidge++;}if(hc>=55&&lum(source,k)>lum(source,fk)+28&&darkerRidge>=2){protectedStrands++;continue;}
  const next=Math.max(0,Math.min(a,Math.round((estimate+.045)*255)));if(next>=a-2)continue;out[k+3]=next;alphaChanged++;const na=next/255,regularizer=.12+.18*(1-na);
  for(let c=0;c<3;c++){const recovered=clamp((source[k+c]-(1-na)*source[bk+c])/Math.max(na,.16),0,255),value=recovered*(1-regularizer)+source[fk+c]*regularizer;if(Math.abs(out[k+c]-value)>1){out[k+c]=Math.round(value);rgbChanged++;}}
  }
