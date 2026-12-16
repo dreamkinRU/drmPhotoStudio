@@ -30,31 +30,31 @@ export function prepareHairLab(base,source,global,local,w,h,roi){
    if(base[z+3]<=5&&global[0][q]>200&&d<bd){b=z;bd=d;}
   }
   if(f<0||b<0)continue;
-  const contrast=lum(source,b)-lum(source,f);if(contrast<18)continue;
+  const contrast=lum(source,b)-lum(source,f);if(Math.abs(contrast)<12)continue;
   let dot=0,den=0,error=0;
   for(let c=0;c<3;c++){const axis=source[f+c]-source[b+c];dot+=(source[k+c]-source[b+c])*axis;den+=axis*axis;}
-  if(den<900)continue;const estimate=clamp(dot/den);
+  if(den<650)continue;const estimate=clamp(dot/den);
   for(let c=0;c<3;c++){const prediction=source[b+c]+estimate*(source[f+c]-source[b+c]);error+=(source[k+c]-prediction)**2;}
   if(error>Math.max(500,den*.14)||estimate*255>=a-3)continue;
   let ridge=0;const light=lum(source,k);
   for(const [dx,dy] of [[-1,0],[1,0],[0,-1],[0,1]]){const X=xx+dx,Y=yy+dy;if(X>=0&&X<w&&Y>=0&&Y<h&&lum(source,4*(Y*w+X))<light-24)ridge++;}
-  const brightRisk=ridge>=2&&hair>.3&&light>lum(source,f)+24?1:0;
-  candidates.push({k,a,hair,back,localHair,estimate,brightRisk,bg:b});
+  const brightRisk=ridge>=2&&hair>.3&&Math.abs(light-lum(source,f))>24?1:0;
+  candidates.push({k,a,hair,back,localHair,estimate,brightRisk,bg:b,confidence:clamp(1-error/Math.max(500,den*.14)),halo:clamp((a-estimate*255)/100)});
  }
  return {base:new Uint8ClampedArray(base),source:new Uint8ClampedArray(source),w,h,roi,candidates,protectedSemantic,protectedOpaque,protectedStrands};
 }
 export function renderHairLab(prepared,input={},rgbCorrection=false){
  const started=typeof performance!=="undefined"?performance.now():Date.now(),s=normalizeLabSettings(input,rgbCorrection),pixels=new Uint8ClampedArray(prepared.base);
- let alphaChanged=0,rgbChanged=0,alphaRemoved=0,riskyRemoved=0;
+ let alphaChanged=0,rgbChanged=0,alphaRemoved=0,riskyRemoved=0,cleanBenefit=0;
  for(const p of prepared.candidates){
   if(p.back<.82-.32*s.sensitivity/100||p.localHair>.47-.22*s.sensitivity/100)continue;
-  const protection=.43+.53*s.strandProtection/100;
+  const protection=.96-.53*s.strandProtection/100;
   if(p.hair>protection||(p.brightRisk&&s.strandProtection>=60))continue;
   const trust=clamp((p.back-.42)/.55)*clamp((protection-p.hair)/Math.max(.15,protection));
   const spatial=clamp(1-p.localHair*(.3+.3*s.spatial/100),.2);
-  const factor=s.cleanup/100*(.35+.65*s.alpha/100)*(.6+.4*s.dehalo/100)*trust*spatial;
+  const factor=s.cleanup/100*(.35+.65*s.alpha/100)*(.6+.4*s.dehalo/100)*trust*spatial*(1+1.5*p.halo*p.confidence*s.dehalo/100);
   const next=Math.max(8,Math.round(p.a-(p.a-p.estimate*255)*factor));if(next>=p.a-1)continue;
-  pixels[p.k+3]=next;alphaChanged++;alphaRemoved+=p.a-next;riskyRemoved+=(p.a-next)*(p.hair*.7+p.brightRisk);
+  pixels[p.k+3]=next;alphaChanged++;alphaRemoved+=p.a-next;riskyRemoved+=(p.a-next)*(p.hair*.7+p.localHair+p.brightRisk);cleanBenefit+=(p.a-next)*p.confidence*p.back*(1-p.localHair);
   if(s.rgbCorrection&&s.rgb>0&&next>=32){
    const level=Math.min(.75,s.rgb/100)*(.3+.7*trust),alpha=next/255;let changed=false;
    for(let c=0;c<3;c++){const old=prepared.base[p.k+c];const recovered=clamp((prepared.source[p.k+c]-(1-alpha)*prepared.source[p.bg+c])/Math.max(alpha,.16),0,255);const value=Math.round(clamp(old+level*(recovered-old),old-24,old+24));if(value!==pixels[p.k+c]){pixels[p.k+c]=value;changed=true;}}
@@ -62,15 +62,25 @@ export function renderHairLab(prepared,input={},rgbCorrection=false){
   }
  }
  const ms=(typeof performance!=="undefined"?performance.now():Date.now())-started;
- return {pixels,metrics:{engine:"D7.3",alphaChanged,rgbChanged,alphaRemoved,protectedSemantic:prepared.protectedSemantic,protectedOpaque:prepared.protectedOpaque,protectedStrands:prepared.protectedStrands,candidates:prepared.candidates.length,proxyScore:Math.round(alphaRemoved-3*riskyRemoved-.03*alphaChanged),ms}};
+ return {pixels,metrics:{engine:"D7.3",alphaChanged,rgbChanged,alphaRemoved,protectedSemantic:prepared.protectedSemantic,protectedOpaque:prepared.protectedOpaque,protectedStrands:prepared.protectedStrands,candidates:prepared.candidates.length,proxyScore:Math.round(cleanBenefit-2*riskyRemoved-.03*alphaChanged),ms}};
 }
 export async function optimizeHairLab(prepared,{onProgress,signal}={}){
  const candidates=[],base=LAB_PRESETS.balanced;
- for(let i=0;i<32;i++)candidates.push({...base,cleanup:35+(i%4)*20,alpha:20+(Math.floor(i/4)%4)*20,strandProtection:70+(Math.floor(i/16)%2)*20});
+ for(let i=0;i<32;i++)candidates.push({...base,cleanup:35+(i%4)*20,alpha:20+(Math.floor(i/4)%4)*20,strandProtection:55+(Math.floor(i/16)%2)*30,sensitivity:45+(i%2)*30,dehalo:60+(Math.floor(i/2)%2)*35});
  const scored=[];
  const evaluate=async(settings,i)=>{if(signal?.aborted)throw Error("Hair optimize cancelled");const r=renderHairLab(prepared,settings,false);scored.push({settings,score:r.metrics.proxyScore,metrics:r.metrics});onProgress?.(i+1,40);if((i+1)%4===0)await new Promise(resolve=>typeof requestAnimationFrame==="function"?requestAnimationFrame(resolve):resolve());};
  for(let i=0;i<32;i++)await evaluate(candidates[i],i);
  scored.sort((a,b)=>b.score-a.score);const best=scored[0].settings;
  for(let i=0;i<8;i++)await evaluate({...best,cleanup:clamp(best.cleanup+(i%4-1.5)*8,0,100),alpha:clamp(best.alpha+(Math.floor(i/4)*2-1)*12,0,100)},32+i);
  scored.sort((a,b)=>b.score-a.score);const seen=new Set();return scored.filter(x=>{const key=JSON.stringify(x.settings);if(seen.has(key))return false;seen.add(key);return true;}).slice(0,4);
+}
+
+export async function encodeStraightPng(pixels,w,h){
+ if(!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<1||h<1||pixels.length!==w*h*4)throw RangeError("PNG dimensions");
+ const table=Uint32Array.from({length:256},(_,i)=>{let c=i;for(let j=0;j<8;j++)c=c&1?0xedb88320^(c>>>1):c>>>1;return c>>>0;});
+ const chunk=(name,data)=>{const out=new Uint8Array(data.length+12),v=new DataView(out.buffer);v.setUint32(0,data.length);out.set(new TextEncoder().encode(name),4);out.set(data,8);let crc=0xffffffff;for(let i=4;i<out.length-4;i++)crc=table[(crc^out[i])&255]^(crc>>>8);v.setUint32(out.length-4,(crc^0xffffffff)>>>0);return out;};
+ const header=new Uint8Array(13),v=new DataView(header.buffer);v.setUint32(0,w);v.setUint32(4,h);header[8]=8;header[9]=6;
+ const rows=new Uint8Array(h*(w*4+1));for(let y=0;y<h;y++)rows.set(pixels.subarray(y*w*4,(y+1)*w*4),y*(w*4+1)+1);
+ const compressed=new Uint8Array(await new Response(new Blob([rows]).stream().pipeThrough(new CompressionStream("deflate"))).arrayBuffer());
+ return new Blob([Uint8Array.of(137,80,78,71,13,10,26,10),chunk("IHDR",header),chunk("IDAT",compressed),chunk("IEND",new Uint8Array())],{type:"image/png"});
 }

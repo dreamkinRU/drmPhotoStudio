@@ -37,3 +37,12 @@ test("Auto Optimize evaluates exactly 40 candidates and returns four finalists",
  assert.equal(progress.length,40);assert.deepEqual(progress.at(-1),[40,40]);assert.equal(results.length,4);
  assert.ok(results.every(x=>Number.isFinite(x.score)));
 });
+
+test("straight PNG retains RGB even at alpha zero and one",async()=>{
+ const {encodeStraightPng}=await import("../hair-lab.mjs");
+ const {inflateSync}=await import("node:zlib");
+ const pixels=Uint8ClampedArray.of(123,45,67,0,234,17,99,1,18,29,39,127);
+ const png=Buffer.from(await (await encodeStraightPng(pixels,3,1)).arrayBuffer());
+ let pos=8,parts=[];while(pos<png.length){const n=png.readUInt32BE(pos),name=png.toString("ascii",pos+4,pos+8);if(name==="IDAT")parts.push(png.subarray(pos+8,pos+8+n));pos+=n+12;}
+ assert.deepEqual([...inflateSync(Buffer.concat(parts))],[0,...pixels]);
+});
