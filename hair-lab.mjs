@@ -1,0 +1,76 @@
+// D7.3 Adaptive Hair Lab. All operations are local; no photograph is uploaded.
+export const LAB_PRESETS={
+ soft:{cleanup:35,strandProtection:95,dehalo:30,sensitivity:40,alpha:20,rgb:10,spatial:30},
+ balanced:{cleanup:65,strandProtection:85,dehalo:60,sensitivity:50,alpha:35,rgb:25,spatial:45},
+ strong:{cleanup:90,strandProtection:75,dehalo:90,sensitivity:65,alpha:65,rgb:45,spatial:65}
+};
+export const LAB_KEYS=Object.keys(LAB_PRESETS.balanced);
+const clamp=(v,l=0,h=1)=>Math.max(l,Math.min(h,v));
+export function normalizeLabSettings(input={},rgbCorrection=false){
+ const settings={};for(const key of LAB_KEYS){const value=Number(input[key]??LAB_PRESETS.balanced[key]);if(!Number.isFinite(value))throw new RangeError("Invalid hair setting "+key);settings[key]=clamp(Math.round(value),0,100);}
+ return {...settings,rgbCorrection:!!rgbCorrection};
+}
+const lum=(data,k)=>.2126*data[k]+.7152*data[k+1]+.0722*data[k+2];
+export function prepareHairLab(base,source,global,local,w,h,roi){
+ const n=w*h,{x,y,width,height}=roi;
+ if(!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||n<1||n>20000000||base.length!==4*n||source.length!==4*n||global.length!==6||local.length!==6||x<0||y<0||width<1||height<1||x+width>w||y+height>h||global.some(m=>m.length!==n)||local.some(m=>m.length!==width*height))throw new RangeError("Hair Lab dimensions");
+ const candidates=[];let protectedSemantic=0,protectedOpaque=0,protectedStrands=0;
+ for(let yy=y;yy<y+height;yy++)for(let xx=x;xx<x+width;xx++){
+  const i=yy*w+xx,k=4*i,j=(yy-y)*width+xx-x,a=base[k+3];
+  if(a<=8||a>=250){protectedOpaque++;continue;}
+  if(Math.max(global[2][i],global[3][i],global[4][i],global[5][i],local[2][j],local[3][j],local[4][j],local[5][j])>38){protectedSemantic++;continue;}
+  const hair=global[1][i]/255,back=local[0][j]/255,localHair=local[1][j]/255;
+  if(hair<.15||back<.42||localHair>.55)continue;
+  if(hair>.85&&a>170){protectedStrands++;continue;}
+  let f=-1,b=-1,fd=1e9,bd=1e9;
+  for(let dy=-18;dy<=18;dy+=3)for(let dx=-18;dx<=18;dx+=3){
+   const X=xx+dx,Y=yy+dy;if(X<0||Y<0||X>=w||Y>=h)continue;
+   const q=Y*w+X,z=q*4,d=dx*dx+dy*dy;
+   if(base[z+3]>=250&&global[1][q]>200&&d<fd){f=z;fd=d;}
+   if(base[z+3]<=5&&global[0][q]>200&&d<bd){b=z;bd=d;}
+  }
+  if(f<0||b<0)continue;
+  const contrast=lum(source,b)-lum(source,f);if(contrast<18)continue;
+  let dot=0,den=0,error=0;
+  for(let c=0;c<3;c++){const axis=source[f+c]-source[b+c];dot+=(source[k+c]-source[b+c])*axis;den+=axis*axis;}
+  if(den<900)continue;const estimate=clamp(dot/den);
+  for(let c=0;c<3;c++){const prediction=source[b+c]+estimate*(source[f+c]-source[b+c]);error+=(source[k+c]-prediction)**2;}
+  if(error>Math.max(500,den*.14)||estimate*255>=a-3)continue;
+  let ridge=0;const light=lum(source,k);
+  for(const [dx,dy] of [[-1,0],[1,0],[0,-1],[0,1]]){const X=xx+dx,Y=yy+dy;if(X>=0&&X<w&&Y>=0&&Y<h&&lum(source,4*(Y*w+X))<light-24)ridge++;}
+  const brightRisk=ridge>=2&&hair>.3&&light>lum(source,f)+24?1:0;
+  candidates.push({k,a,hair,back,localHair,estimate,brightRisk,bg:b});
+ }
+ return {base:new Uint8ClampedArray(base),source:new Uint8ClampedArray(source),w,h,roi,candidates,protectedSemantic,protectedOpaque,protectedStrands};
+}
+export function renderHairLab(prepared,input={},rgbCorrection=false){
+ const started=typeof performance!=="undefined"?performance.now():Date.now(),s=normalizeLabSettings(input,rgbCorrection),pixels=new Uint8ClampedArray(prepared.base);
+ let alphaChanged=0,rgbChanged=0,alphaRemoved=0,riskyRemoved=0;
+ for(const p of prepared.candidates){
+  if(p.back<.82-.32*s.sensitivity/100||p.localHair>.47-.22*s.sensitivity/100)continue;
+  const protection=.43+.53*s.strandProtection/100;
+  if(p.hair>protection||(p.brightRisk&&s.strandProtection>=60))continue;
+  const trust=clamp((p.back-.42)/.55)*clamp((protection-p.hair)/Math.max(.15,protection));
+  const spatial=clamp(1-p.localHair*(.3+.3*s.spatial/100),.2);
+  const factor=s.cleanup/100*(.35+.65*s.alpha/100)*(.6+.4*s.dehalo/100)*trust*spatial;
+  const next=Math.max(8,Math.round(p.a-(p.a-p.estimate*255)*factor));if(next>=p.a-1)continue;
+  pixels[p.k+3]=next;alphaChanged++;alphaRemoved+=p.a-next;riskyRemoved+=(p.a-next)*(p.hair*.7+p.brightRisk);
+  if(s.rgbCorrection&&s.rgb>0&&next>=32){
+   const level=Math.min(.75,s.rgb/100)*(.3+.7*trust),alpha=next/255;let changed=false;
+   for(let c=0;c<3;c++){const old=prepared.base[p.k+c];const recovered=clamp((prepared.source[p.k+c]-(1-alpha)*prepared.source[p.bg+c])/Math.max(alpha,.16),0,255);const value=Math.round(clamp(old+level*(recovered-old),old-24,old+24));if(value!==pixels[p.k+c]){pixels[p.k+c]=value;changed=true;}}
+   if(changed)rgbChanged++;
+  }
+ }
+ const ms=(typeof performance!=="undefined"?performance.now():Date.now())-started;
+ return {pixels,metrics:{engine:"D7.3",alphaChanged,rgbChanged,alphaRemoved,protectedSemantic:prepared.protectedSemantic,protectedOpaque:prepared.protectedOpaque,protectedStrands:prepared.protectedStrands,candidates:prepared.candidates.length,proxyScore:Math.round(alphaRemoved-3*riskyRemoved-.03*alphaChanged),ms}};
+}
+export async function optimizeHairLab(prepared,{onProgress,signal}={}){
+ const candidates=[],base=LAB_PRESETS.balanced;
+ for(let i=0;i<32;i++)candidates.push({...base,cleanup:35+(i%4)*20,alpha:20+(Math.floor(i/4)%4)*20,strandProtection:70+(Math.floor(i/16)%2)*20});
+ const scored=[];
+ const evaluate=async(settings,i)=>{if(signal?.aborted)throw Error("Hair optimize cancelled");const r=renderHairLab(prepared,settings,false);scored.push({settings,score:r.metrics.proxyScore,metrics:r.metrics});onProgress?.(i+1,40);if((i+1)%4===0)await new Promise(resolve=>typeof requestAnimationFrame==="function"?requestAnimationFrame(resolve):resolve());};
+ for(let i=0;i<32;i++)await evaluate(candidates[i],i);
+ scored.sort((a,b)=>b.score-a.score);const best=scored[0].settings;
+ for(let i=0;i<8;i++)await evaluate({...best,cleanup:clamp(best.cleanup+(i%4-1.5)*8,0,100),alpha:clamp(best.alpha+(Math.floor(i/4)*2-1)*12,0,100)},32+i);
+ scored.sort((a,b)=>b.score-a.score);const seen=new Set();return scored.filter(x=>{const key=JSON.stringify(x.settings);if(seen.has(key))return false;seen.add(key);return true;}).slice(0,4);
+}
