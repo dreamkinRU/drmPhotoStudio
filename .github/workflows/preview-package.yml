@@ -30,7 +30,22 @@ jobs:
           node --check preview/hair-dehalo.mjs
           node --check preview/hair-regional-matte.mjs
           printf '%s\n' "$BUILD_SHA" > preview/build-sha.txt
+      - name: Real preview UI acceptance
+        run: |
+          mkdir -p preview-evidence
+          npm install --no-save playwright@1.55.0
+          npx playwright install --with-deps chromium
+          curl -fL --retry 2 'https://raw.githubusercontent.com/ageitgey/face_recognition/9f3061aaeed9a8756d2c970f5dfe066617a8281d/examples/knn_examples/test/alex_lacamoire1.jpg' -o preview-fixture.jpg
+          python3 -m http.server 8767 --bind 127.0.0.1 --directory preview &
+          for i in {1..20}; do curl -fs http://127.0.0.1:8767/ >/dev/null && break; sleep 1; done
+          node tests/preview-ui.cjs
       - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: preview-ui-evidence
+          path: preview-evidence/
+      - uses: actions/upload-artifact@v5
+        if: always()
         with:
           name: drmPhotoStudio-v0.6.0-preview
           path: preview/
