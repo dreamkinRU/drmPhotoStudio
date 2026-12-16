@@ -98,7 +98,7 @@ jobs:
           path: preview-evidence/
   deploy:
     if: github.ref == 'refs/heads/preview/hair-lab-d78'
-    needs: package
+    needs: [package, browser-acceptance]
     runs-on: ubuntu-latest
     environment:
       name: github-pages

@@ -140,7 +140,7 @@ $('run').onclick=async()=>{
     const result=await inferWorker(mode,size);
     await stage('Формирование результата…');
     await applyMatte(result.values,result.size);console.info('Completed engine',mode,'FP32',result.inferenceMs);console.info('Model timing',JSON.stringify({...result.timing,inferenceMs:result.inferenceMs}));$('status').textContent='Готово';
-  }catch(e){console.error('AI Engine failure',String(e),e?.stack);$('status').textContent='Ошибка: не удалось обработать фото'}
+  }catch(e){console.error('AI Engine failure',String(e),e?.stack);$('status').textContent='Ошибка: '+String(e?.message||'не удалось обработать фото').slice(0,200)}
   finally{document.querySelector('.track span').removeAttribute('style');$('progress').hidden=true;$('overlay').hidden=true;$('activity').dataset.state=ready?'done':'error';$('hint').textContent=ready?(storageWarning||'Результат можно сохранить в PNG'):'Попробуйте повторить обработку';busy=false;$('hairEngine').disabled=false;$('quality').disabled=false;$('run').disabled=$('photo').disabled=false}
 };
 $('bg').onchange=async()=>{try{const f=$('bg').files[0];if(!f)return;const revision=++bgRevision,next=await createImageBitmap(f);if(revision!==bgRevision){next.close();return}background?.close();background=next;preset=null;$('transparent').checked=false;syncPalette();render()}catch(e){console.error('Background load failure',e);$('status').textContent='Не удалось открыть фон'}};
