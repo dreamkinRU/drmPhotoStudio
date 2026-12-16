@@ -214,11 +214,21 @@ const fs=require('node:fs');
  const d64Data=new ImageData(d64.pixels,w,h);
  const d65Before=png(plusData),d65After=png(d65Data),d65Before400=cropBlack(plusData),d65After400=cropBlack(d65Data);
  const d64Before=png(d65Data),d64After=png(d64Data),d64Before400=cropBlack(d65Data),d64After400=cropBlack(d64Data);
- records.push({regionalMasks,regionalMs,multiclassMasks,multiclassMs,semanticMasks,d65Metrics,d65Before,d65After,d65Before400,d65After400,d64Metrics,d64Before,d64After,d64Before400,d64After400,dehaloMetrics,plusMetrics,plusBlack,plusTransparent,plus400,dehaloBefore,dehaloAfter,dehaloTransparent,dehaloBefore400,dehaloAfter400,name,w,h,inferenceMs,refineMs,changed,debug,roiEvidence,roiGlobal400,roiLocal400,roiOriginal400,baseBlack:png(rgba,true),hybridBlack:png(out,true),hybrid:png(out),candidateMap:png(candidatePixels),hairMask:hc.toDataURL('image/png').split(',')[1]});
+ const decodeMaps=async(maps,W,H)=>Promise.all(maps.map(async m=>{const im=new Image();im.src='data:image/png;base64,'+m.png;await im.decode();const c=document.createElement('canvas');c.width=W;c.height=H;const cx=c.getContext('2d');cx.drawImage(im,0,0,W,H);const d=cx.getImageData(0,0,W,H).data;return Uint8Array.from({length:W*H},(_,i)=>d[i*4]);}));
+ const {regionalMatte}=await import('/hair-regional-matte.mjs');
+ const gm=await decodeMaps(multiclassMasks,w,h),lm=await decodeMaps(regionalMasks,rw,rh);
+ const d72=regionalMatte(plus.pixels,rgb.data,gm,lm,w,h,{x:x0,y:y0,width:rw,height:rh});
+ const d72Data=new ImageData(d72.pixels,w,h);
+ for(let i=0;i<n;i++)if(d72.region[i]!==1)for(let c=0;c<4;c++)if(d72.pixels[i*4+c]!==plus.pixels[i*4+c])throw Error('Regional freeze violation');
+ const d72Before400=cropBlack(plusData),d72After400=cropBlack(d72Data);
+ zoom.width=rw*8;zoom.height=rh*8;zc.imageSmoothingEnabled=false;
+ const d72Before800=cropBlack(plusData),d72After800=cropBlack(d72Data);
+ const d72After=png(d72Data);
+ records.push({d72Metrics:d72.metrics,d72Before400,d72After400,d72Before800,d72After800,d72After,regionalMasks,regionalMs,multiclassMasks,multiclassMs,semanticMasks,d65Metrics,d65Before,d65After,d65Before400,d65After400,d64Metrics,d64Before,d64After,d64Before400,d64After400,dehaloMetrics,plusMetrics,plusBlack,plusTransparent,plus400,dehaloBefore,dehaloAfter,dehaloTransparent,dehaloBefore400,dehaloAfter400,name,w,h,inferenceMs,refineMs,changed,debug,roiEvidence,roiGlobal400,roiLocal400,roiOriginal400,baseBlack:png(rgba,true),hybridBlack:png(out,true),hybrid:png(out),candidateMap:png(candidatePixels),hairMask:hc.toDataURL('image/png').split(',')[1]});
  }
  multi.close();segmenter.close();return {initMs,labels,multiclassLabels,records,heapBytes:performance.memory?.usedJSHeapSize??null};
  });
- for(const r of results.records)for(const key of ['baseBlack','hybridBlack','hybrid','candidateMap','hairMask','roiGlobal400','roiLocal400','roiOriginal400','dehaloBefore','dehaloAfter','dehaloTransparent','dehaloBefore400','dehaloAfter400','plusBlack','plusTransparent','plus400','d65Before','d65After','d65Before400','d65After400','d64Before','d64After','d64Before400','d64After400']){fs.writeFileSync('evidence/hybrid/'+r.name+'-'+key+'.png',Buffer.from(r[key],'base64'));delete r[key];}
+ for(const r of results.records)for(const key of ['d72Before400','d72After400','d72Before800','d72After800','d72After','baseBlack','hybridBlack','hybrid','candidateMap','hairMask','roiGlobal400','roiLocal400','roiOriginal400','dehaloBefore','dehaloAfter','dehaloTransparent','dehaloBefore400','dehaloAfter400','plusBlack','plusTransparent','plus400','d65Before','d65After','d65Before400','d65After400','d64Before','d64After','d64Before400','d64After400']){fs.writeFileSync('evidence/hybrid/'+r.name+'-'+key+'.png',Buffer.from(r[key],'base64'));delete r[key];}
  for(const r of results.records)for(const m of r.semanticMasks){fs.writeFileSync('evidence/hybrid/'+r.name+'-semantic-'+m.index+'.png',Buffer.from(m.png,'base64'));delete m.png;}
  for(const r of results.records)for(const m of r.multiclassMasks){fs.writeFileSync('evidence/hybrid/'+r.name+'-multiclass-'+m.index+'.png',Buffer.from(m.png,'base64'));delete m.png;}
  for(const r of results.records)for(const m of r.regionalMasks){fs.writeFileSync('evidence/hybrid/'+r.name+'-regional-'+m.index+'.png',Buffer.from(m.png,'base64'));delete m.png;}
