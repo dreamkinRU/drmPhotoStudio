@@ -47,7 +47,17 @@ jobs:
         run: |
           set -euo pipefail
           if gh release view v0.5.1 >/dev/null 2>&1; then
-            echo "v0.5.1 exists; refusing to overwrite"; exit 1
+            echo "v0.5.1 release already exists; verify immutable target"
+          else
+            gh release create v0.5.1 --target "$GITHUB_SHA" --title "drmPhotoStudio v0.5.1 — Approved Hair C+" --notes "Approved default portrait pipeline: BiRefNet Lite + adaptive closed-form matte + pinned MediaPipe hair segmentation + RGB-only dehalo; hair and object freeze. Evidence and limits: docs/HAIR_FREEZE_V050.md. No claim of physical phone acceptance."
           fi
-          gh release create v0.5.1 --target "$GITHUB_SHA" --title "drmPhotoStudio v0.5.1 — Approved Hair C+" --notes "Approved default portrait pipeline: BiRefNet Lite + adaptive closed-form matte + pinned MediaPipe hair segmentation + RGB-only dehalo; hair and object freeze. Evidence and limits: docs/HAIR_FREEZE_V050.md. No claim of physical phone acceptance."
-          test "$(gh api "repos/$GH_REPO/git/ref/tags/v0.5.1" --jq .object.sha)" = "$GITHUB_SHA"
+          ref_json="$(gh api "repos/$GH_REPO/git/ref/tags/v0.5.1")"
+          object_sha="$(jq -r '.object.sha' <<<"$ref_json")"
+          object_type="$(jq -r '.object.type' <<<"$ref_json")"
+          if [[ "$object_type" == "tag" ]]; then
+            target_sha="$(gh api "repos/$GH_REPO/git/tags/$object_sha" --jq .object.sha)"
+          else
+            target_sha="$object_sha"
+          fi
+          test "$target_sha" = "$GITHUB_SHA" || { echo "Tag target mismatch: $target_sha != $GITHUB_SHA"; exit 1; }
+          gh release view v0.5.1 --json tagName,isDraft,url
