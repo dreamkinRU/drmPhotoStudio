@@ -75,6 +75,27 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
+  browser-acceptance:
+    needs: package
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - name: Reuse the exact packaged Preview
+        uses: actions/download-artifact@v5
+        with:
+          name: combined-pages-v2
+          path: site
+      - name: Real preview UI acceptance
+        run: bash tests/run-preview-acceptance.sh site/v2 all
+      - name: Upload real PNG evidence
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: preview-ui-evidence
+          path: preview-evidence/
   deploy:
     if: github.ref == 'refs/heads/preview/hair-lab-d78'
     needs: package
