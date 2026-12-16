@@ -138,6 +138,24 @@ const fs=require('node:fs');
  const actual=applyApprovedHairRgb(before.data,rgb.data,hp,w,h);
  for(let i=0;i<after.data.length;i++)if(actual.pixels[i]!==after.data[i])throw Error('Approved C does not reproduce original experiment '+name+' byte '+i);
  if(actual.metrics.rgbChanged!==rgbChanged||actual.metrics.alphaChanged!==0)throw Error('Approved C metrics mismatch');
+ const {applyExperimentalHairRgb}=await import('/hair-dehalo.mjs');
+ const plusStart=performance.now(),plus=applyExperimentalHairRgb(before.data,rgb.data,hp,w,h);
+ const plusMs=performance.now()-plusStart;
+ let plusRgbDiff=0,plusAlphaDiff=0,plusOpaqueDiff=0,plusBackgroundDiff=0,plusOutsideHair=0;
+ for(let i=0;i<n;i++){
+  const k=i*4;
+  if(plus.pixels[k+3]!==after.data[k+3])plusAlphaDiff++;
+  if(plus.pixels[k]!==after.data[k]||plus.pixels[k+1]!==after.data[k+1]||plus.pixels[k+2]!==after.data[k+2]){
+   plusRgbDiff++;
+   if(after.data[k+3]>=250)plusOpaqueDiff++;
+   if(after.data[k+3]<=5)plusBackgroundDiff++;
+   if(hp[k]<42)plusOutsideHair++;
+  }
+ }
+ if(plusAlphaDiff||plusOpaqueDiff||plusBackgroundDiff||plusOutsideHair)throw Error('Hair C+ Freeze violated '+name+' '+JSON.stringify({plusAlphaDiff,plusOpaqueDiff,plusBackgroundDiff,plusOutsideHair}));
+ if(plus.metrics.additionalRgbChanged!==plusRgbDiff)throw Error('Hair C+ metric mismatch '+name);
+ const plusMetrics={...plus.metrics,vsApprovedRgbChanged:plusRgbDiff,alphaChangedVsApproved:plusAlphaDiff,opaqueRgbChanged:plusOpaqueDiff,backgroundRgbChanged:plusBackgroundDiff,outsideHairRgbChanged:plusOutsideHair,ms:plusMs};
+ const plusData=new ImageData(plus.pixels,w,h);
  const dehaloMetrics={rgbChanged,alphaChanged,ms:performance.now()-dt};
  const changed=debug.changed;
  const refineMs=performance.now()-start;
@@ -145,11 +163,13 @@ const fs=require('node:fs');
  const dehaloBefore=png(before,true),dehaloAfter=png(after,true),dehaloTransparent=png(after);
  const cropBlack=data=>{png(data,true);roi.getContext('2d').drawImage(canvas,x0,y0,rw,rh,0,0,rw,rh);return zoomPng(roi);};
  const dehaloBefore400=cropBlack(before),dehaloAfter400=cropBlack(after);
- records.push({dehaloMetrics,dehaloBefore,dehaloAfter,dehaloTransparent,dehaloBefore400,dehaloAfter400,name,w,h,inferenceMs,refineMs,changed,debug,roiEvidence,roiGlobal400,roiLocal400,roiOriginal400,baseBlack:png(rgba,true),hybridBlack:png(out,true),hybrid:png(out),candidateMap:png(candidatePixels),hairMask:hc.toDataURL('image/png').split(',')[1]});
+ const plusBlack=png(plusData,true),plusTransparent=png(plusData);
+ const plus400=cropBlack(plusData);
+ records.push({dehaloMetrics,plusMetrics,plusBlack,plusTransparent,plus400,dehaloBefore,dehaloAfter,dehaloTransparent,dehaloBefore400,dehaloAfter400,name,w,h,inferenceMs,refineMs,changed,debug,roiEvidence,roiGlobal400,roiLocal400,roiOriginal400,baseBlack:png(rgba,true),hybridBlack:png(out,true),hybrid:png(out),candidateMap:png(candidatePixels),hairMask:hc.toDataURL('image/png').split(',')[1]});
  }
  segmenter.close();return {initMs,labels,records,heapBytes:performance.memory?.usedJSHeapSize??null};
  });
- for(const r of results.records)for(const key of ['baseBlack','hybridBlack','hybrid','candidateMap','hairMask','roiGlobal400','roiLocal400','roiOriginal400','dehaloBefore','dehaloAfter','dehaloTransparent','dehaloBefore400','dehaloAfter400']){fs.writeFileSync('evidence/hybrid/'+r.name+'-'+key+'.png',Buffer.from(r[key],'base64'));delete r[key];}
+ for(const r of results.records)for(const key of ['baseBlack','hybridBlack','hybrid','candidateMap','hairMask','roiGlobal400','roiLocal400','roiOriginal400','dehaloBefore','dehaloAfter','dehaloTransparent','dehaloBefore400','dehaloAfter400','plusBlack','plusTransparent','plus400']){fs.writeFileSync('evidence/hybrid/'+r.name+'-'+key+'.png',Buffer.from(r[key],'base64'));delete r[key];}
  fs.writeFileSync('evidence/hybrid/metrics.json',JSON.stringify({...results,platform:'Linux Chromium mobile viewport; not physical phone',weightsBytes:fs.statSync('evidence/hybrid/hair.tflite').size},null,2));
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1});

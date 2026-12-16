@@ -57,6 +57,66 @@ export function applyApprovedHairRgb(before,originalRgb,hairMask,w,h){
  }
  return {pixels:out,metrics:{rgbChanged,alphaChanged:0}};
 }
+// Hair C+ isolated RGB experiment. Does not modify matte alpha, segmentation,
+// object pixels or the approved v0.5.0 function. Requires an RGB/alpha baseline
+// and the EXACT same hair confidence mask as the approved run.
+const sq=n=>n*n;
+export function applyExperimentalHairRgb(before,originalRgb,hairMask,w,h){
+ const result=applyApprovedHairRgb(before,originalRgb,hairMask,w,h);
+ const out=result.pixels;
+ if(!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<1||h<1||w*h>20000000)throw new RangeError("C+ dimensions");
+ const n=w*h,step=Math.max(2,Math.round(Math.max(w,h)/320));
+ const changedBase=new Uint8Array(n),hairRegion=new Uint8Array(n);
+ const luminance=(rgb,k)=>.2126*rgb[k]+.7152*rgb[k+1]+.0722*rgb[k+2];
+ for(let i=0;i<n;i++){const k=i*4;changedBase[i]=(before[k]!==out[k]||before[k+1]!==out[k+1]||before[k+2]!==out[k+2])?1:0;hairRegion[i]=hairMask[k]>55?1:0;}
+ // Reconsider only existing C low-alpha output or immediate hair-boundary pixels,
+ // excluding definite background and foreground. No new alpha hallucination.
+ let rgbChanged=0,additionalRgbChanged=0,protectedStrands=0,skippedUncertain=0;
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+  const i=y*w+x,k=4*i,a=before[k+3],hair=hairMask[k];
+  if(a<8||a>=250||hair<42)continue;
+  // Confidence/alpha protection: hair centerlines should never be repainted
+  // with neighboring colors or faded solely to compensate for light spill.
+  if(a>=180&&hair>=180){protectedStrands++;continue;}
+  // Local background and strand anchors from the same immutable C matte.
+  const radius=Math.min(10,Math.max(4,Math.round(Math.max(w,h)/250)));
+  let nearestBg=-1,db=Infinity,nearestFg=-1,df=Infinity;
+  for(let dy=-radius;dy<=radius;dy+=step)for(let dx=-radius;dx<=radius;dx+=step){
+   const X=x+dx,Y=y+dy;if(X<0||X>=w||Y<0||Y>=h)continue;
+   const j=Y*w+X,p=4*j,d=dx*dx+dy*dy;
+   if(before[p+3]<=5&&d<db){nearestBg=p;db=d;}
+   if(before[p+3]>=250&&hairMask[p]>=175&&d<df){nearestFg=p;df=d;}
+  }
+  if(nearestBg<0||nearestFg<0){skippedUncertain++;continue;}
+  const bgLum=luminance(originalRgb,nearestBg),fgLum=luminance(originalRgb,nearestFg);
+  const oldLum=luminance(out,k);
+  // Only reverse a demonstrably bright halo between dark hair and bright BG.
+  if(bgLum-fgLum<42||oldLum-fgLum<32)continue;
+  const src=[out[k],out[k+1],out[k+2]];
+  const fg=[originalRgb[nearestFg],originalRgb[nearestFg+1],originalRgb[nearestFg+2]];
+  const bg=[originalRgb[nearestBg],originalRgb[nearestBg+1],originalRgb[nearestBg+2]];
+  let norm=0,dot=0,residual=0;
+  for(let c=0;c<3;c++){const axis=bg[c]-fg[c];norm+=axis*axis;dot+=(src[c]-fg[c])*axis;}
+  if(norm<2500)continue;
+  const contamination=Math.max(0,Math.min(1,dot/norm));
+  for(let c=0;c<3;c++)residual+=sq(src[c]-fg[c]-contamination*(bg[c]-fg[c]));
+  if(contamination<.04||residual>norm*.035+64)continue;
+  const trust=Math.min(.65,Math.max(0,(250-a)/250)*Math.max(0,(hair-42)/213));
+  const strength=Math.min(contamination,trust);
+  if(strength<=0)continue;
+  let changed=false;
+  for(let c=0;c<3;c++){
+   // Conservative only-darkening foreground projection; avoids color inversion.
+   const v=Math.max(fg[c],src[c]-strength*(bg[c]-fg[c]));
+   const next=bg[c]>=fg[c]?Math.min(src[c],v):src[c];
+   if(next!==out[k+c]){out[k+c]=next;changed=true;}
+  }
+  if(changed)additionalRgbChanged++;
+ }
+ for(let i=0;i<n;i++){const k=i*4;if(before[k]!==out[k]||before[k+1]!==out[k+1]||before[k+2]!==out[k+2])rgbChanged++;}
+ return {pixels:out,metrics:{rgbChanged,alphaChanged:0,additionalRgbChanged,protectedStrands,skippedUncertain,baselineRgbChanged:result.metrics.rgbChanged}};
+}
+
 export async function applyApprovedHairToCanvas(sourceCanvas,matte){
  const w=sourceCanvas.width,h=sourceCanvas.height;
  if(matte.length!==w*h*4)throw new RangeError("Hair matte canvas dimensions");
@@ -73,6 +133,6 @@ export async function applyApprovedHairToCanvas(sourceCanvas,matte){
   context.putImageData(data,0,0);
   const full=document.createElement("canvas");full.width=w;full.height=h;const c=full.getContext("2d",{willReadFrequently:true});c.drawImage(native,0,0,w,h);
   const hairMask=c.getImageData(0,0,w,h).data;
-  return applyApprovedHairRgb(matte,originalRgb,hairMask,w,h);
+  return applyExperimentalHairRgb(matte,originalRgb,hairMask,w,h);
  }finally{segmentation.close();}
 }
