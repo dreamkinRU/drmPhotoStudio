@@ -11,7 +11,7 @@ for(const dx of [-1,1]){const k=4*(strand+dx);src[k]=src[k+1]=src[k+2]=35;}
 const r=refineHairResidualAlpha(rgba,src,mask,w,h);
 assert.ok(r.pixels[4*patch+3]<220,"light residual alpha should be reduced");
 assert.equal(r.pixels[4*strand+3],210,"bright fine strand alpha must be protected");
-assert.equal(r.pixels[4*patch],rgba[4*patch],"RGB must remain byte-identical");
+for(let i=0;i<n;i++)for(let c=0;c<3;c++)assert.equal(r.pixels[4*i+c],rgba[4*i+c],`RGB byte ${4*i+c} must remain unchanged`);
 assert.equal(r.pixels[4*fg+3],255,"opaque foreground alpha invariant");
 assert.equal(r.pixels[4*bg+3],0,"transparent background alpha invariant");
 assert.equal(r.metrics.rgbChanged,0);
