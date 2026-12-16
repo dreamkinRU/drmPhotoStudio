@@ -5,6 +5,7 @@ import {removeHairSpill} from "./matte-refinement.mjs";
 import {regionalMatte} from "./hair-regional-matte.mjs";
 import {prepareHairLab,renderHairLab} from "./hair-lab.mjs";
 import {prepareHaloLab,renderHaloLab} from "./hair-halo-d74.mjs";
+import {prepareResidualLab,renderResidualLab} from "./hair-halo-d79.mjs";
 const MODEL_SHA256="2628cf3ce5f695f604cbea2841e00befcaa3624bf80caf3664bef2656d59bf84";
 const CDN="https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.21";
 let segmenterPromise;
@@ -138,7 +139,7 @@ export async function applyApprovedHairToCanvas(sourceCanvas,matte,engine="cplus
   const hairMask=c.getImageData(0,0,w,h).data;
   const baseline=applyExperimentalHairRgb(matte,originalRgb,hairMask,w,h);
   if(engine==="cplus")return {...baseline,metrics:{...baseline.metrics,engine:"C+"}};
-  if(engine!=="d72"&&engine!=="d73"&&engine!=="d74")throw Error("Unknown hair engine");
+  if(engine!=="d72"&&engine!=="d73"&&engine!=="d74"&&engine!=="d79")throw Error("Unknown hair engine");
   return await applyRegional(sourceCanvas,originalRgb,baseline,hairMask,w,h,engine);
  }finally{segmentation.close();}
 }
@@ -164,6 +165,12 @@ async function applyRegional(source,rgb,baseline,hair,w,h,engine="d72"){
  const roi=document.createElement("canvas");roi.width=rw;roi.height=rh;roi.getContext("2d").drawImage(source,x0,y0,rw,rh,0,0,rw,rh);
  function maps(input,W,H){const result=m.segment(input);try{return result.confidenceMasks.map(mask=>{const c=document.createElement("canvas");c.width=mask.width;c.height=mask.height;const ctx=c.getContext("2d"),d=ctx.createImageData(c.width,c.height),p=mask.getAsFloat32Array();for(let i=0;i<p.length;i++){d.data[4*i]=d.data[4*i+1]=d.data[4*i+2]=Math.round(255*p[i]);d.data[4*i+3]=255;}ctx.putImageData(d,0,0);const full=document.createElement("canvas");full.width=W;full.height=H;const fc=full.getContext("2d");fc.drawImage(c,0,0,W,H);const a=fc.getImageData(0,0,W,H).data;return Uint8Array.from({length:W*H},(_,i)=>a[4*i]);});}finally{result.close();}}
  const g=maps(source,w,h),l=maps(roi,rw,rh),rect={x:x0,y:y0,width:rw,height:rh},r=regionalMatte(baseline.pixels,rgb,g,l,w,h,rect);
+ if(engine==="d79"){
+  const reference=renderHairLab(prepareHairLab(r.pixels,rgb,g,l,w,h,rect));
+  const prior=renderHaloLab(prepareHaloLab(r.pixels,rgb,g,l,w,h,rect));
+  const lab=prepareResidualLab(r.pixels,rgb,g,l,w,h,rect),result=renderResidualLab(lab);
+  return {...result,labCache:lab,cplusPixels:baseline.pixels,d72Pixels:r.pixels,d73Reference:reference,d74Reference:prior,metrics:{...result.metrics,baselineRgbChanged:baseline.metrics.rgbChanged,d72AlphaChanged:r.metrics.alphaChanged}};
+ }
  if(engine==="d74"){
   const reference=renderHairLab(prepareHairLab(r.pixels,rgb,g,l,w,h,rect));
   const lab=prepareHaloLab(r.pixels,rgb,g,l,w,h,rect),result=renderHaloLab(lab);
