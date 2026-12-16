@@ -1,7 +1,7 @@
 name: Hybrid hair browser experiment
 on:
   push:
-    branches: [feature/hair-matting-v4-speed, release/v0.5.0-approved-hair, main]
+    branches: [feature/hair-matting-v4-speed, release/v0.5.0-approved-hair, experiment/hair-after-v050, main]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -22,6 +22,7 @@ jobs:
           set -o pipefail
           node tests/matte-refinement.test.mjs | tee evidence/synthetic-timing.txt
           node --check tests/hybrid-hair.cjs
+          node tests/experimental-hair.test.mjs
       - uses: actions/cache@v4
         with:
           path: |
