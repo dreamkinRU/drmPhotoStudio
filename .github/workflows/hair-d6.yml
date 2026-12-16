@@ -4,6 +4,8 @@ on:
     branches: [main]
     paths:
       - 'hair-dehalo.mjs'
+      - 'hair-lab.mjs'
+      - 'tests/hair-lab.test.mjs'
       - 'hair-local-bg-refine.mjs'
       - 'tests/hair-local-bg-refine.test.mjs'
       - '.github/workflows/hair-d6.yml'
@@ -20,5 +22,7 @@ jobs:
           node-version: '22'
       - run: node --check hair-local-bg-refine.mjs
       - run: node --check hair-dehalo.mjs
+      - run: node --check hair-lab.mjs
+      - run: node --test tests/hair-lab.test.mjs
       - run: node tests/hair-local-bg-refine.test.mjs
       - run: node tests/hair-d64.test.mjs
