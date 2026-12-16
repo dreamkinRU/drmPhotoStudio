@@ -42,7 +42,7 @@ function renderLab(){
  console.info("Hair Lab D7.3",JSON.stringify(r.metrics));
 }
 function queueLabRender(){cancelAnimationFrame(labTimer);labTimer=requestAnimationFrame(renderLab);}
-$("labApply").onclick=()=>{const chosen=labFinalists[Number($("labFinalist").value)];if(!chosen)return;setLabSettings(chosen.settings);$("labPreset").value="custom";$("labRgb").checked=false;};
+$("labApply").onclick=()=>{const chosen=labFinalists[Number($("labFinalist").value)];if(!chosen)return;setLabSettings(chosen.settings);$("labPreset").value="custom";$("labRgb").checked=false;cancelAnimationFrame(labTimer);renderLab();};
 $("labFinalist").onchange=()=>{const chosen=labFinalists[Number($("labFinalist").value)];if(chosen&&labCache)showLabImage(3,renderHairLab(labCache,chosen.settings,false).pixels,chosen.metrics);};
 $("autoOptimize").onclick=async()=>{
  if(!labCache||labBusy||busy)return;labBusy=true;$("autoOptimize").disabled=true;$("run").disabled=true;$("photo").disabled=true;
