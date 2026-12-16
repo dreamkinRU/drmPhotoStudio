@@ -29,16 +29,33 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.npm
+            ~/.cache/ms-playwright
+          key: playwright-shell-v1-${{ runner.os }}-${{ runner.arch }}-ubuntu24-1.55.0
       - run: |
-          npm install --no-save playwright@1.55.0
-          npx playwright install --with-deps chromium
+          mkdir -p evidence
+          start=$(date +%s)
+          npm install --no-save --prefer-offline playwright@1.55.0
+          npx playwright install --only-shell chromium
+          if ! node -e "require('playwright').chromium.launch().then(b=>b.close()).catch(e=>{console.error(e);process.exit(1)})"; then
+            echo "Browser launch failed; installing system dependencies"
+            npx playwright install-deps chromium
+            node -e "require('playwright').chromium.launch().then(b=>b.close()).catch(e=>{console.error(e);process.exit(1)})"
+          fi
+          echo "setup_seconds=$(($(date +%s)-start))" | tee evidence/ci-setup.txt
+          du -sb ~/.cache/ms-playwright | tee -a evidence/ci-setup.txt
           mkdir -p evidence
           curl --fail --location --retry 2 https://raw.githubusercontent.com/opencv/opencv/4.10.0/samples/data/messi5.jpg -o evidence/input.jpg
           curl --fail --location --retry 2 https://raw.githubusercontent.com/opencv/opencv/4.10.0/samples/data/lena.jpg -o evidence/portrait.jpg
           curl --fail --location --retry 2 https://raw.githubusercontent.com/opencv/opencv/4.10.0/samples/data/fruits.jpg -o evidence/object.jpg
       - run: |
           mkdir -p dist
-          cp index.html inference-worker.js matte-refinement.mjs dist/
+          cp index.html inference-worker.js matte-refinement.mjs closed-form-hair.mjs hair-dehalo.mjs dist/
+          curl --fail --location --retry 2 'https://storage.googleapis.com/mediapipe-models/image_segmenter/hair_segmenter/float32/1/hair_segmenter.tflite' -o dist/hair.tflite
+          echo '2628cf3ce5f695f604cbea2841e00befcaa3624bf80caf3664bef2656d59bf84  dist/hair.tflite' | sha256sum --check
           python -m http.server 8765 --directory dist > /tmp/photo-http.log 2>&1 &
           cat > acceptance.cjs <<'JS'
           const {chromium}=require('playwright');
@@ -74,7 +91,7 @@ jobs:
               const status=await page.locator('#status').textContent();
               const stages=await page.evaluate(()=>({events:window.stageEvidence,hidden:document.querySelector('#progress').hidden}));
               fs.writeFileSync('evidence/progress.json',JSON.stringify(stages,null,2));
-              if(!stages.hidden||!['Загрузка модели в память…','Подготовка фотографии…','Работа нейросети…','Формирование результата…'].every(s=>stages.events.some(e=>e.status===s&&e.visible)))throw Error('Progress stages invariant failed');
+              if(!stages.hidden||!['Загрузка модели в память…','Подготовка фотографии…','Работа нейросети…','Формирование результата…','Коррекция оттенков волос…'].every(s=>stages.events.some(e=>e.status===s&&e.visible)))throw Error('Progress stages invariant failed');
               console.log(status);
               await page.screenshot({path:'evidence/page.png',fullPage:true});
               if(status!=='Готово')throw Error(status);
