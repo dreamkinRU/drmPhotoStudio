@@ -53,7 +53,8 @@ export function renderHairLab(prepared,input={},rgbCorrection=false){
   const trust=clamp((p.back-.42)/.55)*clamp((protection-p.hair)/Math.max(.15,protection));
   const spatial=clamp(1-p.localHair*(.3+.3*s.spatial/100),.2);
   const factor=s.cleanup/100*(.35+.65*s.alpha/100)*(.6+.4*s.dehalo/100)*trust*spatial*(1+1.5*p.halo*p.confidence*s.dehalo/100);
-  const next=Math.max(8,Math.round(p.a-(p.a-p.estimate*255)*factor));if(next>=p.a-1)continue;
+  const safeBoost=1+0.65*p.confidence*p.halo*clamp((p.back-.7)/.3)*(1-p.localHair)*(1-p.brightRisk);
+  const next=Math.max(8,Math.round(p.a-(p.a-p.estimate*255)*clamp(factor*safeBoost)));if(next>=p.a-1)continue;
   pixels[p.k+3]=next;alphaChanged++;alphaRemoved+=p.a-next;riskyRemoved+=(p.a-next)*(p.hair*.7+p.localHair+p.brightRisk);cleanBenefit+=(p.a-next)*p.confidence*p.back*(1-p.localHair);
   if(s.rgbCorrection&&s.rgb>0&&next>=32){
    const level=Math.min(.75,s.rgb/100)*(.3+.7*trust),alpha=next/255;let changed=false;
@@ -62,13 +63,13 @@ export function renderHairLab(prepared,input={},rgbCorrection=false){
   }
  }
  const ms=(typeof performance!=="undefined"?performance.now():Date.now())-started;
- return {pixels,metrics:{engine:"D7.3",alphaChanged,rgbChanged,alphaRemoved,protectedSemantic:prepared.protectedSemantic,protectedOpaque:prepared.protectedOpaque,protectedStrands:prepared.protectedStrands,candidates:prepared.candidates.length,proxyScore:Math.round(cleanBenefit-2*riskyRemoved-.03*alphaChanged),ms}};
+ return {pixels,metrics:{engine:"D7.3",revision:"D7.5",alphaChanged,rgbChanged,alphaRemoved,protectedSemantic:prepared.protectedSemantic,protectedOpaque:prepared.protectedOpaque,protectedStrands:prepared.protectedStrands,candidates:prepared.candidates.length,proxyScore:Math.round(cleanBenefit-2*riskyRemoved-.03*alphaChanged),ms}};
 }
 export async function optimizeHairLab(prepared,{onProgress,signal}={}){
  const candidates=[],base=LAB_PRESETS.balanced;
- for(let i=0;i<32;i++)candidates.push({...base,cleanup:35+(i%4)*20,alpha:20+(Math.floor(i/4)%4)*20,strandProtection:55+(Math.floor(i/16)%2)*30,sensitivity:45+(i%2)*30,dehalo:60+(Math.floor(i/2)%2)*35});
+ for(let i=0;i<32;i++)candidates.push({...base,cleanup:35+(i%4)*20,alpha:20+(Math.floor(i/4)%4)*20,strandProtection:55+(Math.floor(i/16)%2)*30,sensitivity:45+((i^(i>>2))&1)*30,dehalo:60+(((i>>1)^(i>>4))&1)*35});
  const scored=[];
- const evaluate=async(settings,i)=>{if(signal?.aborted)throw Error("Hair optimize cancelled");const r=renderHairLab(prepared,settings,false);scored.push({settings,score:r.metrics.proxyScore,metrics:r.metrics});onProgress?.(i+1,40);if((i+1)%4===0)await new Promise(resolve=>typeof requestAnimationFrame==="function"?requestAnimationFrame(resolve):resolve());};
+ const evaluate=async(settings,i)=>{if(signal?.aborted)throw Error("Hair optimize cancelled");const normalized=normalizeLabSettings(settings,false);const r=renderHairLab(prepared,normalized,false);scored.push({settings:normalized,score:r.metrics.proxyScore,metrics:r.metrics});onProgress?.(i+1,40);if((i+1)%4===0)await new Promise(resolve=>typeof requestAnimationFrame==="function"?requestAnimationFrame(resolve):resolve());};
  for(let i=0;i<32;i++)await evaluate(candidates[i],i);
  scored.sort((a,b)=>b.score-a.score);const best=scored[0].settings;
  for(let i=0;i<8;i++)await evaluate({...best,cleanup:clamp(best.cleanup+(i%4-1.5)*8,0,100),alpha:clamp(best.alpha+(Math.floor(i/4)*2-1)*12,0,100)},32+i);

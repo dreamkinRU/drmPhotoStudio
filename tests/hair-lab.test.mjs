@@ -46,3 +46,17 @@ test("straight PNG retains RGB even at alpha zero and one",async()=>{
  let pos=8,parts=[];while(pos<png.length){const n=png.readUInt32BE(pos),name=png.toString("ascii",pos+4,pos+8);if(name==="IDAT")parts.push(png.subarray(pos+8,pos+8+n));pos+=n+12;}
  assert.deepEqual([...inflateSync(Buffer.concat(parts))],[0,...pixels]);
 });
+
+for(const [name,fg,bg] of [["dark",[35,25,20],[230,220,210]],["blond",[220,190,130],[35,40,50]],["gray",[180,180,180],[30,40,50]],["red",[155,65,35],[220,220,220]],["low contrast",[100,90,80],[150,140,130]],["cool dark",[30,40,60],[200,210,230]]]){
+ test("D7.5 synthetic color contrast "+name,()=>{
+ const src=new Uint8ClampedArray(source),b=new Uint8ClampedArray(base);
+ for(let i=0;i<n;i++)src.set(bg,4*i);
+ src.set(fg,4*foreground);src.set(fg.map((v,c)=>Math.round(v*.2+bg[c]*.8)),4*center);
+ const p=prepareHairLab(b,src,global,local,w,h,{x:0,y:0,width:w,height:h});
+ const out=renderHairLab(p,LAB_PRESETS.strong,false);
+ assert.ok(out.pixels[4*center+3]<180);
+ assert.equal(out.pixels[4*semantic+3],180);
+ assert.equal(out.metrics.rgbChanged,0);
+ for(let i=0;i<n;i++){for(let c=0;c<3;c++)assert.equal(out.pixels[4*i+c],b[4*i+c]);assert.ok(out.pixels[4*i+3]<=b[4*i+3]);}
+ });
+}
