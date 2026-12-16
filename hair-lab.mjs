@@ -65,13 +65,24 @@ export function renderHairLab(prepared,input={},rgbCorrection=false){
   }
  }
  const ms=(typeof performance!=="undefined"?performance.now():Date.now())-started;
- return {pixels,metrics:{engine:"D7.3",revision:"D7.6",alphaChanged,rgbChanged,alphaRemoved,protectedSemantic:prepared.protectedSemantic,protectedOpaque:prepared.protectedOpaque,protectedStrands:prepared.protectedStrands,candidates:prepared.candidates.length,expandedCandidates:prepared.candidates.filter(p=>p.expanded).length,proxyScore:Math.round(cleanBenefit-2*riskyRemoved-.03*alphaChanged),ms}};
+ return {pixels,metrics:{engine:"D7.3",revision:"D7.7",alphaChanged,rgbChanged,alphaRemoved,protectedSemantic:prepared.protectedSemantic,protectedOpaque:prepared.protectedOpaque,protectedStrands:prepared.protectedStrands,candidates:prepared.candidates.length,expandedCandidates:prepared.candidates.filter(p=>p.expanded).length,proxyScore:Math.round(cleanBenefit-2*riskyRemoved-.03*alphaChanged),ms}};
 }
 export async function optimizeHairLab(prepared,{onProgress,signal}={}){
  const candidates=[],base=LAB_PRESETS.balanced;
  for(let i=0;i<32;i++)candidates.push({...base,cleanup:35+(i%4)*20,alpha:20+(Math.floor(i/4)%4)*20,strandProtection:55+(Math.floor(i/16)%2)*30,sensitivity:45+((i^(i>>2))&1)*30,dehalo:60+(((i>>1)^(i>>4))&1)*35});
+ const count=prepared.candidates.length;
+ const confidence=count?prepared.candidates.reduce((sum,p)=>sum+p.confidence*p.back*(1-p.localHair)*(1-p.brightRisk),0)/count:0;
+ const sparse=count<400;
+ const protectionFloor=confidence>.65?65:80;
+ for(const settings of candidates){
+  settings.strandProtection=Math.max(protectionFloor,settings.strandProtection);
+  if(sparse&&confidence>.65){settings.sensitivity=Math.max(65,settings.sensitivity);settings.dehalo=Math.max(80,settings.dehalo);}
+ }
+ candidates[0]={...base};
+ candidates[1]={...LAB_PRESETS.soft};
+ candidates[2]={...LAB_PRESETS.strong,strandProtection:Math.max(75,protectionFloor)};
  const scored=[];
- const evaluate=async(settings,i)=>{if(signal?.aborted)throw Error("Hair optimize cancelled");const normalized=normalizeLabSettings(settings,false);const r=renderHairLab(prepared,normalized,false);scored.push({settings:normalized,score:r.metrics.proxyScore,metrics:r.metrics});onProgress?.(i+1,40);if((i+1)%4===0)await new Promise(resolve=>typeof requestAnimationFrame==="function"?requestAnimationFrame(resolve):resolve());};
+ const evaluate=async(settings,i)=>{if(signal?.aborted)throw Error("Hair optimize cancelled");const normalized=normalizeLabSettings(settings,false);const r=renderHairLab(prepared,normalized,false);scored.push({settings:normalized,score:r.metrics.proxyScore,metrics:{...r.metrics,portraitConfidence:confidence,sparseMask:sparse}});onProgress?.(i+1,40);if((i+1)%4===0)await new Promise(resolve=>typeof requestAnimationFrame==="function"?requestAnimationFrame(resolve):resolve());};
  for(let i=0;i<32;i++)await evaluate(candidates[i],i);
  scored.sort((a,b)=>b.score-a.score);const best=scored[0].settings;
  for(let i=0;i<8;i++)await evaluate({...best,cleanup:clamp(best.cleanup+(i%4-1.5)*8,0,100),alpha:clamp(best.alpha+(Math.floor(i/4)*2-1)*12,0,100)},32+i);
