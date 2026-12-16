@@ -10,21 +10,26 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-node@v5
         with:
           node-version: '22'
       - name: Assemble standalone preview
         run: |
+          BUILD_SHA=$(git rev-parse HEAD)
           mkdir -p preview
           cp index.html *.mjs *.js preview/
-          sed -i "s/BUILD_SHA/${GITHUB_SHA:0:12}/g" preview/index.html
+          sed -i "s/BUILD_SHA/${BUILD_SHA:0:12}/g" preview/index.html
           curl -fL --retry 2 'https://storage.googleapis.com/mediapipe-models/image_segmenter/hair_segmenter/float32/1/hair_segmenter.tflite' -o preview/hair.tflite
           echo '2628cf3ce5f695f604cbea2841e00befcaa3624bf80caf3664bef2656d59bf84  preview/hair.tflite' | sha256sum --check
           curl -fL --retry 2 'https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_multiclass_256x256/float32/1/selfie_multiclass_256x256.tflite' -o preview/multiclass.tflite
           sha256sum preview/*.tflite > preview/model-sha256.txt
+          sed -i "s|./hair-dehalo.mjs\"|./hair-dehalo.mjs?v=${BUILD_SHA:0:12}\"|g" preview/index.html
+          sed -i "s|./hair-regional-matte.mjs\"|./hair-regional-matte.mjs?v=${BUILD_SHA:0:12}\"|g" preview/hair-dehalo.mjs
           node --check preview/hair-dehalo.mjs
           node --check preview/hair-regional-matte.mjs
-          printf '%s\n' "$GITHUB_SHA" > preview/build-sha.txt
+          printf '%s\n' "$BUILD_SHA" > preview/build-sha.txt
       - uses: actions/upload-artifact@v5
         with:
           name: drmPhotoStudio-v0.6.0-preview

@@ -2,7 +2,7 @@
 // GitHub Actions artifact 16917310259 / hybrid/hair-portrait-dehaloAfter.png.
 // Reuses the existing v5 matte. Alpha and opaque object pixels are not modified here.
 import {removeHairSpill} from "./matte-refinement.mjs";
-import {regionalMatte} from "./hair-regional-matte.mjs?v=060p1";
+import {regionalMatte} from "./hair-regional-matte.mjs";
 const MODEL_SHA256="2628cf3ce5f695f604cbea2841e00befcaa3624bf80caf3664bef2656d59bf84";
 const CDN="https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.21";
 let segmenterPromise;
