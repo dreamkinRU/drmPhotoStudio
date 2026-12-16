@@ -134,6 +134,10 @@ const fs=require('node:fs');
  }
  for(let i=0;i<n;i++)if(before.data[4*i+3]!==after.data[4*i+3])alphaChanged++;
  if(alphaChanged)throw Error('RGB-only alpha invariant');
+ const {applyApprovedHairRgb}=await import('/hair-dehalo.mjs');
+ const actual=applyApprovedHairRgb(before.data,rgb.data,hp,w,h);
+ for(let i=0;i<after.data.length;i++)if(actual.pixels[i]!==after.data[i])throw Error('Approved C does not reproduce original experiment '+name+' byte '+i);
+ if(actual.metrics.rgbChanged!==rgbChanged||actual.metrics.alphaChanged!==0)throw Error('Approved C metrics mismatch');
  const dehaloMetrics={rgbChanged,alphaChanged,ms:performance.now()-dt};
  const changed=debug.changed;
  const refineMs=performance.now()-start;

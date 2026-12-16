@@ -53,7 +53,9 @@ jobs:
           curl --fail --location --retry 2 https://raw.githubusercontent.com/opencv/opencv/4.10.0/samples/data/fruits.jpg -o evidence/object.jpg
       - run: |
           mkdir -p dist
-          cp index.html inference-worker.js matte-refinement.mjs closed-form-hair.mjs dist/
+          cp index.html inference-worker.js matte-refinement.mjs closed-form-hair.mjs hair-dehalo.mjs dist/
+          curl --fail --location --retry 2 'https://storage.googleapis.com/mediapipe-models/image_segmenter/hair_segmenter/float32/1/hair_segmenter.tflite' -o dist/hair.tflite
+          echo '2628cf3ce5f695f604cbea2841e00befcaa3624bf80caf3664bef2656d59bf84  dist/hair.tflite' | sha256sum --check
           python -m http.server 8765 --directory dist > /tmp/photo-http.log 2>&1 &
           cat > acceptance.cjs <<'JS'
           const {chromium}=require('playwright');
@@ -89,7 +91,7 @@ jobs:
               const status=await page.locator('#status').textContent();
               const stages=await page.evaluate(()=>({events:window.stageEvidence,hidden:document.querySelector('#progress').hidden}));
               fs.writeFileSync('evidence/progress.json',JSON.stringify(stages,null,2));
-              if(!stages.hidden||!['Загрузка модели в память…','Подготовка фотографии…','Работа нейросети…','Формирование результата…'].every(s=>stages.events.some(e=>e.status===s&&e.visible)))throw Error('Progress stages invariant failed');
+              if(!stages.hidden||!['Загрузка модели в память…','Подготовка фотографии…','Работа нейросети…','Формирование результата…','Коррекция оттенков волос…'].every(s=>stages.events.some(e=>e.status===s&&e.visible)))throw Error('Progress stages invariant failed');
               console.log(status);
               await page.screenshot({path:'evidence/page.png',fullPage:true});
               if(status!=='Готово')throw Error(status);
