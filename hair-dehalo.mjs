@@ -133,6 +133,6 @@ export async function applyApprovedHairToCanvas(sourceCanvas,matte){
   context.putImageData(data,0,0);
   const full=document.createElement("canvas");full.width=w;full.height=h;const c=full.getContext("2d",{willReadFrequently:true});c.drawImage(native,0,0,w,h);
   const hairMask=c.getImageData(0,0,w,h).data;
-  return applyApprovedHairRgb(matte,originalRgb,hairMask,w,h);
+  return applyExperimentalHairRgb(matte,originalRgb,hairMask,w,h);
  }finally{segmentation.close();}
 }

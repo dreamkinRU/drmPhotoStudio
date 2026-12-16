@@ -7,3 +7,6 @@
 - No new network, model, UI or deployed changes. RGB restoration is an experimental proposal, not a visual PASS.
 - Reproducible real A/B: GitHub workflow `Hybrid hair browser experiment` runs actual ONNX output + MediaPipe segmenter on **identical pinned** portrait and hair portrait, writes `hybrid/<name>-dehaloAfter.png` (approved C) and `hybrid/<name>-plusBlack.png` (C+), transparent PNG and aligned `-dehaloAfter400.png` / `-plus400.png` 4x crops. `hybrid/metrics.json` reports `plusMetrics.vsApprovedRgbChanged`, alpha/opaque/background/outside hair differences and time (Chromium mobile viewport on GitHub Actions runner, not physical phone).
 - This branch must not merge or publish into `main` without the owner's explicit visual approval of actual PNGs and 400% details.
+
+## Owner approval — 2026-12-16
+Owner explicitly approved the visual experiment at 97621bd7d0ec170b5ab230317f3310ecfd2a72f4 and requested release. Candidate v0.5.1 connects the exact approved helper without changing its algorithm. Prior experimental-only statements describe the original experiment. Release requires fresh product CI. Physical device acceptance not run.

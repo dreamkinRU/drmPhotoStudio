@@ -1,0 +1,53 @@
+name: Publish drmPhotoStudio v0.5.1 after verified CI
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/release-v051.yml']
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: release-v051
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Confirm accepted source and required files
+        uses: actions/checkout@v4
+      - run: |
+          set -euo pipefail
+          test -s docs/HAIR_CPLUS_AB.md
+          test -s hair-dehalo.mjs
+          test -s closed-form-hair.mjs
+          node --check hair-dehalo.mjs
+          node --check inference-worker.js
+      - name: Wait for exact-main-SHA product gates
+        shell: bash
+        run: |
+          set -euo pipefail
+          for workflow in pages.yml inference.yml matte-v3.yml mobile-model-benchmark.yml; do
+            ok=0
+            for attempt in $(seq 1 180); do
+              results="$(gh run list --workflow "$workflow" --commit "$GITHUB_SHA" --event push --json conclusion,status --jq '[.[] | select(.status=="completed") | .conclusion] | unique | join(",")')"
+              if [[ "$results" == *failure* || "$results" == *cancelled* ]]; then
+                echo "FAIL: $workflow on $GITHUB_SHA: $results"; exit 1
+              fi
+              if [[ "$results" == *success* ]]; then ok=1; break; fi
+              sleep 10
+            done
+            test "$ok" = 1 || { echo "BLOCKED: no successful $workflow run on $GITHUB_SHA"; exit 1; }
+            echo "PASS: $workflow at $GITHUB_SHA"
+          done
+      - name: Create immutable release after gate
+        run: |
+          set -euo pipefail
+          if gh release view v0.5.1 >/dev/null 2>&1; then
+            echo "v0.5.1 exists; refusing to overwrite"; exit 1
+          fi
+          gh release create v0.5.1 --target "$GITHUB_SHA" --title "drmPhotoStudio v0.5.1 — Approved Hair C+" --notes "Approved default portrait pipeline: BiRefNet Lite + adaptive closed-form matte + pinned MediaPipe hair segmentation + RGB-only dehalo; hair and object freeze. Evidence and limits: docs/HAIR_FREEZE_V050.md. No claim of physical phone acceptance."
+          test "$(gh api "repos/$GH_REPO/git/ref/tags/v0.5.1" --jq .object.sha)" = "$GITHUB_SHA"
