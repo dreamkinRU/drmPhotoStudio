@@ -37,8 +37,8 @@ export function prepareHairLab(base,source,global,local,w,h,roi){
   for(let c=0;c<3;c++){const prediction=source[b+c]+estimate*(source[f+c]-source[b+c]);error+=(source[k+c]-prediction)**2;}
   if(error>Math.max(500,den*.14)||estimate*255>=a-3)continue;
   let ridge=0;const light=lum(source,k);
-  for(const [dx,dy] of [[-1,0],[1,0],[0,-1],[0,1]]){const X=xx+dx,Y=yy+dy;if(X>=0&&X<w&&Y>=0&&Y<h&&lum(source,4*(Y*w+X))<light-24)ridge++;}
-  const brightRisk=ridge>=2&&hair>.3&&Math.abs(light-lum(source,f))>24?1:0;
+  for(const [dx,dy] of [[-1,0],[1,0],[0,-1],[0,1]]){const X=xx+dx,Y=yy+dy;if(X>=0&&X<w&&Y>=0&&Y<h&&(light-lum(source,4*(Y*w+X)))*Math.sign(-contrast)>24)ridge++;}
+  const brightRisk=ridge>=2&&hair>.3&&Math.abs(light-lum(source,f))<Math.abs(light-lum(source,b))?1:0;
   candidates.push({k,a,hair,back,localHair,estimate,brightRisk,bg:b,confidence:clamp(1-error/Math.max(500,den*.14)),halo:clamp((a-estimate*255)/100)});
  }
  return {base:new Uint8ClampedArray(base),source:new Uint8ClampedArray(source),w,h,roi,candidates,protectedSemantic,protectedOpaque,protectedStrands};
