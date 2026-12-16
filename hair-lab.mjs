@@ -20,7 +20,8 @@ export function prepareHairLab(base,source,global,local,w,h,roi){
   if(a<=8||a>=250){protectedOpaque++;continue;}
   if(Math.max(global[2][i],global[3][i],global[4][i],global[5][i],local[2][j],local[3][j],local[4][j],local[5][j])>38){protectedSemantic++;continue;}
   const hair=global[1][i]/255,back=local[0][j]/255,localHair=local[1][j]/255;
-  if(hair<.15||back<.42||localHair>.55)continue;
+  const expanded=hair>=.10&&back>=.78&&localHair<=.18&&a<200;
+  if(!expanded&&(hair<.15||back<.42||localHair>.55))continue;
   if(hair>.85&&a>170){protectedStrands++;continue;}
   let f=-1,b=-1,fd=1e9,bd=1e9;
   for(let dy=-18;dy<=18;dy+=3)for(let dx=-18;dx<=18;dx+=3){
@@ -36,10 +37,11 @@ export function prepareHairLab(base,source,global,local,w,h,roi){
   if(den<650)continue;const estimate=clamp(dot/den);
   for(let c=0;c<3;c++){const prediction=source[b+c]+estimate*(source[f+c]-source[b+c]);error+=(source[k+c]-prediction)**2;}
   if(error>Math.max(500,den*.14)||estimate*255>=a-3)continue;
+  if(expanded&&(error>den*.035||estimate*255>a-20))continue;
   let ridge=0;const light=lum(source,k);
   for(const [dx,dy] of [[-1,0],[1,0],[0,-1],[0,1]]){const X=xx+dx,Y=yy+dy;if(X>=0&&X<w&&Y>=0&&Y<h&&(light-lum(source,4*(Y*w+X)))*Math.sign(-contrast)>24)ridge++;}
   const brightRisk=ridge>=2&&hair>.3&&Math.abs(light-lum(source,f))<Math.abs(light-lum(source,b))?1:0;
-  candidates.push({k,a,hair,back,localHair,estimate,brightRisk,bg:b,confidence:clamp(1-error/Math.max(500,den*.14)),halo:clamp((a-estimate*255)/100)});
+  candidates.push({k,a,hair,back,localHair,estimate,brightRisk,expanded,bg:b,confidence:clamp(1-error/Math.max(500,den*.14)),halo:clamp((a-estimate*255)/100)});
  }
  return {base:new Uint8ClampedArray(base),source:new Uint8ClampedArray(source),w,h,roi,candidates,protectedSemantic,protectedOpaque,protectedStrands};
 }
@@ -63,7 +65,7 @@ export function renderHairLab(prepared,input={},rgbCorrection=false){
   }
  }
  const ms=(typeof performance!=="undefined"?performance.now():Date.now())-started;
- return {pixels,metrics:{engine:"D7.3",revision:"D7.5",alphaChanged,rgbChanged,alphaRemoved,protectedSemantic:prepared.protectedSemantic,protectedOpaque:prepared.protectedOpaque,protectedStrands:prepared.protectedStrands,candidates:prepared.candidates.length,proxyScore:Math.round(cleanBenefit-2*riskyRemoved-.03*alphaChanged),ms}};
+ return {pixels,metrics:{engine:"D7.3",revision:"D7.6",alphaChanged,rgbChanged,alphaRemoved,protectedSemantic:prepared.protectedSemantic,protectedOpaque:prepared.protectedOpaque,protectedStrands:prepared.protectedStrands,candidates:prepared.candidates.length,expandedCandidates:prepared.candidates.filter(p=>p.expanded).length,proxyScore:Math.round(cleanBenefit-2*riskyRemoved-.03*alphaChanged),ms}};
 }
 export async function optimizeHairLab(prepared,{onProgress,signal}={}){
  const candidates=[],base=LAB_PRESETS.balanced;

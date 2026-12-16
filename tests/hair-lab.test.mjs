@@ -60,3 +60,5 @@ for(const [name,fg,bg] of [["dark",[35,25,20],[230,220,210]],["blond",[220,190,1
  for(let i=0;i<n;i++){for(let c=0;c<3;c++)assert.equal(out.pixels[4*i+c],b[4*i+c]);assert.ok(out.pixels[4*i+3]<=b[4*i+3]);}
  });
 }
+
+test("D7.6 expands high-confidence background without touching objects",()=>{const g=global.map(m=>m.slice());g[1][center]=30;const p=prepareHairLab(base,source,g,local,w,h,{x:0,y:0,width:w,height:h});assert.ok(p.candidates.some(c=>c.k===4*center&&c.expanded));const out=renderHairLab(p,LAB_PRESETS.strong,false);assert.ok(out.pixels[4*center+3]<180);assert.equal(out.pixels[4*semantic+3],180);assert.equal(out.metrics.rgbChanged,0);});
