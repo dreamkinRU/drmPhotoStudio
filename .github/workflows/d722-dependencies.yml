@@ -1,0 +1,39 @@
+name: D7.22 public dependency acquisition
+on:
+  push:
+    branches: [research/d722-neural-dependencies]
+    paths: ['.github/workflows/d722-dependencies.yml']
+permissions:
+  contents: read
+jobs:
+  acquire:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Fetch public model and verified runtime wheels
+        run: |
+          mkdir -p public-deps/wheels
+          curl -fL --retry 2 'https://github.com/danielgatis/rembg/releases/download/v0.0.0/vitmatte-small-distinctions-646.onnx' -o public-deps/vitmatte-small-distinctions-646.onnx
+          echo 'd232841ac9d9657df3e62f6c92ed425ee25df18d337245cd8b903fc1ba183631  public-deps/vitmatte-small-distinctions-646.onnx' | sha256sum --check
+          python -m pip download --only-binary=:all: --no-deps -d public-deps/wheels onnxruntime==1.22.1 flatbuffers==25.2.10 coloredlogs==15.0.1 humanfriendly==10.0
+          python -m pip install public-deps/wheels/*.whl
+          python - <<'PY'
+          import onnxruntime as ort, json
+          s=ort.InferenceSession('public-deps/vitmatte-small-distinctions-646.onnx',providers=['CPUExecutionProvider'])
+          d={'inputs':[{'name':i.name,'shape':i.shape,'type':i.type} for i in s.get_inputs()],'outputs':[{'name':i.name,'shape':i.shape,'type':i.type} for i in s.get_outputs()],'runtime':ort.__version__}
+          print(json.dumps(d,indent=2))
+          assert d['inputs']==[{'name':'pixel_values','shape':[1,4,1024,1024],'type':'tensor(float)'}]
+          open('public-deps/model-interface.json','w').write(json.dumps(d,indent=2))
+          PY
+          curl -fL 'https://www.apache.org/licenses/LICENSE-2.0.txt' -o public-deps/LICENSE-ViTMatte.txt
+          printf '%s\n' 'Model: https://huggingface.co/hustvl/vitmatte-small-distinctions-646' 'ONNX conversion: https://github.com/danielgatis/rembg/releases/tag/v0.0.0' 'Temporary dependency acquisition for local inference only. No user photographs, tensors, or generated results are included.' > public-deps/SOURCES.txt
+          (cd public-deps && sha256sum *.onnx wheels/*.whl > SHA256SUMS)
+      - uses: actions/upload-artifact@v5
+        with:
+          name: d722-public-dependencies
+          path: public-deps/
+          retention-days: 1
+          compression-level: 0
