@@ -47,7 +47,7 @@ if(process.env.D723_MODEL){
  const requestId=await runEngine('d723');
  if(await page.locator('#status').textContent()!=='Готово')throw Error('D7.23: '+await page.locator('#status').textContent());
  if(!(await page.locator('#neuralInfo').textContent()).includes('Backend: wasm'))throw Error('D7.23 WASM execution not confirmed');
- const nm=metrics.filter(x=>x.startsWith('Neural D7.23 ')).map(x=>JSON.parse(x.slice('Neural D7.23 '.length))).find(x=>x.requestId===requestId);
+ const nm=metrics.filter(x=>x.startsWith('Neural D7.23 {')).map(x=>JSON.parse(x.slice('Neural D7.23 '.length))).find(x=>x.requestId===requestId);
  if(!nm||nm.provider!=='wasm'||nm.requestedProvider!=='wasm'||!(nm.writable>0)||nm.outsideAllowed!==0||nm.protectedChanged!==0||!(nm.inferenceMs>0)||!(nm.alphaChanged+nm.rgbChanged>0))throw Error('D7.23 real inference not confirmed: '+JSON.stringify(nm));
  console.log('D7.23 real WASM metrics '+JSON.stringify(nm));fs.writeFileSync('preview-evidence/d723-metrics.json',JSON.stringify(nm,null,2));
  const dn=page.waitForEvent('download');await page.locator('#save').click();await (await dn).saveAs('preview-evidence/d723.png');await page.screenshot({path:'preview-evidence/d723-ui.png',fullPage:true});
@@ -70,13 +70,23 @@ if(process.env.D723_MODEL){
  if(smallActivity.runState!=='done'||await page.locator('#save').isDisabled())throw Error('Small portrait failed: '+smallStatus);
  let smallResult;
  if(smallStatus==='Готово'){
-  const sm=metrics.filter(x=>x.startsWith('Neural D7.23 ')).map(x=>JSON.parse(x.slice('Neural D7.23 '.length))).find(x=>x.requestId===Number(smallActivity.runId));
+  const sm=metrics.filter(x=>x.startsWith('Neural D7.23 {')).map(x=>JSON.parse(x.slice('Neural D7.23 '.length))).find(x=>x.requestId===Number(smallActivity.runId));
   if(!sm||sm.provider!=='wasm'||sm.requestedProvider!=='webgpu'||!String(sm.fallback).includes('timeout')||hungGpuRequests!==1||!(sm.inferenceMs>0)||sm.outsideAllowed!==0||sm.protectedChanged!==0)throw Error('WebGPU timeout → real WASM not confirmed: '+JSON.stringify(sm));
   smallResult={outcome:'neural',metrics:sm};
  }else if(smallStatus==='Готово · без ViTMatte')throw Error('GPU watchdog did not produce actual WASM output: '+smallNotice);
  else throw Error('Unclassified small portrait result: '+smallStatus+' '+smallNotice);
  const smallDownload=page.waitForEvent('download');await page.locator('#save').click();await (await smallDownload).saveAs('preview-evidence/d723-small-portrait.png');
  fs.writeFileSync('preview-evidence/d723-small-portrait.json',JSON.stringify(smallResult,null,2));console.log('D7.23 small public portrait '+JSON.stringify(smallResult));
+ // Exercise the real stop control against a second intentionally hung GPU worker.
+ const stopPrior=await page.locator('#activity').getAttribute('data-run-id'),metricCount=metrics.filter(x=>x.startsWith('Neural D7.23 {')).length;
+ await page.locator('#run').click();
+ await page.waitForFunction(()=>document.querySelector('#neuralElapsed').textContent.startsWith('WEBGPU')&&!document.querySelector('#neuralStop').hidden,null,{timeout:120000});
+ const cancelStarted=Date.now();await page.locator('#neuralStop').click();
+ await page.waitForFunction(prior=>{const a=document.querySelector('#activity');return a.dataset.runId!==prior&&a.dataset.completedRun===a.dataset.runId&&a.dataset.runState==='done'&&!document.querySelector('#run').disabled},stopPrior,{timeout:15000});
+ const cancelMs=Date.now()-cancelStarted,stopNotice=await page.locator('#neuralInfo').textContent();
+ if(cancelMs>15000||await page.locator('#status').textContent()!=='Готово · без ViTMatte'||!stopNotice.includes('остановлено пользователем')||await page.locator('#save').isDisabled()||await page.locator('#neuralStop').isVisible()||metrics.filter(x=>x.startsWith('Neural D7.23 {')).length!==metricCount)throw Error('Stop did not preserve baseline without neural success: '+stopNotice);
+ const stopDownload=page.waitForEvent('download');await page.locator('#save').click();await (await stopDownload).saveAs('preview-evidence/d723-cancelled.png');
+ fs.writeFileSync('preview-evidence/d723-cancelled.json',JSON.stringify({cancelMs,notice:stopNotice,neuralCompleted:false,baselineExported:true},null,2));console.log('D7.23 browser cancellation PASS '+JSON.stringify({cancelMs,neuralCompleted:false,baselineExported:true}));
  await page.unroute(gpuRoute);await page.locator('#neuralBackend').selectOption('wasm');
  // Public synthetic object with no hair. A graceful baseline is not a neural PASS.
  const blank=await page.evaluate(()=>{const c=document.createElement('canvas');c.width=256;c.height=256;const ctx=c.getContext('2d');ctx.fillStyle='#eee';ctx.fillRect(0,0,256,256);ctx.fillStyle='#3568aa';ctx.fillRect(65,65,125,125);return c.toDataURL('image/png').split(',')[1]});

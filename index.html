@@ -29,7 +29,7 @@ async function inferNeural(source,ref,raw,masks,w,h){
   try{return await boundedWorker(current,{requestId,source:source.slice(),ref,raw,masks,w,h,file:$("neuralModel").files[0],mode},{mode,signal,onStatus:status=>{$("status").textContent=status;$("overlayText").textContent=status;$("neuralInfo").textContent=status},onTick:(sec,limit,ep)=>{$("neuralElapsed").textContent=ep.toUpperCase()+" · "+sec+" / "+limit+" с"}})}
   catch(e){if(neuralWorker===current){neuralWorker=null;neuralWorkerMode=null}throw e}
  };
- try{return await inferWithFallback(requested,attempt,{signal,onFallback:reason=>{const message="WebGPU остановлен: переход на WASM ("+reason.slice(0,120)+")";$("status").textContent=message;$("overlayText").textContent=message;$("neuralInfo").textContent=message;console.info("Neural D7.23 watchdog fallback",reason)}})}
+ try{return await inferWithFallback(requested,attempt,{signal,onFallback:reason=>{const message="WebGPU остановлен: переход на WASM ("+reason.slice(0,120)+")";$("status").textContent=message;$("overlayText").textContent=message;$("neuralInfo").textContent=message;console.info("D7.23 watchdog fallback",reason)}})}
  finally{$("neuralElapsed").textContent=""}
 }
 $("neuralModel").onchange=()=>{dropNeuralWorker();$("neuralInfo").textContent="Модель будет проверена при запуске";};
