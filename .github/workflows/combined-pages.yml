@@ -115,3 +115,30 @@ jobs:
     steps:
       - uses: actions/deploy-pages@v4
         id: deployment
+
+  release-browser:
+    if: github.event_name == 'push' && contains(github.event.head_commit.message, '[release-d723-browser]')
+    needs: [deploy]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: v0.6.0-d723.2
+    steps:
+      - uses: actions/download-artifact@v5
+        with:
+          name: combined-pages-v2
+          path: site
+      - name: Package verified browser Preview
+        run: |
+          test "$(cat site/v2/build-sha.txt)" = "$GITHUB_SHA"
+          cd site/v2
+          zip -qr "../../drmPhotoStudio-$TAG-browser.zip" .
+          cd ../..
+          sha256sum "drmPhotoStudio-$TAG-browser.zip" > SHA256SUMS
+      - name: Publish browser pre-release after Deploy PASS
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then echo 'Release already exists; refusing overwrite'; exit 1; fi
+          gh release create "$TAG" "drmPhotoStudio-$TAG-browser.zip" SHA256SUMS --target "$GITHUB_SHA" --prerelease --latest=false --title "drmPhotoStudio $TAG — Browser Neural Hair Lab" --notes "Experimental browser Preview. Real public portrait WASM inference and straight RGBA Object Freeze verified by CI; visual quality and WebGPU not accepted. ViTMatte ONNX selected locally, not bundled. Serve ZIP via local HTTP server or use https://dreamkinru.github.io/drmPhotoStudio/v2/. Stable v0.5.1 and Draft PR #13 preserved. No private photographs included."

@@ -13,8 +13,17 @@ const $=id=>document.getElementById(id);
 const original=$('original'),result=$('result'),ctx=original.getContext('2d',{willReadFrequently:true}),out=result.getContext('2d'),cut=document.createElement('canvas');
 let ready=false,busy=false,background=null,engine=null,preset=null,bgRevision=0,labCache=null,labReferences=null,labFinalists=[],labBusy=false,labTimer=0,straightPixels=null,labMode="d73";
 let sourceFile=null,photoRevision=0,diagnostic=null,diagnosticBusy=false;
-let neuralWorker=null;
-function inferNeural(source,ref,raw,masks,w,h){if(!neuralWorker)neuralWorker=new Worker(new URL("./neural-d723-worker.mjs?v=BUILD_SHA",import.meta.url),{type:"module"});return new Promise((resolve,reject)=>{neuralWorker.onmessage=({data})=>{if(data.status){$("status").textContent=data.status;$("overlayText").textContent=data.status;}else if(data.error)reject(Error(data.error));else resolve(data)};neuralWorker.onerror=e=>{neuralWorker.terminate();neuralWorker=null;reject(Error(e.message||"Neural worker failed"))};neuralWorker.postMessage({source,ref,raw,masks,w,h,file:$("neuralModel").files[0],mode:$("neuralBackend").value},[source.buffer]);});}
+let neuralWorker=null,runSequence=0;
+function inferNeural(source,ref,raw,masks,w,h){
+ const requestId=runSequence;if(!neuralWorker)neuralWorker=new Worker(new URL("./neural-d723-worker.mjs?v=BUILD_SHA",import.meta.url),{type:"module"});const current=neuralWorker;
+ return new Promise((resolve,reject)=>{
+  let settled=false;const finish=(error,value)=>{if(settled)return;settled=true;clearTimeout(timer);current.onmessage=current.onerror=current.onmessageerror=null;if(error){current.terminate();if(neuralWorker===current)neuralWorker=null;reject(error)}else resolve(value)};
+  const timer=setTimeout(()=>finish(Error("D7.23: worker timeout")),600000);
+  current.onmessage=({data})=>{if(data.requestId!==requestId)return;if(data.status){$("status").textContent=data.status;$("overlayText").textContent=data.status;}else if(data.error)finish(Error(data.error));else if(data.pixels&&data.metrics?.engine==="D7.23"&&data.metrics.inferenceMs>0)finish(null,data);else finish(Error("D7.23: invalid worker result"));};
+  current.onerror=e=>finish(Error(e.message||"Neural worker failed"));current.onmessageerror=()=>finish(Error("Neural worker message decode failed"));
+  try{current.postMessage({requestId,source,ref,raw,masks,w,h,file:$("neuralModel").files[0],mode:$("neuralBackend").value},[source.buffer]);}catch(e){finish(e)}
+ });
+}
 $("neuralModel").onchange=()=>{neuralWorker?.terminate();neuralWorker=null;$("neuralInfo").textContent="Модель будет проверена при запуске";};
 function refreshDiagnostic(){ $("diagExport").disabled=!diagnostic||!ready||busy||diagnosticBusy||!$("diagCapture").checked; }
 $("diagCapture").onchange=()=>{if(!$("diagCapture").checked)diagnostic=null;$("diagStatus").textContent=diagnostic?"Данные готовы":$("diagCapture").checked?"Обработайте фото заново":"Сбор выключен";refreshDiagnostic();};
@@ -139,7 +148,7 @@ async function applyMatte(values,size){
    const next=await inferNeural(source,base.pixels,maskBytes,captured,original.width,original.height);
    hair={...next,d74Reference:{pixels:base.pixels,metrics:base.metrics},d72Pixels:base.d72Pixels,cplusPixels:base.cplusPixels};
    $('neuralInfo').textContent='Backend: '+next.metrics.provider+' · '+Math.round(next.metrics.inferenceMs)+' мс · RGB '+next.metrics.rgbChanged+' · Alpha '+next.metrics.alphaChanged+(next.metrics.fallback?' · WebGPU → WASM':'');
-   console.info('Neural D7.23',JSON.stringify(next.metrics));
+   console.info('Neural D7.23',JSON.stringify({...next.metrics,requestId:runSequence}));
   }
   labCache=hair.labCache||null;labMode=hair.metrics.engine==="D7.9"?"d79":hair.metrics.engine==="D7.4"?"d74":"d73";labReferences=labCache?{cplus:hair.cplusPixels,d72:hair.d72Pixels}:null;labFinalists=[];
   $('hairCompare').hidden=!labCache;$('autoOptimize').disabled=!labCache;$('labApply').disabled=true;$('labFinalist').replaceChildren();
@@ -151,7 +160,12 @@ async function applyMatte(values,size){
   cut.getContext('2d').putImageData(pixels,0,0);ready=true;render();$('save').disabled=false;
 }
 $('run').onclick=async()=>{
-  if($('hairEngine').value==='d723'&&!$('neuralModel').files[0]){$('status').textContent='Ошибка: выберите файл ViTMatte ONNX';return;}
+  if(busy||labBusy)return;
+  const activity=$('activity'),runId=String(++runSequence),requestedEngine=$('hairEngine').value;
+  activity.dataset.runId=runId;activity.dataset.runEngine=requestedEngine;activity.dataset.runState='running';delete activity.dataset.completedRun;
+  $('status').textContent='Подготовка фотографии…';
+  if(requestedEngine==='d723')$('neuralInfo').textContent='Запуск ViTMatte…';
+  if(requestedEngine==='d723'&&!$('neuralModel').files[0]){ready=false;$('save').disabled=true;activity.dataset.state='error';activity.dataset.runState='error';activity.dataset.completedRun=runId;$('status').textContent='Ошибка: выберите файл ViTMatte ONNX';return;}
   busy=true;$('neuralModel').disabled=$('neuralBackend').disabled=true;diagnostic=null;$('diagCapture').disabled=true;refreshDiagnostic();if($('diagCapture').checked)$('diagStatus').textContent='Сбор масок…';labCache=null;$('hairCompare').hidden=true;$('autoOptimize').disabled=true;$('hairEngine').disabled=true;$('quality').disabled=true;$('run').disabled=$('photo').disabled=$('save').disabled=true;ready=false;
   try{
     const forced=new URLSearchParams(location.search).get('ep');
@@ -164,7 +178,7 @@ $('run').onclick=async()=>{
     await stage('Формирование результата…');
     await applyMatte(result.values,result.size);console.info('Completed engine',mode,'FP32',result.inferenceMs);console.info('Model timing',JSON.stringify({...result.timing,inferenceMs:result.inferenceMs}));$('status').textContent='Готово';
   }catch(e){console.error('AI Engine failure',String(e),e?.stack);$('status').textContent='Ошибка: '+String(e?.message||'не удалось обработать фото').slice(0,200)}
-  finally{document.querySelector('.track span').removeAttribute('style');$('progress').hidden=true;$('overlay').hidden=true;$('activity').dataset.state=ready?'done':'error';$('hint').textContent=ready?(storageWarning||'Результат можно сохранить в PNG'):'Попробуйте повторить обработку';busy=false;$('neuralModel').disabled=$('neuralBackend').disabled=false;$('diagCapture').disabled=false;refreshDiagnostic();if(!ready&&$('diagCapture').checked)$('diagStatus').textContent='Сбор не завершён';$('hairEngine').disabled=false;$('quality').disabled=false;$('run').disabled=$('photo').disabled=false}
+  finally{document.querySelector('.track span').removeAttribute('style');$('progress').hidden=true;$('overlay').hidden=true;$('activity').dataset.state=ready?'done':'error';$('hint').textContent=ready?(storageWarning||'Результат можно сохранить в PNG'):'Попробуйте повторить обработку';busy=false;$('neuralModel').disabled=$('neuralBackend').disabled=false;$('diagCapture').disabled=false;refreshDiagnostic();if(!ready&&$('diagCapture').checked)$('diagStatus').textContent='Сбор не завершён';$('hairEngine').disabled=false;$('quality').disabled=false;$('run').disabled=$('photo').disabled=false;activity.dataset.runState=ready?'done':'error';activity.dataset.completedRun=runId}
 };
 $('bg').onchange=async()=>{try{const f=$('bg').files[0];if(!f)return;const revision=++bgRevision,next=await createImageBitmap(f);if(revision!==bgRevision){next.close();return}background?.close();background=next;preset=null;$('transparent').checked=false;syncPalette();render()}catch(e){console.error('Background load failure',e);$('status').textContent='Не удалось открыть фон'}};
 $('color').oninput=()=>{bgRevision++;background?.close();background=null;preset=null;$('bg').value='';$('transparent').checked=false;syncPalette();render()};

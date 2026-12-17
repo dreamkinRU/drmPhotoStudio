@@ -1,6 +1,16 @@
 const {chromium}=require('playwright');
 const fs=require('fs');
-(async()=>{const browser=await chromium.launch();try{const page=await browser.newPage({acceptDownloads:true});const metrics=[];page.on('pageerror',e=>console.error('Browser page error:',e.stack||e.message));page.on('console',m=>{if(m.type()==='error'||m.type()==='warning')console.error('Browser '+m.type()+': '+m.text());if(m.text().startsWith('Approved Hair C Dehalo')||m.text().startsWith('Hair Lab D7.4')||m.text().startsWith('Hair Lab D7.9')||m.text().startsWith('Neural D7.23'))metrics.push(m.text())});await page.goto('http://127.0.0.1:8767/');await page.locator('#photo').setInputFiles('preview-fixture.jpg');await page.waitForFunction(()=>!document.querySelector('#run').disabled);for(const engine of ['cplus','d72','d73']){await page.locator('#hairEngine').selectOption(engine);await page.locator('#run').click();await page.waitForFunction(()=>/^(Готово|Ошибка:)/.test(document.querySelector('#status').textContent),null,{timeout:720000});if(await page.locator('#status').textContent()!=='Готово'){await page.screenshot({path:'preview-evidence/'+engine+'-FAILED.png',fullPage:true});throw Error(engine+' failed: '+await page.locator('#status').textContent());}const d=page.waitForEvent('download');await page.locator('#save').click();await (await d).saveAs('preview-evidence/'+engine+'.png');await page.screenshot({path:'preview-evidence/'+engine+'-ui.png'});}if(await page.locator('#hairCompare').getAttribute('hidden')!==null)throw Error('Hair Lab compare not visible');
+const {verifyNeuralExport}=require('./verify-neural-export.cjs');
+(async()=>{const browser=await chromium.launch();try{const page=await browser.newPage({acceptDownloads:true});const metrics=[];page.on('pageerror',e=>console.error('Browser page error:',e.stack||e.message));page.on('console',m=>{if(m.type()==='error'||m.type()==='warning')console.error('Browser '+m.type()+': '+m.text());if(m.text().startsWith('Approved Hair C Dehalo')||m.text().startsWith('Hair Lab D7.4')||m.text().startsWith('Hair Lab D7.9')||m.text().startsWith('Neural D7.23'))metrics.push(m.text())});const runEngine=async(engine)=>{
+ const prior=await page.locator('#activity').getAttribute('data-run-id');
+ await page.locator('#hairEngine').selectOption(engine);
+ await page.locator('#run').click();
+ await page.waitForFunction(({prior,engine})=>{const a=document.querySelector('#activity');return a.dataset.runId!==prior&&a.dataset.runEngine===engine&&a.dataset.completedRun===a.dataset.runId&&['done','error'].includes(a.dataset.runState)&&!document.querySelector('#run').disabled},{prior,engine},{timeout:720000});
+ const info=await page.locator('#activity').evaluate(a=>({...a.dataset}));const status=await page.locator('#status').textContent();
+ if(info.runState!=='done'||status!=='Готово')throw Error(engine+' failed: '+status+' '+JSON.stringify(info));
+ return Number(info.runId);
+};
+await page.goto('http://127.0.0.1:8767/');await page.locator('#photo').setInputFiles('preview-fixture.jpg');await page.waitForFunction(()=>!document.querySelector('#run').disabled);for(const engine of ['cplus','d72','d73']){await runEngine(engine);if(await page.locator('#status').textContent()!=='Готово'){await page.screenshot({path:'preview-evidence/'+engine+'-FAILED.png',fullPage:true});throw Error(engine+' failed: '+await page.locator('#status').textContent());}const d=page.waitForEvent('download');await page.locator('#save').click();await (await d).saveAs('preview-evidence/'+engine+'.png');await page.screenshot({path:'preview-evidence/'+engine+'-ui.png'});}if(await page.locator('#hairCompare').getAttribute('hidden')!==null)throw Error('Hair Lab compare not visible');
 await page.locator('#hairLab summary').click();
 await page.locator('#labSliders input').first().evaluate(e=>{e.value='90';e.dispatchEvent(new Event('input',{bubbles:true}));});
 await page.waitForFunction(()=>document.querySelector('#labInfo').textContent.includes('D7.3:'));
@@ -11,14 +21,12 @@ if(await page.locator('#labFinalist option').count()!==4)throw Error('Expected f
 await page.locator('#labZoom').selectOption('8');
 await page.screenshot({path:'preview-evidence/d73-hair-lab-ui.png',fullPage:true});
 const d73Best=page.waitForEvent('download');await page.locator('#labApply').click();await page.locator('#save').click();await (await d73Best).saveAs('preview-evidence/d73-best.png');
-await page.locator('#hairEngine').selectOption('d74');await page.locator('#run').click();
-await page.waitForFunction(()=>/^(Готово|Ошибка:)/.test(document.querySelector('#status').textContent),null,{timeout:720000});if(await page.locator('#status').textContent()!=='Готово')throw Error('D7.4 failed');
+await runEngine('d74');if(await page.locator('#status').textContent()!=='Готово')throw Error('D7.4 failed');
 let d74=page.waitForEvent('download');await page.locator('#save').click();await (await d74).saveAs('preview-evidence/d74-manual.png');
 await page.locator('#autoOptimize').click();await page.waitForFunction(()=>document.querySelector('#labInfo').textContent.includes('40 профилей'),null,{timeout:120000});
 if(await page.locator('#labFinalist option').count()!==4)throw Error('Expected four D7.4 finalists');
 d74=page.waitForEvent('download');await page.locator('#labApply').click();await page.locator('#save').click();await (await d74).saveAs('preview-evidence/d74-best.png');
-await page.locator('#hairEngine').selectOption('d79');await page.locator('#run').click();
-await page.waitForFunction(()=>/^(Готово|Ошибка:)/.test(document.querySelector('#status').textContent),null,{timeout:720000});if(await page.locator('#status').textContent()!=='Готово')throw Error('D7.9 failed');
+await runEngine('d79');if(await page.locator('#status').textContent()!=='Готово')throw Error('D7.9 failed');
 let d79=page.waitForEvent('download');await page.locator('#save').click();await (await d79).saveAs('preview-evidence/d79-manual.png');
 await page.locator('#autoOptimize').click();await page.waitForFunction(()=>document.querySelector('#labInfo').textContent.includes('40 профилей'),null,{timeout:120000});
 if(await page.locator('#labFinalist option').count()!==4)throw Error('Expected four D7.9 finalists');
@@ -34,12 +42,17 @@ for(const {z,png,...meta} of crops){fs.writeFileSync('preview-evidence/d79-compa
 await page.locator('#labZoom').selectOption('8');await page.screenshot({path:'preview-evidence/d79-ui.png',fullPage:true});
 if(process.env.D723_MODEL){
  if(!fs.existsSync(process.env.D723_MODEL))throw Error('Missing D7.23 public model');
- await page.locator('#hairEngine').selectOption('d723');await page.locator('#neuralModel').setInputFiles(process.env.D723_MODEL);await page.locator('#run').click();
- await page.waitForFunction(()=>/^(Готово|Ошибка:)/.test(document.querySelector('#status').textContent),null,{timeout:720000});
+ await page.locator('#hairEngine').selectOption('d723');await page.locator('#neuralModel').setInputFiles(process.env.D723_MODEL);
+ await page.locator('#diagCapture').evaluate(e=>{e.checked=true;e.dispatchEvent(new Event('change',{bubbles:true}))});
+ const requestId=await runEngine('d723');
  if(await page.locator('#status').textContent()!=='Готово')throw Error('D7.23: '+await page.locator('#status').textContent());
  if(!(await page.locator('#neuralInfo').textContent()).includes('Backend: wasm'))throw Error('D7.23 WASM execution not confirmed');
- const nm=JSON.parse(metrics.find(x=>x.startsWith('Neural D7.23 ')).slice('Neural D7.23 '.length));if(nm.provider!=='wasm'||!(nm.writable>0)||nm.outsideAllowed!==0||nm.protectedChanged!==0||!(nm.inferenceMs>0))throw Error('D7.23 invariants not confirmed');
+ const nm=metrics.filter(x=>x.startsWith('Neural D7.23 ')).map(x=>JSON.parse(x.slice('Neural D7.23 '.length))).find(x=>x.requestId===requestId);
+ if(!nm||nm.provider!=='wasm'||nm.requestedProvider!=='wasm'||!(nm.writable>0)||nm.outsideAllowed!==0||nm.protectedChanged!==0||!(nm.inferenceMs>0)||!(nm.alphaChanged+nm.rgbChanged>0))throw Error('D7.23 real inference not confirmed: '+JSON.stringify(nm));
+ console.log('D7.23 real WASM metrics '+JSON.stringify(nm));fs.writeFileSync('preview-evidence/d723-metrics.json',JSON.stringify(nm,null,2));
  const dn=page.waitForEvent('download');await page.locator('#save').click();await (await dn).saveAs('preview-evidence/d723.png');await page.screenshot({path:'preview-evidence/d723-ui.png',fullPage:true});
+ const dz=page.waitForEvent('download');await page.locator('#diagExport').evaluate(e=>e.click());const diagnosticPath='preview-evidence/d723-diagnostic.zip';await (await dz).saveAs(diagnosticPath);
+ try{const check=await verifyNeuralExport(diagnosticPath,'preview-evidence/d723.png',nm,'preview-evidence');fs.writeFileSync('preview-evidence/d723-freeze.json',JSON.stringify(check,null,2));console.log('D7.23 exported PNG freeze '+JSON.stringify(check));}finally{fs.rmSync(diagnosticPath,{force:true})}
 }
 
 if(!metrics.some(x=>x.includes('"engine":"D7.4"')))throw Error('D7.4 execution not confirmed');

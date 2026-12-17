@@ -1,7 +1,7 @@
 import {writableRegion,officialTrimap,mergeAlpha,reconstruct,verifyFreeze} from './neural-d723.mjs';
 const HASH='d232841ac9d9657df3e62f6c92ed425ee25df18d337245cd8b903fc1ba183631',SIZE=1024,CDN='https://cdn.jsdelivr.net/npm/onnxruntime-web@1.22.0/dist/';
-let engine=null,active=false;
-const tell=status=>postMessage({status});
+let engine=null,active=false,requestId=null;
+const tell=status=>postMessage({requestId,status});
 async function release(){if(engine){try{await engine.session.release()}finally{engine=null}}}
 async function load(file,mode){
  const key=mode+':'+file.name+':'+file.size+':'+file.lastModified;
@@ -17,7 +17,7 @@ function inputTensor(source,trimap,w,h){const c=new OffscreenCanvas(w,h),ctx=c.g
  for(let y=0;y<SIZE;y++)for(let x=0;x<SIZE;x++){const i=y*SIZE+x,j=Math.min(h-1,Math.floor((y+.5)*h/SIZE))*w+Math.min(w-1,Math.floor((x+.5)*w/SIZE));for(let k=0;k<3;k++)arr[k*P+i]=rgb[4*i+k]/255;arr[3*P+i]=trimap[j]/255}return arr}
 function resizeAlpha(data,w,h){const src=new Uint8Array(data.length);for(let i=0;i<data.length;i++){if(!Number.isFinite(data[i]))throw Error('Nonfinite neural alpha');src[i]=Math.floor(Math.max(0,Math.min(1,data[i]))*255)}const out=new Uint8Array(w*h);
  for(let y=0;y<h;y++){const yy=Math.max(0,Math.min(SIZE-1,(y+.5)*SIZE/h-.5)),y0=Math.floor(yy),y1=Math.min(SIZE-1,y0+1),fy=yy-y0;for(let x=0;x<w;x++){const xx=Math.max(0,Math.min(SIZE-1,(x+.5)*SIZE/w-.5)),x0=Math.floor(xx),x1=Math.min(SIZE-1,x0+1),fx=xx-x0;out[y*w+x]=Math.round((1-fy)*((1-fx)*src[y0*SIZE+x0]+fx*src[y0*SIZE+x1])+fy*((1-fx)*src[y1*SIZE+x0]+fx*src[y1*SIZE+x1]))}}return out}
-self.onmessage=async({data})=>{if(active)return;active=true;try{
+self.onmessage=async({data})=>{if(active){postMessage({requestId:data.requestId,error:'D7.23 worker is busy'});return}active=true;requestId=data.requestId;try{
  const {source,ref,raw,masks,w,h,file,mode}=data;if(!file||file.size!==114423212)throw Error('Выберите оригинальную модель ViTMatte 114,4 МБ');
  const start=performance.now();tell('D7.23: семантическая область волос…');const ids=writableRegion(source,ref,raw,masks,w,h);
  if(!ids.length)throw Error('D7.23: не найдена достоверная область волос; выберите D7.4');
@@ -29,5 +29,5 @@ self.onmessage=async({data})=>{if(active)return;active=true;try{
  let merged;try{merged=mergeAlpha(ref,resizeAlpha(alpha.data,w,h),ids)}finally{for(const t of Object.values(outputs))t.dispose?.()}
  tell('D7.23: реконструкция RGB…');const t=performance.now(),r=reconstruct(source,merged,ids,w,h),checks=verifyFreeze(ref,r.pixels,ids);
  const metrics={engine:'D7.23',writable:ids.length,...r.metrics,...checks,requestedProvider:mode,provider:actual,wasmThreads:engine.threads,fallback,sessionMs:timing.sessionMs,cacheHit:timing.cacheHit,inferenceMs,foregroundMs:performance.now()-t,ms:performance.now()-start,visualAccepted:false};
- postMessage({pixels:r.pixels,metrics},[r.pixels.buffer]);
- }catch(e){postMessage({error:String(e.message||e)})}finally{active=false}};
+ postMessage({requestId,pixels:r.pixels,metrics},[r.pixels.buffer]);
+ }catch(e){postMessage({requestId,error:String(e.message||e)})}finally{active=false;requestId=null}};
