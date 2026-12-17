@@ -76,4 +76,5 @@ jobs:
         id: deployment
         uses: actions/deploy-pages@v4
       - name: Publish URL
-        run: echo "Preview URL: ${{ steps.deployment.outputs.page_url }}preview/pr-13/" >> "$GITHUB_STEP_SUMMARY"
+        run: |
+          echo "Preview URL: ${{ steps.deployment.outputs.page_url }}preview/pr-13/" >> "$GITHUB_STEP_SUMMARY"
