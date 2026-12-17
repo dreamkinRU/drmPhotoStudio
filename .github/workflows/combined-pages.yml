@@ -52,6 +52,7 @@ jobs:
           node --check preview/hair-lab.mjs
           node --check preview/hair-halo-d74.mjs
           node --check preview/hair-halo-d79.mjs
+          node --check preview/neural-roi.mjs
           node --check preview/neural-d723.mjs
           node --check preview/neural-d723-worker.mjs
           node --test tests/neural-d723.test.mjs
@@ -125,7 +126,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
-      TAG: v0.6.0-d723.2
+      TAG: v0.6.0-d723.3
     steps:
       - uses: actions/download-artifact@v5
         with:

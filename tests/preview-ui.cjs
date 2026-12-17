@@ -55,6 +55,31 @@ if(process.env.D723_MODEL){
  try{const check=await verifyNeuralExport(diagnosticPath,'preview-evidence/d723.png',nm,'preview-evidence');fs.writeFileSync('preview-evidence/d723-freeze.json',JSON.stringify(check,null,2));console.log('D7.23 exported PNG freeze '+JSON.stringify(check));}finally{fs.rmSync(diagnosticPath,{force:true})}
 }
 
+if(process.env.D723_MODEL){
+ // A smaller real public portrait embedded in a larger frame exercises weak ROI.
+ const small=await page.evaluate(async b64=>{const im=new Image();im.src='data:image/jpeg;base64,'+b64;await im.decode();const c=document.createElement('canvas');c.width=1024;c.height=1024;const ctx=c.getContext('2d');ctx.fillStyle='#dedede';ctx.fillRect(0,0,1024,1024);const w=430,h=Math.round(w*im.height/im.width);ctx.drawImage(im,(1024-w)/2,1024-h,w,h);return c.toDataURL('image/png').split(',')[1]},fs.readFileSync('preview-fixture.jpg').toString('base64'));
+ await page.locator('#photo').setInputFiles({name:'small-public-portrait.png',mimeType:'image/png',buffer:Buffer.from(small,'base64')});await page.waitForFunction(()=>!document.querySelector('#run').disabled);
+ const smallPrior=await page.locator('#activity').getAttribute('data-run-id');await page.locator('#run').click();
+ await page.waitForFunction(prior=>{const a=document.querySelector('#activity');return a.dataset.runId!==prior&&a.dataset.completedRun===a.dataset.runId&&['done','error'].includes(a.dataset.runState)&&!document.querySelector('#run').disabled},smallPrior,{timeout:720000});
+ const smallActivity=await page.locator('#activity').evaluate(a=>({...a.dataset})),smallStatus=await page.locator('#status').textContent(),smallNotice=await page.locator('#neuralInfo').textContent();
+ if(smallActivity.runState!=='done'||await page.locator('#save').isDisabled())throw Error('Small portrait failed: '+smallStatus);
+ let smallResult;
+ if(smallStatus==='Готово'){
+  const sm=metrics.filter(x=>x.startsWith('Neural D7.23 ')).map(x=>JSON.parse(x.slice('Neural D7.23 '.length))).find(x=>x.requestId===Number(smallActivity.runId));
+  if(!sm||sm.provider!=='wasm'||!(sm.inferenceMs>0)||sm.outsideAllowed!==0||sm.protectedChanged!==0)throw Error('Small portrait neural result not confirmed');
+  smallResult={outcome:'neural',metrics:sm};
+ }else if(smallStatus==='Готово · без ViTMatte'&&smallNotice.includes('ViTMatte пропущен'))smallResult={outcome:'baseline-only',notice:smallNotice};
+ else throw Error('Unclassified small portrait result: '+smallStatus+' '+smallNotice);
+ const smallDownload=page.waitForEvent('download');await page.locator('#save').click();await (await smallDownload).saveAs('preview-evidence/d723-small-portrait.png');
+ fs.writeFileSync('preview-evidence/d723-small-portrait.json',JSON.stringify(smallResult,null,2));console.log('D7.23 small public portrait '+JSON.stringify(smallResult));
+ // Public synthetic object with no hair. A graceful baseline is not a neural PASS.
+ const blank=await page.evaluate(()=>{const c=document.createElement('canvas');c.width=256;c.height=256;const ctx=c.getContext('2d');ctx.fillStyle='#eee';ctx.fillRect(0,0,256,256);ctx.fillStyle='#3568aa';ctx.fillRect(65,65,125,125);return c.toDataURL('image/png').split(',')[1]});
+ await page.locator('#photo').setInputFiles({name:'no-hair.png',mimeType:'image/png',buffer:Buffer.from(blank,'base64')});await page.waitForFunction(()=>!document.querySelector('#run').disabled);
+ const prior=await page.locator('#activity').getAttribute('data-run-id');await page.locator('#run').click();
+ await page.waitForFunction(prior=>{const a=document.querySelector('#activity');return a.dataset.runId!==prior&&a.dataset.completedRun===a.dataset.runId&&a.dataset.runState==='done'&&!document.querySelector('#run').disabled},prior,{timeout:720000});
+ const msg=await page.locator('#status').textContent(),notice=await page.locator('#neuralInfo').textContent();if(msg!=='Готово · без ViTMatte'||!notice.includes('ViTMatte пропущен')||await page.locator('#save').isDisabled())throw Error('No-hair graceful fallback not confirmed: '+msg+' '+notice);
+ const dn=page.waitForEvent('download');await page.locator('#save').click();await (await dn).saveAs('preview-evidence/d723-no-hair.png');console.log('D7.23 no-hair UI fallback PASS (no neural inference claimed)');
+}
 if(!metrics.some(x=>x.includes('"engine":"D7.4"')))throw Error('D7.4 execution not confirmed');
 if(!metrics.some(x=>x.includes('"engine":"D7.9"')))throw Error('D7.9 execution not confirmed');
 fs.writeFileSync('preview-evidence/metrics.json',JSON.stringify(metrics,null,2));if(!metrics.some(x=>x.includes('\"engine\":\"D7.2\"')))throw Error('D7.2 execution not confirmed');if(!metrics.some(x=>x.includes('\"engine\":\"D7.3\"')))throw Error('D7.3 execution not confirmed');}finally{await browser.close()}})().catch(e=>{console.error(e);process.exitCode=1});

@@ -17,9 +17,27 @@ export function writableRegion(source,ref,raw,masks,w,h){
  for(let j=0;j<n;j++){const i=(y+Math.floor(j/rw))*w+x+j%rw,a=ref[4*i+3],hh=hair[4*i];let protectedPixel=false;for(let c=2;c<6;c++)if(g[c][i]>38||l[c][j]>38)protectedPixel=true;if(protectedPixel||source[4*i+3]!==255)continue;valid[j]=1;support[j]=+(hh>=14||g[1][i]>=18||l[1][j]>=24);fg0[j]=+(raw[i]>=250&&g[1][i]>=185&&hh>=180&&l[1][j]>=140&&a>=250);bg0[j]=+(raw[i]<=5&&g[0][i]>=185&&hh<=35&&l[0][j]>=150&&a<=5)}
  // Erode in full-image coordinates: outside ROI is false, as in Python.
  const fg=erodeCross(erodeCross(fg0,rw,rh),rw,rh),bg=erodeCross(erodeCross(bg0,rw,rh),rw,rh);
- if(!fg.some(Boolean)||!bg.some(Boolean))return new Int32Array(0);
- const df=edt(fg,rw,rh),db=edt(bg,rw,rh),ids=[];
- for(let j=0;j<n;j++){const i=(y+Math.floor(j/rw))*w+x+j%rw;if(valid[j]&&!fg[j]&&!bg[j]&&support[j]&&df[j]<=3025&&db[j]<=3025&&ref[4*i+3]<250)ids.push(i)}
+ const ids=[];
+ if(fg.some(Boolean)&&bg.some(Boolean)){
+  const df=edt(fg,rw,rh),db=edt(bg,rw,rh);
+  for(let j=0;j<n;j++){const i=(y+Math.floor(j/rw))*w+x+j%rw;if(valid[j]&&!fg[j]&&!bg[j]&&support[j]&&df[j]<=3025&&db[j]<=3025&&ref[4*i+3]<250)ids.push(i)}
+ }
+ if(!ids.length){
+  // Sparse hair: use local agreement of both hair classifiers, not global
+  // high-confidence hair alone. Do not relax semantic protection or hard alpha.
+  // Never create coverage in previously fully transparent pixels in this path.
+  const f=new Uint8Array(n),b=new Uint8Array(n);let nf=0,nb=0;
+  for(let j=0;j<n;j++){if(!valid[j])continue;const i=(y+Math.floor(j/rw))*w+x+j%rw,a=ref[4*i+3],hh=hair[4*i];
+   f[j]=+(a>=250&&raw[i]>=230&&hh>=150&&l[1][j]>=160);
+   b[j]=+(a<=5&&raw[i]<=20&&hh<=35&&l[0][j]>=180&&g[0][i]>=100);
+   nf+=f[j];nb+=b[j];
+  }
+  if(nf>=4&&nb>=4){
+   const df=edt(f,rw,rh),db=edt(b,rw,rh);
+   for(let j=0;j<n;j++){const i=(y+Math.floor(j/rw))*w+x+j%rw,a=ref[4*i+3],hh=hair[4*i];
+    if(valid[j]&&a>0&&a<250&&hh>=60&&l[1][j]>=65&&df[j]<=400&&db[j]<=1225)ids.push(i)}
+  }
+ }
  check(ids.length<=200000,'D7.23: более 200 000 неопределённых пикселей; уменьшите фото');return Int32Array.from(ids)
 }
 // rembg 10x10 erosion; foreground border false, background border true.

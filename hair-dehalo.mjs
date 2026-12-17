@@ -6,6 +6,7 @@ import {regionalMatte} from "./hair-regional-matte.mjs";
 import {prepareHairLab,renderHairLab} from "./hair-lab.mjs";
 import {prepareHaloLab,renderHaloLab} from "./hair-halo-d74.mjs";
 import {prepareResidualLab,renderResidualLab} from "./hair-halo-d79.mjs";
+import {findNeuralRoi} from "./neural-roi.mjs";
 const MODEL_SHA256="2628cf3ce5f695f604cbea2841e00befcaa3624bf80caf3664bef2656d59bf84";
 const CDN="https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.21";
 let segmenterPromise;
@@ -183,4 +184,23 @@ async function applyRegional(source,rgb,baseline,hair,w,h,engine="d72",capture=n
   return {...result,labCache:lab,cplusPixels:baseline.pixels,d72Pixels:r.pixels,metrics:{...result.metrics,baselineRgbChanged:baseline.metrics.rgbChanged,d72AlphaChanged:r.metrics.alphaChanged}};
  }
  return {pixels:r.pixels,metrics:{...baseline.metrics,...r.metrics,engine:"D7.2"}};
+}
+
+
+// Optional D7.23 recovery. Existing D7.4 pipeline and its pixels are untouched.
+// Global face/hair locates a crop, then BOTH classifiers re-evaluate the crop.
+export async function recoverNeuralMasks(source,reference,previous){
+ const w=source.width,h=source.height,m=await loadMulti();
+ const maps=(input,W,H)=>{const result=m.segment(input);try{return result.confidenceMasks.map(mask=>{const c=document.createElement("canvas");c.width=mask.width;c.height=mask.height;const ctx=c.getContext("2d"),d=ctx.createImageData(c.width,c.height),p=mask.getAsFloat32Array();for(let i=0;i<p.length;i++){d.data[4*i]=d.data[4*i+1]=d.data[4*i+2]=Math.round(255*p[i]);d.data[4*i+3]=255}ctx.putImageData(d,0,0);const full=document.createElement("canvas");full.width=W;full.height=H;const fc=full.getContext("2d");fc.drawImage(c,0,0,W,H);const a=fc.getImageData(0,0,W,H).data;return Uint8Array.from({length:W*H},(_,i)=>a[4*i])})}finally{result.close()}};
+ const g=previous?.global||maps(source,w,h),r=findNeuralRoi(g,reference,w,h);if(!r)return null;
+ const {x,y,width:rw,height:rh}=r,crop=document.createElement('canvas');crop.width=rw;crop.height=rh;crop.getContext('2d').drawImage(source,x,y,rw,rh,0,0,rw,rh);
+ const l=maps(crop,rw,rh);
+ // Preserve protections from the original local map wherever it overlaps.
+ if(previous?.local&&previous.roi){const o=previous.roi;for(let yy=Math.max(y,o.y);yy<Math.min(y+rh,o.y+o.height);yy++)for(let xx=Math.max(x,o.x);xx<Math.min(x+rw,o.x+o.width);xx++){const j=(yy-y)*rw+xx-x,k=(yy-o.y)*o.width+xx-o.x;for(let c=2;c<6;c++)l[c][j]=Math.max(l[c][j],previous.local[c][k])}}
+ const {segmenter,hairIndex}=await loadSegmenter(),s=segmenter.segment(crop);
+ try{const mask=s.confidenceMasks[hairIndex],p=mask.getAsFloat32Array(),c=document.createElement('canvas');c.width=mask.width;c.height=mask.height;const ctx=c.getContext('2d'),d=ctx.createImageData(c.width,c.height);for(let i=0;i<p.length;i++){d.data[4*i]=d.data[4*i+1]=d.data[4*i+2]=Math.round(p[i]*255);d.data[4*i+3]=255}ctx.putImageData(d,0,0);const full=document.createElement('canvas');full.width=rw;full.height=rh;const fc=full.getContext('2d');fc.drawImage(c,0,0,rw,rh);const a=fc.getImageData(0,0,rw,rh).data;
+  const hair=previous?.hair?new Uint8ClampedArray(previous.hair):new Uint8ClampedArray(w*h*4);
+  for(let j=0;j<rw*rh;j++){const i=(y+Math.floor(j/rw))*w+x+j%rw,v=a[4*j];hair[4*i]=hair[4*i+1]=hair[4*i+2]=v;hair[4*i+3]=255}
+  return {hair,global:g,local:l,roi:r};
+ }finally{s.close()}
 }

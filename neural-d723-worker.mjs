@@ -20,7 +20,7 @@ function resizeAlpha(data,w,h){const src=new Uint8Array(data.length);for(let i=0
 self.onmessage=async({data})=>{if(active){postMessage({requestId:data.requestId,error:'D7.23 worker is busy'});return}active=true;requestId=data.requestId;try{
  const {source,ref,raw,masks,w,h,file,mode}=data;if(!file||file.size!==114423212)throw Error('Выберите оригинальную модель ViTMatte 114,4 МБ');
  const start=performance.now();tell('D7.23: семантическая область волос…');const ids=writableRegion(source,ref,raw,masks,w,h);
- if(!ids.length)throw Error('D7.23: не найдена достоверная область волос; выберите D7.4');
+ if(!ids.length){postMessage({requestId,skipped:true,reason:'no-writable-hair'});return}
  const tensor=inputTensor(source,officialTrimap(ref,w,h),w,h);
  let timing,outputs,inferenceMs,actual=mode,fallback=null;
  async function infer(ep){timing=await load(file,ep);tell('D7.23: нейросетевой маттинг '+ep+'…');const t=performance.now();const input=new engine.ort.Tensor('float32',tensor,[1,4,SIZE,SIZE]);try{outputs=await engine.session.run({pixel_values:input});inferenceMs=performance.now()-t}finally{input.dispose?.()}}
