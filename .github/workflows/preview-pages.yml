@@ -78,3 +78,25 @@ jobs:
       - name: Publish URL
         run: |
           echo "Preview URL: ${{ steps.deployment.outputs.page_url }}preview/pr-13/" >> "$GITHUB_STEP_SUMMARY"
+      - name: Verify the publicly served Preview and unchanged stable site
+        shell: bash
+        run: |
+          set -euo pipefail
+          ROOT="https://dreamkinru.github.io/drmPhotoStudio"
+          SHA="${GITHUB_SHA:0:12}"
+          ok=0
+          for i in $(seq 1 24); do
+            if curl -fsSL --max-time 12 -H 'Cache-Control: no-cache' "$ROOT/preview/pr-13/build-sha.txt?run=${GITHUB_RUN_ID}" | grep -q "${GITHUB_SHA}"; then ok=1; break; fi
+            sleep 5
+          done
+          if [ "$ok" != 1 ]; then echo "::error::Preview SHA not publicly visible"; exit 1; fi
+          curl -fsSL --retry 3 "$ROOT/preview/pr-13/?run=${GITHUB_RUN_ID}" -o /tmp/photo-preview.html
+          grep -q "v0.6.0 Preview · ${SHA}" /tmp/photo-preview.html
+          curl -fsSL --retry 3 "$ROOT/?run=${GITHUB_RUN_ID}" -o /tmp/photo-main.html
+          grep -q "v0.5.1" /tmp/photo-main.html
+          for asset in hair-dehalo.mjs hair-lab.mjs hair-regional-matte.mjs inference-worker.js hair.tflite multiclass.tflite; do
+            code=$(curl -Ls --retry 3 -o /dev/null -w '%{http_code}' "$ROOT/preview/pr-13/$asset")
+            if [ "$code" != "200" ]; then echo "::error::$asset: HTTP $code"; exit 1; fi
+          done
+          echo "Remote Smoke PASS: Preview $SHA, stable root and all runtime assets" >> "$GITHUB_STEP_SUMMARY"
+
