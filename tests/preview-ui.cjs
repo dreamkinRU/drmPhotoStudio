@@ -1,7 +1,8 @@
 const {chromium}=require('playwright');
 const fs=require('fs');
 const {verifyNeuralExport}=require('./verify-neural-export.cjs');
-(async()=>{const browser=await chromium.launch();try{const page=await browser.newPage({acceptDownloads:true});const metrics=[];page.on('pageerror',e=>console.error('Browser page error:',e.stack||e.message));page.on('console',m=>{if(m.type()==='error'||m.type()==='warning')console.error('Browser '+m.type()+': '+m.text());if(m.text().startsWith('Approved Hair C Dehalo')||m.text().startsWith('Hair Lab D7.4')||m.text().startsWith('Hair Lab D7.9')||m.text().startsWith('Neural D7.23'))metrics.push(m.text())});const runEngine=async(engine)=>{
+const {verifyD800Export}=require('./verify-d800-export.cjs');
+(async()=>{const browser=await chromium.launch();try{const page=await browser.newPage({acceptDownloads:true});const metrics=[];page.on('pageerror',e=>console.error('Browser page error:',e.stack||e.message));page.on('console',m=>{if(m.type()==='error'||m.type()==='warning')console.error('Browser '+m.type()+': '+m.text());if(m.text().startsWith('Approved Hair C Dehalo')||m.text().startsWith('Hair Lab D7.4')||m.text().startsWith('Hair Lab D7.9')||m.text().startsWith('Neural D7.23')||m.text().startsWith('Algorithm D8.0 '))metrics.push(m.text())});const runEngine=async(engine)=>{
  const prior=await page.locator('#activity').getAttribute('data-run-id');
  await page.locator('#hairEngine').selectOption(engine);
  await page.locator('#run').click();
@@ -40,6 +41,16 @@ const crops=await page.evaluate(async({oldPng,newPng,thirdPng})=>{
 },{oldPng:fs.readFileSync('preview-evidence/d73-best.png').toString('base64'),newPng:fs.readFileSync('preview-evidence/d74-best.png').toString('base64'),thirdPng:fs.readFileSync('preview-evidence/d79-best.png').toString('base64')});
 for(const {z,png,...meta} of crops){fs.writeFileSync('preview-evidence/d79-compare-'+z+'00.png',Buffer.from(png,'base64'));fs.writeFileSync('preview-evidence/d79-crop-'+z+'00.json',JSON.stringify(meta));}
 await page.locator('#labZoom').selectOption('8');await page.screenshot({path:'preview-evidence/d79-ui.png',fullPage:true});
+if(process.env.D800_TEST==='1'){
+ await page.locator('#diagCapture').evaluate(e=>{e.checked=true;e.dispatchEvent(new Event('change',{bubbles:true}))});
+ const requestId=await runEngine('d800');
+ const nm=metrics.filter(x=>x.startsWith('Algorithm D8.0 {')).map(x=>JSON.parse(x.slice('Algorithm D8.0 '.length))).find(x=>x.requestId===requestId);
+ if(!nm||nm.skipped||nm.additionalModelBytes!==0||!(nm.alphaChanged+nm.rgbChanged>0))throw Error('D8.0 real output missing '+JSON.stringify(nm));
+ const d=page.waitForEvent('download');await page.locator('#save').click();await (await d).saveAs('preview-evidence/d800.png');
+ const dz=page.waitForEvent('download');await page.locator('#diagExport').evaluate(e=>e.click());const archive='preview-evidence/d800-diagnostic.zip';await (await dz).saveAs(archive);
+ try{const check=await verifyD800Export(archive,'preview-evidence/d800.png',nm,'preview-evidence');fs.writeFileSync('preview-evidence/d800-metrics.json',JSON.stringify({...nm,exportCheck:check},null,2));console.log('D8.0 real browser acceptance '+JSON.stringify({...nm,exportCheck:check}));}finally{fs.rmSync(archive,{force:true})}
+ await page.screenshot({path:'preview-evidence/d800-ui.png',fullPage:true});
+}
 if(process.env.D723_MODEL){
  if(!fs.existsSync(process.env.D723_MODEL))throw Error('Missing D7.23 public model');
  await page.locator('#hairEngine').selectOption('d723');await page.locator('#neuralModel').setInputFiles(process.env.D723_MODEL);

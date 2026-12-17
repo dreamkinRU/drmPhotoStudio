@@ -21,6 +21,10 @@ jobs:
       - uses: actions/checkout@v5
         with:
           path: next
+      - uses: actions/checkout@v5
+        with:
+          ref: c7acaa3793b979d0288e8afd24f1375377bcf51c
+          path: legacy
       - uses: actions/setup-node@v5
         with:
           node-version: '22'
@@ -54,6 +58,9 @@ jobs:
           node --check preview/hair-halo-d79.mjs
           node --check preview/neural-watchdog.mjs
           node --test tests/neural-watchdog.test.mjs
+          node --check preview/hair-d800.mjs
+          node --check preview/hair-d800-worker.mjs
+          node --test tests/hair-d800.test.mjs
           node --check preview/neural-roi.mjs
           node --check preview/neural-d723.mjs
           node --check preview/neural-d723-worker.mjs
@@ -63,15 +70,23 @@ jobs:
           printf '%s\n' "$BUILD_SHA" > preview/build-sha.txt
       - name: Assemble both versions
         run: |
-          mkdir -p site/v2
+          mkdir -p site/v2 site/v3
           cp -a stable/dist/. site/
-          cp -a next/preview/. site/v2/
+          cp -a next/preview/. site/v3/
+          cp legacy/index.html legacy/*.mjs legacy/*.js site/v2/
+          cp next/preview/*.tflite next/preview/model-sha256.txt site/v2/
+          sed -i 's/BUILD_SHA/c7acaa3793b9/g' site/v2/index.html
+          sed -i 's|./hair-dehalo.mjs"|./hair-dehalo.mjs?v=c7acaa3793b9"|g' site/v2/index.html
+          sed -i 's|./hair-regional-matte.mjs"|./hair-regional-matte.mjs?v=c7acaa3793b9"|g' site/v2/hair-dehalo.mjs
+          sed -i 's|./hair-halo-d74.mjs"|./hair-halo-d74.mjs?v=c7acaa3793b9"|g' site/v2/index.html site/v2/hair-dehalo.mjs
+          sed -i 's|./hair-halo-d79.mjs"|./hair-halo-d79.mjs?v=c7acaa3793b9"|g' site/v2/index.html site/v2/hair-dehalo.mjs
+          printf '%s\n' 'c7acaa3793b979d0288e8afd24f1375377bcf51c' > site/v2/build-sha.txt
           python - <<'PY'
           from pathlib import Path
           p=Path('site/index.html')
           s=p.read_text()
           assert '</header>' in s
-          p.write_text(s.replace('</header>', '<a href="./v2/" style="color:#9be0b8">Версия 2.0 Preview</a></header>',1))
+          p.write_text(s.replace('</header>', '<a href="./v2/" style="color:#9be0b8">Версия 2.0 Preview</a> · <a href="./v3/" style="color:#9be0b8">Версия 3.0</a></header>',1))
           assert Path('site/v2/index.html').is_file()
           PY
       - uses: actions/upload-artifact@v5
@@ -94,14 +109,8 @@ jobs:
         with:
           name: combined-pages-v2
           path: site
-      - name: Fetch public model for one real browser experiment (not deployed)
-        run: |
-          curl -fL --retry 2 'https://github.com/danielgatis/rembg/releases/download/v0.0.0/vitmatte-small-distinctions-646.onnx' -o "$RUNNER_TEMP/vitmatte.onnx"
-          echo "d232841ac9d9657df3e62f6c92ed425ee25df18d337245cd8b903fc1ba183631  $RUNNER_TEMP/vitmatte.onnx" | sha256sum --check
-      - name: Real preview UI acceptance
-        env:
-          D723_MODEL: ${{ runner.temp }}/vitmatte.onnx
-        run: bash tests/run-preview-acceptance.sh site/v2 all
+      - name: Real v3 browser acceptance (no ViTMatte)
+        run: bash tests/run-preview-acceptance.sh site/v3 all
       - name: Upload real PNG evidence
         if: always()
         uses: actions/upload-artifact@v5
@@ -120,7 +129,7 @@ jobs:
         id: deployment
 
   release-browser:
-    if: github.event_name == 'push' && contains(github.event.head_commit.message, '[release-d723-browser]')
+    if: github.event_name == 'push' && contains(github.event.head_commit.message, '[release-v3]')
     needs: [deploy]
     runs-on: ubuntu-latest
     permissions:
@@ -128,7 +137,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
-      TAG: v0.6.1-rc.1
+      TAG: v3.0.0
     steps:
       - uses: actions/download-artifact@v5
         with:
@@ -136,12 +145,12 @@ jobs:
           path: site
       - name: Package verified browser Preview
         run: |
-          test "$(cat site/v2/build-sha.txt)" = "$GITHUB_SHA"
-          cd site/v2
+          test "$(cat site/v3/build-sha.txt)" = "$GITHUB_SHA"
+          cd site/v3
           zip -qr "../../drmPhotoStudio-$TAG-browser.zip" .
           cd ../..
           sha256sum "drmPhotoStudio-$TAG-browser.zip" > SHA256SUMS
       - name: Publish browser pre-release after Deploy PASS
         run: |
           if gh release view "$TAG" >/dev/null 2>&1; then echo 'Release already exists; refusing overwrite'; exit 1; fi
-          gh release create "$TAG" "drmPhotoStudio-$TAG-browser.zip" SHA256SUMS --target "$GITHUB_SHA" --prerelease --latest=false --title "drmPhotoStudio $TAG — Browser Neural Hair Lab" --notes "Experimental browser Preview. Real public portrait WASM inference and straight RGBA Object Freeze verified by CI; visual quality and WebGPU not accepted. ViTMatte ONNX selected locally, not bundled. Serve ZIP via local HTTP server or use https://dreamkinru.github.io/drmPhotoStudio/v2/. Stable v0.5.1 and Draft PR #13 preserved. No private photographs included."
+          gh release create "$TAG" "drmPhotoStudio-$TAG-browser.zip" SHA256SUMS --target "$GITHUB_SHA" --latest --title "drmPhotoStudio $TAG — Algorithmic Hair Engine" --notes "D8.0 directional multiscale mathematical hair matting, visually approved by owner on local prototype. Browser port uses no additional ViTMatte model or inference by default. Existing segmentation retained. Public browser PNG and Object Freeze checked by CI. Browser performance and Android visual parity with Python are not yet user-verified. Legacy /v2/ and main preserved. https://dreamkinru.github.io/drmPhotoStudio/v3/. No private photographs included."
