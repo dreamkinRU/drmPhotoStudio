@@ -1,0 +1,62 @@
+name: Publish accepted v0.6.0 browser release
+on:
+  push:
+    branches: [release/v060-accepted]
+    paths: ['.github/workflows/release-v060-accepted.yml']
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: release-v060-accepted
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      ACCEPTED_SHA: e017cfea8539b6b7e664ac2c5eb716b4b64b550c
+      SOURCE_TAG: v0.6.0-d723.3
+      TAG: v0.6.0
+      SOURCE_ASSET: drmPhotoStudio-v0.6.0-d723.3-browser.zip
+      EXPECTED_SHA256: da4ce3ab368372363e50df2d32b74ca3b1ac15b4d9dd9108126cb9072ff3dc9d
+    steps:
+      - name: Verify accepted CI and release provenance
+        run: |
+          set -euo pipefail
+          gh api "repos/$GH_REPO/actions/runs/50001677760" | jq -e --arg sha "$ACCEPTED_SHA" '.head_sha == $sha and .status == "completed" and .conclusion == "success"'
+          gh api "repos/$GH_REPO/actions/runs/50001677760/jobs" | jq -e '(.jobs | length) == 4 and all(.jobs[]; .conclusion == "success")'
+          gh api "repos/$GH_REPO/releases/tags/$SOURCE_TAG" | jq -e --arg sha "$ACCEPTED_SHA" --arg name "$SOURCE_ASSET" --arg digest "sha256:$EXPECTED_SHA256" '.target_commitish == $sha and .draft == false and any(.assets[]; .name == $name and .digest == $digest and .state == "uploaded")'
+      - name: Reuse exact tested release asset
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          gh release download "$SOURCE_TAG" --pattern "$SOURCE_ASSET" --dir dist
+          echo "$EXPECTED_SHA256  dist/$SOURCE_ASSET" | sha256sum --check
+          unzip -tq "dist/$SOURCE_ASSET"
+          test "$(unzip -p "dist/$SOURCE_ASSET" build-sha.txt)" = "$ACCEPTED_SHA"
+          mv "dist/$SOURCE_ASSET" "dist/drmPhotoStudio-$TAG-browser.zip"
+          (cd dist && sha256sum "drmPhotoStudio-$TAG-browser.zip" > SHA256SUMS)
+      - name: Publish stable release of accepted commit
+        run: |
+          set -euo pipefail
+          if gh release view "$TAG" >/dev/null 2>&1; then echo 'Release exists; refusing overwrite'; exit 1; fi
+          cat > RELEASE.md <<'NOTES'
+          # drmPhotoStudio v0.6.0 — Neural Hair Matting
+          
+          Stable GitHub release of the exact user-accepted browser build e017cfea8539b6b7e664ac2c5eb716b4b64b550c. The owner accepted the visual result on 17 December 2026.
+          
+          - D7.23: ViTMatte Alpha and spatial foreground/background RGB reconstruction.
+          - Small portrait semantic ROI recovery, sparse local classifier agreement, explicit baseline fallback if no reliable hair region exists.
+          - WASM CPU verified; WebGPU experimental, with WASM fallback. WebGPU acceptance not claimed.
+          - Local inference, PNG export, Object Freeze and protection of face/body/clothes.
+          - Unified CI #50001677760: 4/4 PASS. Real public small portrait: WASM 25056.6 ms, Alpha 2066, RGB 1625, outside/protected changes 0.
+          - Published website: https://dreamkinru.github.io/drmPhotoStudio/v2/
+          - ZIP is byte-identical to the already tested v0.6.0-d723.3 browser archive; only the filename changes. No private photos or ONNX model weights bundled.
+          - Select the original ONNX model locally: https://github.com/danielgatis/rembg/releases/download/v0.0.0/vitmatte-small-distinctions-646.onnx. Serve ZIP via local HTTP server; model/runtime downloads require network access initially.
+          - Previous v0.5.1 root website, main branch and Draft PR #13 preserved. The accepted version is available at /v2/. No general guarantee of quality for all images or devices.
+          
+          NOTES
+          gh release create "$TAG" "dist/drmPhotoStudio-$TAG-browser.zip" dist/SHA256SUMS --target "$ACCEPTED_SHA" --latest --title "drmPhotoStudio v0.6.0 — Neural Hair Matting" --notes-file RELEASE.md
+          gh api "repos/$GH_REPO/releases/tags/$TAG" | jq -e --arg sha "$ACCEPTED_SHA" '.draft == false and .prerelease == false and .target_commitish == $sha'
