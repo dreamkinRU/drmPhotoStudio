@@ -1,0 +1,102 @@
+name: GitHub Pages isolated PR13 Preview
+on:
+  push:
+    branches:
+      - experiment/hair-d6-local-bg-refine
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  assemble:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout unchanged production main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          path: stable-source
+          persist-credentials: false
+      - name: Checkout isolated PR13 preview
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          path: preview-source
+          persist-credentials: false
+      - name: Assemble stable root and preview subpath
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p site/preview/pr-13
+          cp stable-source/index.html stable-source/inference-worker.js stable-source/matte-refinement.mjs stable-source/closed-form-hair.mjs stable-source/hair-dehalo.mjs site/
+          cp preview-source/index.html preview-source/*.mjs preview-source/*.js site/preview/pr-13/
+          git -C preview-source rev-parse HEAD > site/preview/pr-13/build-sha.txt
+          BUILD_SHA="$(cat site/preview/pr-13/build-sha.txt)"
+          sed -i "s/BUILD_SHA/${BUILD_SHA:0:12}/g" site/preview/pr-13/index.html
+          # Stable root must always be byte-for-byte identical to checked-out main.
+          for f in index.html inference-worker.js matte-refinement.mjs closed-form-hair.mjs hair-dehalo.mjs; do cmp -s "stable-source/$f" "site/$f"; done
+          curl -fL --retry 2 'https://storage.googleapis.com/mediapipe-models/image_segmenter/hair_segmenter/float32/1/hair_segmenter.tflite' -o site/hair.tflite
+          echo '2628cf3ce5f695f604cbea2841e00befcaa3624bf80caf3664bef2656d59bf84  site/hair.tflite' | sha256sum --check
+          cp site/hair.tflite site/preview/pr-13/hair.tflite
+          curl -fL --retry 2 'https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_multiclass_256x256/float32/1/selfie_multiclass_256x256.tflite' -o site/preview/pr-13/multiclass.tflite
+          sha256sum site/preview/pr-13/*.tflite > site/preview/pr-13/model-sha256.txt
+          touch site/.nojekyll
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          root=Path('site')
+          preview=root/'preview/pr-13'
+          for directory in (root,preview):
+              html=(directory/'index.html').read_text()
+              for file in re.findall(r'from ["\']\./([^"\']+)["\']',html):
+                  assert (directory/file).is_file(),f'Missing HTML module: {file}'
+              for module in directory.glob('*.mjs'):
+                  for dependency in re.findall(r'from ["\']\./([^"\']+)["\']',module.read_text()):
+                      assert (directory/dependency).is_file(),f'Missing module: {dependency}'
+          assert 'v0.5.1' in (root/'index.html').read_text(), 'Stable root no longer v0.5.1'
+          assert 'v0.6.0 Preview' in (preview/'index.html').read_text()
+          assert 'BUILD_SHA' not in (preview/'index.html').read_text()
+          print('STABLE ROOT FROZEN; PREVIEW SUBPATH COMPLETE')
+          PY
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+  deploy:
+    needs: assemble
+    runs-on: ubuntu-24.04
+    environment:
+      name: github-pages-preview
+      url: ${{ steps.deployment.outputs.page_url }}preview/pr-13/
+    steps:
+      - name: Publish stable root plus isolated Preview folder
+        id: deployment
+        uses: actions/deploy-pages@v4
+      - name: Publish URL
+        run: |
+          echo "Preview URL: ${{ steps.deployment.outputs.page_url }}preview/pr-13/" >> "$GITHUB_STEP_SUMMARY"
+      - name: Verify the publicly served Preview and unchanged stable site
+        shell: bash
+        run: |
+          set -euo pipefail
+          ROOT="https://dreamkinru.github.io/drmPhotoStudio"
+          SHA="${GITHUB_SHA:0:12}"
+          ok=0
+          for i in $(seq 1 24); do
+            if curl -fsSL --max-time 12 -H 'Cache-Control: no-cache' "$ROOT/preview/pr-13/build-sha.txt?run=${GITHUB_RUN_ID}" | grep -q "${GITHUB_SHA}"; then ok=1; break; fi
+            sleep 5
+          done
+          if [ "$ok" != 1 ]; then echo "::error::Preview SHA not publicly visible"; exit 1; fi
+          curl -fsSL --retry 3 "$ROOT/preview/pr-13/?run=${GITHUB_RUN_ID}" -o /tmp/photo-preview.html
+          grep -q "v0.6.0 Preview · ${SHA}" /tmp/photo-preview.html
+          curl -fsSL --retry 3 "$ROOT/?run=${GITHUB_RUN_ID}" -o /tmp/photo-main.html
+          grep -q "v0.5.1" /tmp/photo-main.html
+          for asset in hair-dehalo.mjs hair-lab.mjs hair-regional-matte.mjs inference-worker.js hair.tflite multiclass.tflite; do
+            code=$(curl -Ls --retry 3 -o /dev/null -w '%{http_code}' "$ROOT/preview/pr-13/$asset")
+            if [ "$code" != "200" ]; then echo "::error::$asset: HTTP $code"; exit 1; fi
+          done
+          echo "Remote Smoke PASS: Preview $SHA, stable root and all runtime assets" >> "$GITHUB_STEP_SUMMARY"
+

@@ -1,0 +1,28 @@
+name: Hair D6 regression
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'hair-dehalo.mjs'
+      - 'hair-lab.mjs'
+      - 'tests/hair-lab.test.mjs'
+      - 'hair-local-bg-refine.mjs'
+      - 'tests/hair-local-bg-refine.test.mjs'
+      - '.github/workflows/hair-d6.yml'
+permissions:
+  contents: read
+jobs:
+  d6-regression:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --check hair-local-bg-refine.mjs
+      - run: node --check hair-dehalo.mjs
+      - run: node --check hair-lab.mjs
+      - run: node --test tests/hair-lab.test.mjs
+      - run: node tests/hair-local-bg-refine.test.mjs
+      - run: node tests/hair-d64.test.mjs

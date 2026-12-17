@@ -13,6 +13,9 @@ const fs=require('node:fs');
  const hairIndex=labels.findIndex(x=>x.toLowerCase()==='hair');
  if(hairIndex<0)throw Error('Missing hair label: '+labels.join(','));
  const load=async path=>{const im=new Image();im.src=path;await im.decode();return im;};
+ const multi=await ImageSegmenter.createFromOptions(files,{baseOptions:{modelAssetPath:'/evidence/hybrid/multiclass.tflite',delegate:'CPU'},runningMode:'IMAGE',outputConfidenceMasks:true,outputCategoryMask:false});
+ const multiclassLabels=multi.getLabels();
+ if(multiclassLabels.length<6)throw Error('Expected multiclass labels: '+multiclassLabels.join(','));
  const records=[];
  for(const name of ['portrait','hair-portrait']){
  const base=await load('/evidence/'+name+'-A.png'),original=await load('/evidence/'+name+'.jpg');
@@ -20,6 +23,22 @@ const fs=require('node:fs');
  const ctx=canvas.getContext('2d',{willReadFrequently:true});ctx.drawImage(original,0,0,w,h);const rgb=ctx.getImageData(0,0,w,h);
  ctx.clearRect(0,0,w,h);ctx.drawImage(base,0,0);const rgba=ctx.getImageData(0,0,w,h);
  const begin=performance.now(),seg=segmenter.segment(original),inferenceMs=performance.now()-begin;
+ const semanticMasks=seg.confidenceMasks.map((mask,index)=>{
+ const c=document.createElement('canvas');c.width=mask.width;c.height=mask.height;
+ const cx=c.getContext('2d'),d=cx.createImageData(c.width,c.height),p=mask.getAsFloat32Array();
+ for(let i=0;i<p.length;i++){d.data[4*i]=d.data[4*i+1]=d.data[4*i+2]=Math.round(255*p[i]);d.data[4*i+3]=255;}
+ cx.putImageData(d,0,0);
+ return {index,label:labels[index]??'unknown',width:c.width,height:c.height,png:c.toDataURL('image/png').split(',')[1]};
+ });
+ const multiStart=performance.now(),ms=multi.segment(original),multiclassMs=performance.now()-multiStart;
+ const multiclassMasks=ms.confidenceMasks.map((mask,index)=>{
+ const c=document.createElement('canvas');c.width=mask.width;c.height=mask.height;
+ const cx=c.getContext('2d'),d=cx.createImageData(c.width,c.height),p=mask.getAsFloat32Array();
+ for(let i=0;i<p.length;i++){d.data[4*i]=d.data[4*i+1]=d.data[4*i+2]=Math.round(255*p[i]);d.data[4*i+3]=255;}
+ cx.putImageData(d,0,0);
+ return {index,label:multiclassLabels[index]??'unknown',width:c.width,height:c.height,png:c.toDataURL('image/png').split(',')[1]};
+ });
+ ms.close();
  const m=seg.confidenceMasks[hairIndex],prob=m.getAsFloat32Array(),mw=m.width,mh=m.height;
  const hc=document.createElement('canvas');hc.width=mw;hc.height=mh;const hx=hc.getContext('2d'),hd=hx.createImageData(mw,mh);
  for(let i=0;i<prob.length;i++){hd.data[4*i]=hd.data[4*i+1]=hd.data[4*i+2]=Math.round(255*prob[i]);hd.data[4*i+3]=255;}hx.putImageData(hd,0,0);seg.close();
@@ -32,6 +51,15 @@ const fs=require('node:fs');
  x0=Math.max(0,x0-pad);y0=Math.max(0,y0-pad);x1=Math.min(w-1,x1+pad);y1=Math.min(h-1,y1+pad);
  const rw=x1-x0+1,rh=y1-y0+1,roi=document.createElement('canvas');roi.width=rw;roi.height=rh;
  const rc=roi.getContext('2d');rc.putImageData(rgb,-x0,-y0);
+ const regionalStart=performance.now(),regional=multi.segment(roi),regionalMs=performance.now()-regionalStart;
+ const regionalMasks=regional.confidenceMasks.map((mask,index)=>{
+ const c=document.createElement('canvas');c.width=mask.width;c.height=mask.height;
+ const cx=c.getContext('2d'),d=cx.createImageData(c.width,c.height),p=mask.getAsFloat32Array();
+ for(let i=0;i<p.length;i++){d.data[4*i]=d.data[4*i+1]=d.data[4*i+2]=Math.round(255*p[i]);d.data[4*i+3]=255;}
+ cx.putImageData(d,0,0);
+ return {index,label:multiclassLabels[index],width:c.width,height:c.height,png:c.toDataURL('image/png').split(',')[1]};
+ });
+ regional.close();
  const rt=performance.now(),rs=segmenter.segment(roi),roiMs=performance.now()-rt;
  const rm=rs.confidenceMasks[hairIndex],rp=rm.getAsFloat32Array(),rmw=rm.width,rmh=rm.height;
  const native=document.createElement('canvas');native.width=rmw;native.height=rmh;
@@ -165,11 +193,45 @@ const fs=require('node:fs');
  const dehaloBefore400=cropBlack(before),dehaloAfter400=cropBlack(after);
  const plusBlack=png(plusData,true),plusTransparent=png(plusData);
  const plus400=cropBlack(plusData);
- records.push({dehaloMetrics,plusMetrics,plusBlack,plusTransparent,plus400,dehaloBefore,dehaloAfter,dehaloTransparent,dehaloBefore400,dehaloAfter400,name,w,h,inferenceMs,refineMs,changed,debug,roiEvidence,roiGlobal400,roiLocal400,roiOriginal400,baseBlack:png(rgba,true),hybridBlack:png(out,true),hybrid:png(out),candidateMap:png(candidatePixels),hairMask:hc.toDataURL('image/png').split(',')[1]});
+ const {refineLocalHairBackground,refineHairResidualAlpha}=await import('/hair-local-bg-refine.mjs');
+ const d65Start=performance.now(),d65=refineLocalHairBackground(plus.pixels,rgb.data,hp,w,h),d65Ms=performance.now()-d65Start;
+ let d65Rgb=0,d65Alpha=0,d65Outside=0,d65Protected=0;
+ for(let k=0;k<4*n;k+=4){
+  if([0,1,2].some(c=>d65.pixels[k+c]!==plus.pixels[k+c]))d65Rgb++;
+  if(d65.pixels[k+3]!==plus.pixels[k+3]){d65Alpha++;if(hp[k]<24)d65Outside++;if(hp[k]>=150||plus.pixels[k+3]<=5||plus.pixels[k+3]>=250)d65Protected++;}
  }
- segmenter.close();return {initMs,labels,records,heapBytes:performance.memory?.usedJSHeapSize??null};
+ if(d65Outside||d65Protected||d65Alpha!==d65.metrics.alphaChanged)throw Error('D6.5 freeze violation');
+ const d65Metrics={...d65.metrics,ms:d65Ms,rgbPixelsChanged:d65Rgb,outsideHairChanged:d65Outside,protectedChanged:d65Protected};
+ const d65Data=new ImageData(d65.pixels,w,h);
+ const d64Start=performance.now(),d64=refineHairResidualAlpha(d65.pixels,rgb.data,hp,w,h),d64Ms=performance.now()-d64Start;
+ let d64Rgb=0,d64Alpha=0,d64Outside=0,d64Protected=0;
+ for(let k=0;k<4*n;k+=4){
+  if([0,1,2].some(c=>d64.pixels[k+c]!==d65.pixels[k+c]))d64Rgb++;
+  if(d64.pixels[k+3]!==d65.pixels[k+3]){d64Alpha++;if(hp[k]<18)d64Outside++;if(hp[k]>=145||d65.pixels[k+3]<=5||d65.pixels[k+3]>=250)d64Protected++;}
+ }
+ if(d64Rgb||d64Outside||d64Protected||d64Alpha!==d64.metrics.alphaChanged)throw Error('D6.4 freeze violation '+name+' '+JSON.stringify({d64Rgb,d64Alpha,d64Outside,d64Protected,reportedAlpha:d64.metrics.alphaChanged}));
+ const d64Metrics={...d64.metrics,ms:d64Ms,rgbPixelsChanged:d64Rgb,outsideHairChanged:d64Outside,protectedChanged:d64Protected};
+ const d64Data=new ImageData(d64.pixels,w,h);
+ const d65Before=png(plusData),d65After=png(d65Data),d65Before400=cropBlack(plusData),d65After400=cropBlack(d65Data);
+ const d64Before=png(d65Data),d64After=png(d64Data),d64Before400=cropBlack(d65Data),d64After400=cropBlack(d64Data);
+ const decodeMaps=async(maps,W,H)=>Promise.all(maps.map(async m=>{const im=new Image();im.src='data:image/png;base64,'+m.png;await im.decode();const c=document.createElement('canvas');c.width=W;c.height=H;const cx=c.getContext('2d');cx.drawImage(im,0,0,W,H);const d=cx.getImageData(0,0,W,H).data;return Uint8Array.from({length:W*H},(_,i)=>d[i*4]);}));
+ const {regionalMatte}=await import('/hair-regional-matte.mjs');
+ const gm=await decodeMaps(multiclassMasks,w,h),lm=await decodeMaps(regionalMasks,rw,rh);
+ const d72=regionalMatte(plus.pixels,rgb.data,gm,lm,w,h,{x:x0,y:y0,width:rw,height:rh});
+ const d72Data=new ImageData(d72.pixels,w,h);
+ for(let i=0;i<n;i++)if(d72.region[i]!==1)for(let c=0;c<4;c++)if(d72.pixels[i*4+c]!==plus.pixels[i*4+c])throw Error('Regional freeze violation');
+ const d72Before400=cropBlack(plusData),d72After400=cropBlack(d72Data);
+ zoom.width=rw*8;zoom.height=rh*8;zc.imageSmoothingEnabled=false;
+ const d72Before800=cropBlack(plusData),d72After800=cropBlack(d72Data);
+ const d72After=png(d72Data);
+ records.push({d72Metrics:d72.metrics,d72Before400,d72After400,d72Before800,d72After800,d72After,regionalMasks,regionalMs,multiclassMasks,multiclassMs,semanticMasks,d65Metrics,d65Before,d65After,d65Before400,d65After400,d64Metrics,d64Before,d64After,d64Before400,d64After400,dehaloMetrics,plusMetrics,plusBlack,plusTransparent,plus400,dehaloBefore,dehaloAfter,dehaloTransparent,dehaloBefore400,dehaloAfter400,name,w,h,inferenceMs,refineMs,changed,debug,roiEvidence,roiGlobal400,roiLocal400,roiOriginal400,baseBlack:png(rgba,true),hybridBlack:png(out,true),hybrid:png(out),candidateMap:png(candidatePixels),hairMask:hc.toDataURL('image/png').split(',')[1]});
+ }
+ multi.close();segmenter.close();return {initMs,labels,multiclassLabels,records,heapBytes:performance.memory?.usedJSHeapSize??null};
  });
- for(const r of results.records)for(const key of ['baseBlack','hybridBlack','hybrid','candidateMap','hairMask','roiGlobal400','roiLocal400','roiOriginal400','dehaloBefore','dehaloAfter','dehaloTransparent','dehaloBefore400','dehaloAfter400','plusBlack','plusTransparent','plus400']){fs.writeFileSync('evidence/hybrid/'+r.name+'-'+key+'.png',Buffer.from(r[key],'base64'));delete r[key];}
+ for(const r of results.records)for(const key of ['d72Before400','d72After400','d72Before800','d72After800','d72After','baseBlack','hybridBlack','hybrid','candidateMap','hairMask','roiGlobal400','roiLocal400','roiOriginal400','dehaloBefore','dehaloAfter','dehaloTransparent','dehaloBefore400','dehaloAfter400','plusBlack','plusTransparent','plus400','d65Before','d65After','d65Before400','d65After400','d64Before','d64After','d64Before400','d64After400']){fs.writeFileSync('evidence/hybrid/'+r.name+'-'+key+'.png',Buffer.from(r[key],'base64'));delete r[key];}
+ for(const r of results.records)for(const m of r.semanticMasks){fs.writeFileSync('evidence/hybrid/'+r.name+'-semantic-'+m.index+'.png',Buffer.from(m.png,'base64'));delete m.png;}
+ for(const r of results.records)for(const m of r.multiclassMasks){fs.writeFileSync('evidence/hybrid/'+r.name+'-multiclass-'+m.index+'.png',Buffer.from(m.png,'base64'));delete m.png;}
+ for(const r of results.records)for(const m of r.regionalMasks){fs.writeFileSync('evidence/hybrid/'+r.name+'-regional-'+m.index+'.png',Buffer.from(m.png,'base64'));delete m.png;}
  fs.writeFileSync('evidence/hybrid/metrics.json',JSON.stringify({...results,platform:'Linux Chromium mobile viewport; not physical phone',weightsBytes:fs.statSync('evidence/hybrid/hair.tflite').size},null,2));
  }finally{await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1});

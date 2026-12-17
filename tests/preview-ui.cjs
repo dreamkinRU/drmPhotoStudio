@@ -1,0 +1,14 @@
+const {chromium}=require('playwright');
+const fs=require('fs');
+(async()=>{const browser=await chromium.launch();try{const page=await browser.newPage({acceptDownloads:true});const metrics=[];page.on('console',m=>{if(m.text().startsWith('Approved Hair C Dehalo'))metrics.push(m.text())});await page.goto('http://127.0.0.1:8767/');await page.locator('#photo').setInputFiles('preview-fixture.jpg');await page.waitForFunction(()=>!document.querySelector('#run').disabled);for(const engine of ['cplus','d72','d73']){await page.locator('#hairEngine').selectOption(engine);await page.locator('#run').click();await page.waitForFunction(()=>/^(Готово|Ошибка:)/.test(document.querySelector('#status').textContent),null,{timeout:720000});if(await page.locator('#status').textContent()!=='Готово')throw Error(engine+' failed');const d=page.waitForEvent('download');await page.locator('#save').click();await (await d).saveAs('preview-evidence/'+engine+'.png');await page.screenshot({path:'preview-evidence/'+engine+'-ui.png'});}if(await page.locator('#hairCompare').getAttribute('hidden')!==null)throw Error('Hair Lab compare not visible');
+await page.locator('#hairLab summary').click();
+await page.locator('#labSliders input').first().evaluate(e=>{e.value='90';e.dispatchEvent(new Event('input',{bubbles:true}));});
+await page.waitForFunction(()=>document.querySelector('#labInfo').textContent.includes('D7.3:'));
+const d73Manual=page.waitForEvent('download');await page.locator('#save').click();await (await d73Manual).saveAs('preview-evidence/d73-manual.png');
+await page.locator('#autoOptimize').click();
+await page.waitForFunction(()=>document.querySelector('#labInfo').textContent.includes('40 профилей'),null,{timeout:120000});
+if(await page.locator('#labFinalist option').count()!==4)throw Error('Expected four D7.3 finalists');
+await page.locator('#labZoom').selectOption('8');
+await page.screenshot({path:'preview-evidence/d73-hair-lab-ui.png',fullPage:true});
+const d73Best=page.waitForEvent('download');await page.locator('#labApply').click();await page.locator('#save').click();await (await d73Best).saveAs('preview-evidence/d73-best.png');
+fs.writeFileSync('preview-evidence/metrics.json',JSON.stringify(metrics,null,2));if(!metrics.some(x=>x.includes('\"engine\":\"D7.2\"')))throw Error('D7.2 execution not confirmed');if(!metrics.some(x=>x.includes('\"engine\":\"D7.3\"')))throw Error('D7.3 execution not confirmed');}finally{await browser.close()}})().catch(e=>{console.error(e);process.exitCode=1});

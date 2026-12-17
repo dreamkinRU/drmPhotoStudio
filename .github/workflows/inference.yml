@@ -53,7 +53,8 @@ jobs:
           curl --fail --location --retry 2 https://raw.githubusercontent.com/opencv/opencv/4.10.0/samples/data/fruits.jpg -o evidence/object.jpg
       - run: |
           mkdir -p dist
-          cp index.html inference-worker.js matte-refinement.mjs closed-form-hair.mjs hair-dehalo.mjs dist/
+          cp index.html inference-worker.js matte-refinement.mjs closed-form-hair.mjs hair-local-bg-refine.mjs hair-dehalo.mjs hair-regional-matte.mjs hair-lab.mjs dist/
+          curl --fail --location --retry 2 'https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_multiclass_256x256/float32/1/selfie_multiclass_256x256.tflite' -o dist/multiclass.tflite
           curl --fail --location --retry 2 'https://storage.googleapis.com/mediapipe-models/image_segmenter/hair_segmenter/float32/1/hair_segmenter.tflite' -o dist/hair.tflite
           echo '2628cf3ce5f695f604cbea2841e00befcaa3624bf80caf3664bef2656d59bf84  dist/hair.tflite' | sha256sum --check
           python -m http.server 8765 --directory dist > /tmp/photo-http.log 2>&1 &

@@ -60,6 +60,8 @@ jobs:
           npm install --no-save --prefer-offline playwright@1.55.0 @mediapipe/tasks-vision@0.10.21
           mkdir -p evidence/hybrid
           cp hair.tflite evidence/hybrid/hair.tflite
+          curl --fail --location --retry 2 'https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_multiclass_256x256/float32/1/selfie_multiclass_256x256.tflite' -o evidence/hybrid/multiclass.tflite
+          sha256sum evidence/hybrid/multiclass.tflite | tee evidence/hybrid/multiclass-sha256.txt
           python3 -m http.server 8766 --bind 127.0.0.1 > /tmp/hybrid-http.log 2>&1 &
           for i in {1..20}; do curl -fs http://127.0.0.1:8766/ >/dev/null && break; sleep 1; done
           node tests/hybrid-hair.cjs
