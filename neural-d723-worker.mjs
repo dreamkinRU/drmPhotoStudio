@@ -22,12 +22,12 @@ self.onmessage=async({data})=>{if(active){postMessage({requestId:data.requestId,
  const start=performance.now();tell('D7.23: семантическая область волос…');const ids=writableRegion(source,ref,raw,masks,w,h);
  if(!ids.length){postMessage({requestId,skipped:true,reason:'no-writable-hair'});return}
  const tensor=inputTensor(source,officialTrimap(ref,w,h),w,h);
- let timing,outputs,inferenceMs,actual=mode,fallback=null;
+ let timing,outputs,inferenceMs;
  async function infer(ep){timing=await load(file,ep);tell('D7.23: нейросетевой маттинг '+ep+'…');const t=performance.now();const input=new engine.ort.Tensor('float32',tensor,[1,4,SIZE,SIZE]);try{outputs=await engine.session.run({pixel_values:input});inferenceMs=performance.now()-t}finally{input.dispose?.()}}
- try{await infer(mode)}catch(e){if(mode!=='webgpu')throw e;fallback=String(e.message||e).slice(0,300);actual='wasm';tell('WebGPU недоступен, переход на WASM…');await release();await infer('wasm')}
+ await infer(mode);
  const alpha=outputs[engine.session.outputNames[0]];if(!alpha||alpha.dims.join(',')!=='1,1,1024,1024')throw Error('Unexpected ViTMatte output shape');
  let merged;try{merged=mergeAlpha(ref,resizeAlpha(alpha.data,w,h),ids)}finally{for(const t of Object.values(outputs))t.dispose?.()}
  tell('D7.23: реконструкция RGB…');const t=performance.now(),r=reconstruct(source,merged,ids,w,h),checks=verifyFreeze(ref,r.pixels,ids);
- const metrics={engine:'D7.23',writable:ids.length,...r.metrics,...checks,requestedProvider:mode,provider:actual,wasmThreads:engine.threads,fallback,sessionMs:timing.sessionMs,cacheHit:timing.cacheHit,inferenceMs,foregroundMs:performance.now()-t,ms:performance.now()-start,visualAccepted:false};
+ const metrics={engine:'D7.23',writable:ids.length,...r.metrics,...checks,requestedProvider:mode,provider:mode,wasmThreads:engine.threads,fallback:null,sessionMs:timing.sessionMs,cacheHit:timing.cacheHit,inferenceMs,foregroundMs:performance.now()-t,ms:performance.now()-start,visualAccepted:false};
  postMessage({requestId,pixels:r.pixels,metrics},[r.pixels.buffer]);
  }catch(e){postMessage({requestId,error:String(e.message||e)})}finally{active=false;requestId=null}};

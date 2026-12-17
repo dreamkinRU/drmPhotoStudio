@@ -59,6 +59,11 @@ if(process.env.D723_MODEL){
  // A smaller real public portrait embedded in a larger frame exercises weak ROI.
  const small=await page.evaluate(async b64=>{const im=new Image();im.src='data:image/jpeg;base64,'+b64;await im.decode();const c=document.createElement('canvas');c.width=1024;c.height=1024;const ctx=c.getContext('2d');ctx.fillStyle='#dedede';ctx.fillRect(0,0,1024,1024);const w=430,h=Math.round(w*im.height/im.width);ctx.drawImage(im,(1024-w)/2,1024-h,w,h);return c.toDataURL('image/png').split(',')[1]},fs.readFileSync('preview-fixture.jpg').toString('base64'));
  await page.locator('#photo').setInputFiles({name:'small-public-portrait.png',mimeType:'image/png',buffer:Buffer.from(small,'base64')});await page.waitForFunction(()=>!document.querySelector('#run').disabled);
+ // Fault injection: GPU worker never answers; fallback must run actual WASM.
+ let hungGpuRequests=0;
+ const gpuRoute=/\/neural-d723-worker\.mjs\?.*provider=webgpu$/;
+ await page.route(gpuRoute,async route=>{hungGpuRequests++;await route.fulfill({contentType:'text/javascript',body:'self.onmessage=()=>{};'})});
+ await page.locator('#neuralBackend').selectOption('webgpu');
  const smallPrior=await page.locator('#activity').getAttribute('data-run-id');await page.locator('#run').click();
  await page.waitForFunction(prior=>{const a=document.querySelector('#activity');return a.dataset.runId!==prior&&a.dataset.completedRun===a.dataset.runId&&['done','error'].includes(a.dataset.runState)&&!document.querySelector('#run').disabled},smallPrior,{timeout:720000});
  const smallActivity=await page.locator('#activity').evaluate(a=>({...a.dataset})),smallStatus=await page.locator('#status').textContent(),smallNotice=await page.locator('#neuralInfo').textContent();
@@ -66,12 +71,13 @@ if(process.env.D723_MODEL){
  let smallResult;
  if(smallStatus==='Готово'){
   const sm=metrics.filter(x=>x.startsWith('Neural D7.23 ')).map(x=>JSON.parse(x.slice('Neural D7.23 '.length))).find(x=>x.requestId===Number(smallActivity.runId));
-  if(!sm||sm.provider!=='wasm'||!(sm.inferenceMs>0)||sm.outsideAllowed!==0||sm.protectedChanged!==0)throw Error('Small portrait neural result not confirmed');
+  if(!sm||sm.provider!=='wasm'||sm.requestedProvider!=='webgpu'||!String(sm.fallback).includes('timeout')||hungGpuRequests!==1||!(sm.inferenceMs>0)||sm.outsideAllowed!==0||sm.protectedChanged!==0)throw Error('WebGPU timeout → real WASM not confirmed: '+JSON.stringify(sm));
   smallResult={outcome:'neural',metrics:sm};
- }else if(smallStatus==='Готово · без ViTMatte'&&smallNotice.includes('ViTMatte пропущен'))smallResult={outcome:'baseline-only',notice:smallNotice};
+ }else if(smallStatus==='Готово · без ViTMatte')throw Error('GPU watchdog did not produce actual WASM output: '+smallNotice);
  else throw Error('Unclassified small portrait result: '+smallStatus+' '+smallNotice);
  const smallDownload=page.waitForEvent('download');await page.locator('#save').click();await (await smallDownload).saveAs('preview-evidence/d723-small-portrait.png');
  fs.writeFileSync('preview-evidence/d723-small-portrait.json',JSON.stringify(smallResult,null,2));console.log('D7.23 small public portrait '+JSON.stringify(smallResult));
+ await page.unroute(gpuRoute);await page.locator('#neuralBackend').selectOption('wasm');
  // Public synthetic object with no hair. A graceful baseline is not a neural PASS.
  const blank=await page.evaluate(()=>{const c=document.createElement('canvas');c.width=256;c.height=256;const ctx=c.getContext('2d');ctx.fillStyle='#eee';ctx.fillRect(0,0,256,256);ctx.fillStyle='#3568aa';ctx.fillRect(65,65,125,125);return c.toDataURL('image/png').split(',')[1]});
  await page.locator('#photo').setInputFiles({name:'no-hair.png',mimeType:'image/png',buffer:Buffer.from(blank,'base64')});await page.waitForFunction(()=>!document.querySelector('#run').disabled);
