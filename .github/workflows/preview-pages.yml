@@ -69,7 +69,7 @@ jobs:
     needs: assemble
     runs-on: ubuntu-24.04
     environment:
-      name: github-pages
+      name: github-pages-preview
       url: ${{ steps.deployment.outputs.page_url }}preview/pr-13/
     steps:
       - name: Publish stable root plus isolated Preview folder
