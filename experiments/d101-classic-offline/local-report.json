@@ -1,0 +1,114 @@
+{
+  "baseline": "D9.6",
+  "artifact": 17124938367,
+  "source_bytes": 34630,
+  "source_git_blob": "63e7d296db1413c9349e08ec1dd9cefb42425357",
+  "source_sha256": "7ba04ac83e93196f766ac2648a555e8ee903ac1455b5cf4ba329a9cc79af11dd",
+  "segmentation": [
+    {
+      "name": "alex_lacamoire1",
+      "rbd_ms": 144,
+      "grabcut_ms": 240,
+      "d96_grabcut_ms": 108
+    },
+    {
+      "name": "johnsnow_test1",
+      "rbd_ms": 110,
+      "grabcut_ms": 1246,
+      "d96_grabcut_ms": 127
+    },
+    {
+      "name": "kit_with_rose",
+      "rbd_ms": 114,
+      "grabcut_ms": 623,
+      "d96_grabcut_ms": 266
+    },
+    {
+      "name": "obama1",
+      "rbd_ms": 135,
+      "grabcut_ms": 215,
+      "d96_grabcut_ms": 78
+    }
+  ],
+  "synthetic": {
+    "d96_hair_mae": 0.07341511913823133,
+    "cf_hair_mae": 0.036943530617291324,
+    "d96_alpha_mae": 0.003156580729445831,
+    "cf_alpha_mae": 0.001044003235633682,
+    "d96_dehalo_rgb_mae": 57.62827574695376,
+    "ml_rgb_mae": 53.63962610582541,
+    "cfml_rgb_mae": 36.638958437656484
+  },
+  "real": [
+    {
+      "name": "alex_lacamoire1",
+      "width": 1548,
+      "height": 1024,
+      "cf_ms": 2661,
+      "ml_ms": 2597,
+      "cfml_ms": 3372,
+      "cf_alpha_changed": 44150,
+      "cf_cross_up": 705,
+      "cf_cross_down": 408,
+      "unknown": 67876,
+      "iterations": 65,
+      "cf_rgb_diff": 0,
+      "ml_alpha_diff": 0,
+      "ml_opaque_rgb_diff": 0,
+      "cfml_opaque_rgb_diff": 0
+    },
+    {
+      "name": "johnsnow_test1",
+      "width": 768,
+      "height": 1154,
+      "cf_ms": 3063,
+      "ml_ms": 2773,
+      "cfml_ms": 3221,
+      "cf_alpha_changed": 39359,
+      "cf_cross_up": 1724,
+      "cf_cross_down": 2047,
+      "unknown": 49025,
+      "iterations": 78,
+      "cf_rgb_diff": 0,
+      "ml_alpha_diff": 0,
+      "ml_opaque_rgb_diff": 0,
+      "cfml_opaque_rgb_diff": 0
+    },
+    {
+      "name": "kit_with_rose",
+      "width": 501,
+      "height": 700,
+      "cf_ms": 4412,
+      "ml_ms": 3494,
+      "cfml_ms": 4294,
+      "cf_alpha_changed": 42332,
+      "cf_cross_up": 2116,
+      "cf_cross_down": 2177,
+      "unknown": 50753,
+      "iterations": 79,
+      "cf_rgb_diff": 0,
+      "ml_alpha_diff": 0,
+      "ml_opaque_rgb_diff": 0,
+      "cfml_opaque_rgb_diff": 0
+    },
+    {
+      "name": "obama1",
+      "width": 1480,
+      "height": 832,
+      "cf_ms": 2696,
+      "ml_ms": 2660,
+      "cfml_ms": 3207,
+      "cf_alpha_changed": 44037,
+      "cf_cross_up": 730,
+      "cf_cross_down": 672,
+      "unknown": 62911,
+      "iterations": 69,
+      "cf_rgb_diff": 0,
+      "ml_alpha_diff": 0,
+      "ml_opaque_rgb_diff": 0,
+      "cfml_opaque_rgb_diff": 0
+    }
+  ],
+  "visual_acceptance": "FAIL: group silhouette and residual backdrop; CF mixed real edges",
+  "local_browser": "file URL blocked by administrator; Node exact engine tested"
+}

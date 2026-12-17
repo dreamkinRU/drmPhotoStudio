@@ -1,0 +1,38 @@
+name: D10.1 Classic Offline acceptance
+on:
+  push:
+    branches: [experiment/d9-zero-neural]
+    paths: ['experiments/d101-classic-offline/**', '.github/workflows/d101-offline.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  offline:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node experiments/d101-classic-offline/synthetic.test.mjs
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 50073885433
+          name: d9-offline-evidence
+          path: d101-input
+      - run: |
+          npm install --no-save playwright@1.55.0
+          npx playwright install --with-deps chromium
+      - run: node experiments/d101-classic-offline/browser.test.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: d101-offline-evidence
+          path: d101-evidence/
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: d101-standalone
+          path: experiments/d101-classic-offline/index.html
