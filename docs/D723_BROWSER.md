@@ -1,0 +1,7 @@
+# D7.23 browser experiment
+
+Opt-in in Preview only. Download the upstream fixed ViTMatte ONNX from the link in the selector, select the local file and choose WASM (default) or experimental WebGPU. The model SHA-256 is checked in the worker, no private input is uploaded. ONNX is not distributed with Pages. Same selected file/session is reused during consecutive D7.23 runs. WASM threads are 1 unless cross-origin isolation allows up to 4. WebGPU failure retries WASM; timings are measured and reported, not claimed GPU speedups.
+
+The browser port uses the same D7.4-based trimap, semantic writable mask and coupled linear-light F/B system as the offline D7.23; numerical differences may arise from browser resampling and iterative PCG instead of the SciPy direct solve. Hard reference pixels and protected semantic classes cannot be changed. Limit: 4MP ROI, 200k writable pixels, up to 12MP original image; errors are explicit, not disguised as neural results. D7.4 remains unchanged. Visual FAIL in previous private single-photo experiment; no product quality acceptance yet. CI includes a real public portrait WASM run and existing regressions, not WebGPU certification.
+
+Upstream model card: https://huggingface.co/hustvl/vitmatte-small-distinctions-646 (Apache-2.0 metadata); ONNX conversion: https://github.com/danielgatis/rembg/releases/tag/v0.0.0. Review dataset/weight terms before redistributing.

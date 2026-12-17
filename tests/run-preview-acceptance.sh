@@ -23,7 +23,8 @@ for fixture in "${fixtures[@]}"; do
   if [[ "$fixture" == baseline ]]; then name=alex_lacamoire1; fi
   mkdir -p "preview-evidence/$fixture"
   echo "::group::Portrait $fixture"
-  if curl -fL --retry 2 "https://raw.githubusercontent.com/ageitgey/face_recognition/9f3061aaeed9a8756d2c970f5dfe066617a8281d/examples/knn_examples/test/${name}.jpg" -o preview-fixture.jpg && node tests/preview-ui.cjs; then
+  neural_model=""; if [[ "$fixture" == baseline ]]; then neural_model="${D723_MODEL:-}"; fi
+  if curl -fL --retry 2 "https://raw.githubusercontent.com/ageitgey/face_recognition/9f3061aaeed9a8756d2c970f5dfe066617a8281d/examples/knn_examples/test/${name}.jpg" -o preview-fixture.jpg && D723_MODEL="$neural_model" node tests/preview-ui.cjs; then
     echo PASS > "preview-evidence/$fixture/status.txt"
   else
     echo FAIL > "preview-evidence/$fixture/status.txt"
