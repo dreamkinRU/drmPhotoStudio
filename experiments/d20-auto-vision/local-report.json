@@ -1,0 +1,205 @@
+{
+  "sourceArtifact": 17124938367,
+  "sourceCommit": "263c2fc47d62ee928dfea8012f85a8a4cc39bb85",
+  "runtime": "Node 24.24.0, Sharp JPEG decode / PNG encode, exact inline JS engine",
+  "browserLocal": "blocked: Chromium binary missing",
+  "visual": "partial: John Snow armor and lower silhouette visibly restored; group edge recovery and small disconnected residue removal; residual group backdrop and edges remain; Alex and Obama unchanged",
+  "photos": [
+    {
+      "name": "alex_lacamoire1",
+      "width": 1548,
+      "height": 1024,
+      "alphaChanged": 0,
+      "alphaIncreased": 0,
+      "alphaDecreased": 0,
+      "rgbChannelDifferencesVsD19": 0,
+      "d19Ms": 1744,
+      "d20Ms": 2407,
+      "route": "automatic-classic",
+      "d20": {
+        "anchors": [],
+        "candidates": [],
+        "changed": 0,
+        "added": 0,
+        "removed": 0,
+        "selected": "D18",
+        "ms": 63,
+        "reason": "no full-frame anchor"
+      }
+    },
+    {
+      "name": "johnsnow_test1",
+      "width": 768,
+      "height": 1154,
+      "alphaChanged": 35863,
+      "alphaIncreased": 29196,
+      "alphaDecreased": 6667,
+      "rgbChannelDifferencesVsD19": 0,
+      "d19Ms": 2311,
+      "d20Ms": 3106,
+      "route": "automatic-classic",
+      "d20": {
+        "anchors": [
+          {
+            "x": 64.37906137184116,
+            "y": 50.95,
+            "x0": 51,
+            "x1": 75,
+            "y0": 35,
+            "y1": 63,
+            "w": 25,
+            "h": 29,
+            "score": 0.09683137604545268,
+            "contrast": 0.3877551020408163,
+            "texture": 15.57918980345434
+          },
+          {
+            "x": 56.18072289156626,
+            "y": 34.15,
+            "x0": 52,
+            "x1": 62,
+            "y0": 27,
+            "y1": 39,
+            "w": 11,
+            "h": 13,
+            "score": 0.05236222162780012,
+            "contrast": 0.5086505190311419,
+            "texture": 11.338159693153672
+          }
+        ],
+        "candidates": [
+          {
+            "name": "top-only",
+            "energy": 0.14005401017373462,
+            "area": 0.6848979591836735,
+            "miss": 0,
+            "leak": 1,
+            "protectedLoss": 0,
+            "rank": 0.14005401017373462
+          },
+          {
+            "name": "anchored-baseline",
+            "energy": 0.14005683594874493,
+            "area": 0.6848639455782313,
+            "miss": 0,
+            "leak": 1,
+            "protectedLoss": 5.06482982171799e-05,
+            "rank": 0.14008114713188918
+          },
+          {
+            "name": "spectral",
+            "energy": 0.13855047192271724,
+            "area": 0.6612925170068027,
+            "miss": 0,
+            "leak": 0,
+            "protectedLoss": 0.0635129659643436,
+            "rank": 0.16903669558560216
+          },
+          {
+            "name": "random-walker",
+            "energy": 0.12945349537127654,
+            "area": 0.6988775510204082,
+            "miss": 0,
+            "leak": 0,
+            "protectedLoss": 0.016764586709886547,
+            "rank": 0.13750049699202208
+          },
+          {
+            "name": "geodesic",
+            "energy": 0.15576353160004072,
+            "area": 0.6646598639455782,
+            "miss": 0,
+            "leak": 0,
+            "protectedLoss": 0.060828606158833065,
+            "rank": 0.1849612625562806
+          },
+          {
+            "name": "fusion",
+            "energy": 0.12983938077964052,
+            "area": 0.7046938775510204,
+            "miss": 0,
+            "leak": 0,
+            "protectedLoss": 0.001012965964343598,
+            "rank": 0.13032560444252544
+          },
+          {
+            "name": "consensus",
+            "energy": 0.12942913970691272,
+            "area": 0.6972108843537415,
+            "miss": 0,
+            "leak": 0,
+            "protectedLoss": 0.01088938411669368,
+            "rank": 0.1346560440829257
+          }
+        ],
+        "changed": 35863,
+        "added": 29196,
+        "removed": 6667,
+        "selected": "fusion",
+        "ms": 378,
+        "seedForeground": 987,
+        "seedBackground": 5343,
+        "topLeak": 9.234360552259854e-05,
+        "torsoLoss": 0,
+        "walker": {
+          "iterations": 21,
+          "relativeResidual": 8.354391280880978e-06
+        },
+        "baseline": {
+          "energy": 0.14005401017373462,
+          "area": 0.6848979591836735,
+          "miss": 0,
+          "leak": 1
+        },
+        "filledCells": 262,
+        "soft": 18304,
+        "reason": "candidate selected"
+      }
+    },
+    {
+      "name": "kit_with_rose",
+      "width": 501,
+      "height": 700,
+      "alphaChanged": 3976,
+      "alphaIncreased": 2199,
+      "alphaDecreased": 1777,
+      "rgbChannelDifferencesVsD19": 0,
+      "d19Ms": 3188,
+      "d20Ms": 5145,
+      "route": "automatic-group",
+      "d20": {
+        "removed": 10683,
+        "changed": 12968,
+        "backgroundSamples": 2501,
+        "foregroundSamples": 5465,
+        "islandCells": 26,
+        "topologyCells": 1860,
+        "recovered": 2199,
+        "cleaned": 1036,
+        "islands": 846
+      }
+    },
+    {
+      "name": "obama1",
+      "width": 1480,
+      "height": 832,
+      "alphaChanged": 0,
+      "alphaIncreased": 0,
+      "alphaDecreased": 0,
+      "rgbChannelDifferencesVsD19": 0,
+      "d19Ms": 1879,
+      "d20Ms": 1921,
+      "route": "automatic-classic",
+      "d20": {
+        "anchors": [],
+        "candidates": [],
+        "changed": 0,
+        "added": 0,
+        "removed": 0,
+        "selected": "D18",
+        "ms": 38,
+        "reason": "no full-frame anchor"
+      }
+    }
+  ]
+}
