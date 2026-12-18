@@ -39,3 +39,28 @@ above the removal threshold).
 Files: original.jpg, user-photo-d22-review.jpg (original / D22 on white /
 D22 on magenta / alpha), user-right-zoom.jpg (the white strip defect),
 user-crown-zoom.jpg (crown, healthy).
+
+## Correction (2026-12-18, after instrumented d9 analysis)
+
+The earlier "white strip kept along the right silhouette" diagnosis was
+WRONG — an artifact of a metric that summed opaque pixels over all heights
+and of misread comparison panels. Instrumented facts:
+
+- d9 classifies the pure-white right band correctly as background
+  (P=0.047, L=0 at analysis resolution); the band y0-640, x820-958 has
+  ZERO opaque pixels in the D22 output.
+- The opaque region at x>820 comes mostly from y>640: that is the
+  person's heather-gray shoulder/collar (verified on the original crop) —
+  correctly kept subject, not a defect.
+- The hair on this photo is dark brown; face spans roughly x480-800.
+
+Real remaining quality issues on this photo are edge-quality issues
+(jagged contour steps, light fringes at hair/shoulder boundaries), the
+same class as the owner's original complaints. The D31 local-backdrop
+flood experiment (local only, NOT committed) was found to eat light skin
+on the right side of the face (12.7K px at x640-800) because the local
+reference field is polluted by mixed wall+skin cells; it is abandoned
+in its current form.
+
+user-current-result.jpg: original / current default on white / on magenta,
+full frame, for owner visual review.
