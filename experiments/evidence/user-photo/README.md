@@ -82,3 +82,30 @@ full frame, for owner visual review.
   owner-identified defect zones, for owner marking of remaining defects.
 - D32 metrics on this fixture: hard alpha steps hair=1, beard=29,
   shoulders=13; interior holes=0 in all zones.
+
+## D33 candidate evidence (geometry guards)
+
+Owner feedback on D32: "face still cut, chunks of background on shoulders".
+Numeric root cause: the D22 humanGeometry22 stage painted alpha blindly
+inside its recovered head outline — 11219 pure-white wall px painted opaque
+(white strips along the right face edge + shoulder chunk), while 2124
+skin-tone px remained wrongly cleared in the face box.
+
+D33 adds a data-driven local backdrop reference field (uniform-cell medians
++ outer-ring palette + nearest-cell BFS) and uses it as a soft color-distance
+feather in the mirror/recovery loops and as a flat-px hard guard in the
+shoulder/hole sites. Measured on this fixture (local Node harness):
+
+| Metric | D32 | D33 |
+|---|---|---|
+| skin-tone px wrongly cleared in face box | 2124 | 217 |
+| pure-white wall px painted opaque | 11219 | 330 |
+| shoulder wall-chunk opaque px | 4836 | 944 |
+| shirt/shoulder opaque px (bottom-right) | 10751 | 10751 |
+
+- user-d32-vs-d33.jpg — full frame, D32 (left) vs D33 (right) on magenta.
+- user-d32-vs-d33-right-zoom.jpg — right face edge zoom, D32 vs D33.
+- user-d32-vs-d33-shoulder-zoom.jpg — shoulder zone zoom, D32 vs D33.
+
+Public fixtures: byte-identical alpha to D32 (geometry stage does not fire
+on them) — no regressions, but also no exercise of the new code paths.
