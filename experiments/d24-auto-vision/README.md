@@ -1,4 +1,10 @@
 # D24 Layered Alpha — Zero Neural experimental candidate
+## Status: opt-in experiment (visual acceptance NOT passed)
+
+The D23+ stages in this file are **disabled by default** (checkbox "экспериментальные стадии" / `opts.experimental`). With default settings the output is **byte-identical to the approved D22 baseline** on all public fixtures (verified pixel-exact on alex_lacamoire1, johnsnow_test1, kit_with_rose, obama1).
+
+The experimental stages caused a white-halo regression on private photos (shoulders, curly hair) and were reverted to opt-in. They must not be enabled for real work until redesigned and visually approved by the owner.
+
 
 Open index.html offline. D24 preserves D23 as the baseline and adds layered alpha decomposition for semi-transparent objects (glass, smoke, veil, sheer fabric). No model or runtime dependency. RGB unchanged.
 

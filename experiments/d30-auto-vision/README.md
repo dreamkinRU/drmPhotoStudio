@@ -1,4 +1,10 @@
 # D30 Unified Zero-Neural — Complete Pipeline
+## Status: opt-in experiment (visual acceptance NOT passed)
+
+The D23+ stages in this file are **disabled by default** (checkbox "экспериментальные стадии" / `opts.experimental`). With default settings the output is **byte-identical to the approved D22 baseline** on all public fixtures (verified pixel-exact on alex_lacamoire1, johnsnow_test1, kit_with_rose, obama1).
+
+The experimental stages caused a white-halo regression on private photos (shoulders, curly hair) and were reverted to opt-in. They must not be enabled for real work until redesigned and visually approved by the owner.
+
 
 Open `index.html` offline. D30 is the complete zero-neural pipeline combining all improvements from D9 through D29. No model or runtime dependency. Zero CDN requests. Full offline capability.
 
