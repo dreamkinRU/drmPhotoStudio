@@ -830,12 +830,18 @@ function steerableHairRecovery(src,w,h,out,anchors){
    // Skip pixels that are already confidently foreground or background.
    if(A[i]>.98)continue;
    const resp=response[i],lum=L[i],med=bgMedian[i],std=bgStd[i];
-   // Strand evidence: strong filter response relative to local noise.
-   const noiseFloor=std*.5+2;
-   if(resp<noiseFloor*1.2)continue;
-   // Local contrast: strand must differ from local median background.
    const contrast=Math.abs(lum-med);
-   if(contrast<std*.8+4)continue;
+   // Primary: steerable filter response
+   const noiseFloor=std*.5+2;
+   const steerablePass=resp>=noiseFloor*1.2;
+   // Fallback: strong local contrast + gradient (for thin strands that filters miss)
+   let gradient=0;
+   if(x>0&&x<W-1&&y>0&&y<H-1){
+    gradient=Math.abs(L[i+1]-L[i-1])+Math.abs(L[i+W]-L[i-W]);
+   }
+   const contrastPass=contrast>=std*.8+4&&gradient>=8;
+   if(!steerablePass&&!contrastPass)continue;
+   if(contrast<std*.5+2)continue;
    // Directional coherence: check if response is consistent along the strand direction.
    // Sample along the dominant orientation to verify line structure.
    let bestOri=0,bestResp=0;
@@ -845,9 +851,11 @@ function steerableHairRecovery(src,w,h,out,anchors){
     for(const t of [-2,-1,1,2]){const X=Math.round(x+dx*t),Y=Math.round(y+dy*t);if(X>=0&&X<W&&Y>=0&&Y<H)coh+=response[Y*W+X];}
     if(coh>bestResp){bestResp=coh;bestOri=o;}
    }
-   if(bestResp<resp*.8)continue; // not a coherent line
+   if(steerablePass&&bestResp<resp*.8)continue; // not a coherent line (only for steerable path)
    // Confidence combines response strength, contrast, and directional coherence.
-   const conf=clamp((resp/(noiseFloor*4))*.4+(contrast/(std*3+16))*.3+(bestResp/(resp*3))*.3,0,1);
+   const conf=steerablePass
+    ?clamp((resp/(noiseFloor*4))*.4+(contrast/(std*3+16))*.3+(bestResp/(resp*3))*.3,0,1)
+    :clamp((contrast/(std*2+8))*.5+(gradient/32)*.3+.2,0,1);
    if(conf<.08)continue;
    // Alpha estimate: strand coverage from local contrast ratio.
    const fgLum=lum>med?lum:med,bgL=lum>med?med:lum;
