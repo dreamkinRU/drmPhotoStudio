@@ -828,14 +828,14 @@ function steerableHairRecovery(src,w,h,out,anchors){
   for(let y=region.y0;y<=region.y1;y++)for(let x=region.x0;x<=region.x1;x++){
    const i=y*W+x;
    // Skip pixels that are already confidently foreground or background.
-   if(A[i]>.95||A[i]<.03)continue;
+   if(A[i]>.98||A[i]<.01)continue;
    const resp=response[i],lum=L[i],med=bgMedian[i],std=bgStd[i];
    // Strand evidence: strong filter response relative to local noise.
    const noiseFloor=std*.5+2;
-   if(resp<noiseFloor*2.5)continue;
+   if(resp<noiseFloor*1.2)continue;
    // Local contrast: strand must differ from local median background.
    const contrast=Math.abs(lum-med);
-   if(contrast<std*1.5+8)continue;
+   if(contrast<std*.8+4)continue;
    // Directional coherence: check if response is consistent along the strand direction.
    // Sample along the dominant orientation to verify line structure.
    let bestOri=0,bestResp=0;
@@ -845,10 +845,10 @@ function steerableHairRecovery(src,w,h,out,anchors){
     for(const t of [-2,-1,1,2]){const X=Math.round(x+dx*t),Y=Math.round(y+dy*t);if(X>=0&&X<W&&Y>=0&&Y<H)coh+=response[Y*W+X];}
     if(coh>bestResp){bestResp=coh;bestOri=o;}
    }
-   if(bestResp<resp*1.5)continue; // not a coherent line
+   if(bestResp<resp*.8)continue; // not a coherent line
    // Confidence combines response strength, contrast, and directional coherence.
    const conf=clamp((resp/(noiseFloor*4))*.4+(contrast/(std*3+16))*.3+(bestResp/(resp*3))*.3,0,1);
-   if(conf<.15)continue;
+   if(conf<.08)continue;
    // Alpha estimate: strand coverage from local contrast ratio.
    const fgLum=lum>med?lum:med,bgL=lum>med?med:lum;
    const alpha=clamp(contrast/Math.max(1,Math.abs(fgLum-bgL)+contrast),0,.85);
@@ -914,7 +914,7 @@ function runD13(src,w,h,opts={}){
  if(route==='automatic-classic'&&!(opts.strokes?.length)&&opts.d20!==false){try{const d20=d20Fusion(src,w,h,result.pixels,opts);result.pixels=d20.pixels;result.metrics.d20=d20.metrics;}catch(e){result.metrics.d20={selected:'D18',reason:String(e.message||e),changed:0};}}
  if(route==='automatic-classic'&&!(opts.strokes?.length)&&opts.d20!==false){try{result.metrics.d22=humanGeometry22(src,w,h,result.pixels);}catch(e){result.metrics.d22={changed:0,reason:String(e.message||e)};}}
  if(route==='automatic-classic'&&!(opts.strokes?.length)&&opts.d20!==false&&opts.hair!==false){try{
-  const anchors=result.metrics.d20?.anchors||result.metrics.headRegion?[{x:result.metrics.headRegion?.[0]*result.metrics.analysisWidth||0,y:result.metrics.headRegion?.[1]*result.metrics.analysisHeight||0,w:result.metrics.headRegion?.[2]*result.metrics.analysisWidth||0,h:result.metrics.headRegion?.[3]*result.metrics.analysisHeight||0}]:[];
+  const anchors=result.metrics.d20?.anchors||(result.metrics.headRegion?[{x:result.metrics.headRegion[0]*result.metrics.analysisWidth,y:result.metrics.headRegion[1]*result.metrics.analysisHeight,w:result.metrics.headRegion[2]*result.metrics.analysisWidth,h:result.metrics.headRegion[3]*result.metrics.analysisHeight}]:[{x:result.metrics.analysisWidth*.5,y:result.metrics.analysisHeight*.3,w:result.metrics.analysisWidth*.3,h:result.metrics.analysisHeight*.3}]);
   result.metrics.d23=steerableHairRecovery(src,w,h,result.pixels,anchors);
  }catch(e){result.metrics.d23={changed:0,reason:String(e.message||e)};}}
  result.metrics.floorRemoved=floorRemoved;

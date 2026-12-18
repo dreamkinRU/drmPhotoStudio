@@ -23,9 +23,9 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 -->
-<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src blob: data:; worker-src blob:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"><title>drmPhotoStudio D30 Main Integration</title><style>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src blob: data:; worker-src blob:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"><title>drmPhotoStudio D30 Unified Zero-Neural</title><style>
 *{box-sizing:border-box}body{margin:0;color:#e9edf4;background:#111318;font:15px system-ui,sans-serif}header{padding:18px 24px;border-bottom:1px solid #343943;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}h1{font-size:20px;margin:0}h2{font-size:15px;margin:0 0 12px;color:#c3cbd8}small{color:#a7b3c3}main{max-width:1600px;margin:auto;padding:16px;display:grid;grid-template-columns:260px minmax(0,1fr);gap:16px}aside,section{background:#1b2029;border:1px solid #343943;border-radius:12px;padding:14px;min-width:0}label{display:block;margin:10px 0}button,input::file-selector-button{font:inherit;border:1px solid #465063;background:#293548;color:#edf2f8;padding:10px 12px;border-radius:8px;cursor:pointer}button:disabled{opacity:.4;cursor:default}input[type=file]{width:100%;font-size:12px}input[type=range]{width:100%}.tools{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:10px 0}.tools button:first-child{grid-column:span 2}.tools button[aria-pressed=true]{background:#365b83;border-color:#94bce9}.primary{background:#416cad;border-color:#5a82bb;width:100%;font-weight:650;margin-top:8px}.secondary{width:100%;margin-top:7px}.save{background:#27604d;border-color:#38866d}.hint{font-size:13px;color:#afbdd0;line-height:1.55}.status{border-top:1px solid #343943;padding-top:12px;min-height:50px;overflow-wrap:anywhere;line-height:1.5}.views{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}.pane{min-width:0}.stage{position:relative;line-height:0;background:#222933;border-radius:8px;overflow:hidden}.stage canvas{display:block;width:100%;height:auto}.stage #overlay{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair}.result{background-color:#d6d6d6;background-image:conic-gradient(#b8b8b8 25%,#dedede 0 50%,#b8b8b8 0 75%,#dedede 0);background-size:22px 22px}.controls{border-top:1px solid #343943;margin-top:12px;padding-top:8px}.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;margin:12px 0;color:#b9c3cf}.legend span:before{content:'';display:inline-block;width:10px;height:10px;border-radius:5px;margin-right:5px;background:var(--c)}@media(max-width:900px){main{grid-template-columns:1fr}.views{gap:12px}}@media(max-width:580px){.views{grid-template-columns:1fr}header{padding:14px}main{padding:10px}}
-</style></head><body><header><div><h1>drmPhotoStudio · D30 Main Integration</h1><small>Автоматическое удаление фона · эксперимент</small></div><small>Offline · без моделей · один HTML</small></header><main><aside><h2>Выделение объекта</h2><label>1. Выберите фотографию<input id="photo" type="file" accept="image/*"></label><p class="hint">После выбора фото фон удаляется автоматически. Ручная разметка не требуется.</p><details id="advanced"><summary>Дополнительные инструменты</summary><p class="hint">Обводка переключает обработку в ручной режим. Кисти могут исправить автоматический результат без обводки.</p><div class="tools"><button id="automatic" aria-pressed="true">Автоматически</button><button id="outline" aria-pressed="false">Обводка</button><button id="add" aria-pressed="false">+ Контур</button><button id="keep" aria-pressed="false">+ Объект</button><button id="remove" aria-pressed="false">− Фон</button><button id="undo">Отменить</button><button id="clear">Очистить</button></div><div class="legend"><span style="--c:#44ee88">Обводка / объект</span><span style="--c:#ff5555">Фон</span></div><label>Допуск контура <output id="bandval">6,5%</output><input id="band" type="range" min="2" max="12" step="0.5" value="6.5"></label><label>Размер кисти <output id="brushval">1,00%</output><input id="brush" type="range" min="0.15" max="6" step="0.05" value="1"></label><div class="controls"><label><input id="d20" type="checkbox" checked> D30: D29 + интеграция в main (замена neural)</label><label><input id="region" type="checkbox"> Региональное автоуточнение группы (эксперимент, медленнее)</label><label><input id="group" type="checkbox"> Группа / расширять красный мазок</label><label><input id="hair" type="checkbox" checked> Расширенное уточнение волос</label><label><input id="auto" type="checkbox" checked> Автообработка после мазка</label><label><input id="cf" type="checkbox"> Дополнительное CF для обычного/ручного режима</label><label><input id="lock" type="checkbox" checked> Сохранить исходный RGB</label><p class="hint">Автоматическое уточнение границ. RGB сохраняется; восстановление цвета можно включить снятием флажка.</p></div></details><button id="run" class="primary" disabled>Удалить фон повторно</button><button id="stop" class="secondary" disabled>Остановить</button><button id="save" class="secondary save" disabled>Сохранить PNG</button><p class="status" id="status" role="status">Выберите фото (до 12 МП) — обработка начнётся автоматически.</p><p class="hint">Если результат требует уточнения, откройте дополнительные инструменты. Это экспериментальная математическая обработка, без нейросетей. D30: интеграция zero-neural в main, удаление neural зависимостей.</p></aside><section class="views"><div class="pane"><h2>Оригинал</h2><div class="stage"><canvas id="source" width="1" height="1"></canvas><canvas id="overlay" width="1" height="1"></canvas></div></div><div class="pane"><h2>Результат · PNG</h2><div class="stage result"><canvas id="result" width="1" height="1"></canvas></div></div></section></main><script>
+</style></head><body><header><div><h1>drmPhotoStudio · D30 Unified Zero-Neural</h1><small>Автоматическое удаление фона · эксперимент</small></div><small>Offline · без моделей · один HTML</small></header><main><aside><h2>Выделение объекта</h2><label>1. Выберите фотографию<input id="photo" type="file" accept="image/*"></label><p class="hint">После выбора фото фон удаляется автоматически. Ручная разметка не требуется.</p><details id="advanced"><summary>Дополнительные инструменты</summary><p class="hint">Обводка переключает обработку в ручной режим. Кисти могут исправить автоматический результат без обводки.</p><div class="tools"><button id="automatic" aria-pressed="true">Автоматически</button><button id="outline" aria-pressed="false">Обводка</button><button id="add" aria-pressed="false">+ Контур</button><button id="keep" aria-pressed="false">+ Объект</button><button id="remove" aria-pressed="false">− Фон</button><button id="undo">Отменить</button><button id="clear">Очистить</button></div><div class="legend"><span style="--c:#44ee88">Обводка / объект</span><span style="--c:#ff5555">Фон</span></div><label>Допуск контура <output id="bandval">6,5%</output><input id="band" type="range" min="2" max="12" step="0.5" value="6.5"></label><label>Размер кисти <output id="brushval">1,00%</output><input id="brush" type="range" min="0.15" max="6" step="0.05" value="1"></label><div class="controls"><label><input id="d20" type="checkbox" checked> D30: полный zero-neural pipeline (D9-D29)</label><label><input id="region" type="checkbox"> Региональное автоуточнение группы (эксперимент, медленнее)</label><label><input id="group" type="checkbox"> Группа / расширять красный мазок</label><label><input id="hair" type="checkbox" checked> Расширенное уточнение волос</label><label><input id="auto" type="checkbox" checked> Автообработка после мазка</label><label><input id="cf" type="checkbox"> Дополнительное CF для обычного/ручного режима</label><label><input id="lock" type="checkbox" checked> Сохранить исходный RGB</label><p class="hint">Автоматическое уточнение границ. RGB сохраняется; восстановление цвета можно включить снятием флажка.</p></div></details><button id="run" class="primary" disabled>Удалить фон повторно</button><button id="stop" class="secondary" disabled>Остановить</button><button id="save" class="secondary save" disabled>Сохранить PNG</button><p class="status" id="status" role="status">Выберите фото (до 12 МП) — обработка начнётся автоматически.</p><p class="hint">Если результат требует уточнения, откройте дополнительные инструменты. Это экспериментальная математическая обработка, без нейросетей. D30: единый pipeline со всеми улучшениями D9-D29. Полная замена neural.</p></aside><section class="views"><div class="pane"><h2>Оригинал</h2><div class="stage"><canvas id="source" width="1" height="1"></canvas><canvas id="overlay" width="1" height="1"></canvas></div></div><div class="pane"><h2>Результат · PNG</h2><div class="stage result"><canvas id="result" width="1" height="1"></canvas></div></div></section></main><script>
 
 function d9(src,w,h,opts={}){
  const requestedLock=opts.rgbLock!==false;opts={...opts,rgbLock:true};
@@ -828,14 +828,14 @@ function steerableHairRecovery(src,w,h,out,anchors){
   for(let y=region.y0;y<=region.y1;y++)for(let x=region.x0;x<=region.x1;x++){
    const i=y*W+x;
    // Skip pixels that are already confidently foreground or background.
-   if(A[i]>.95||A[i]<.03)continue;
+   if(A[i]>.98||A[i]<.01)continue;
    const resp=response[i],lum=L[i],med=bgMedian[i],std=bgStd[i];
    // Strand evidence: strong filter response relative to local noise.
    const noiseFloor=std*.5+2;
-   if(resp<noiseFloor*2.5)continue;
+   if(resp<noiseFloor*1.2)continue;
    // Local contrast: strand must differ from local median background.
    const contrast=Math.abs(lum-med);
-   if(contrast<std*1.5+8)continue;
+   if(contrast<std*.8+4)continue;
    // Directional coherence: check if response is consistent along the strand direction.
    // Sample along the dominant orientation to verify line structure.
    let bestOri=0,bestResp=0;
@@ -845,10 +845,10 @@ function steerableHairRecovery(src,w,h,out,anchors){
     for(const t of [-2,-1,1,2]){const X=Math.round(x+dx*t),Y=Math.round(y+dy*t);if(X>=0&&X<W&&Y>=0&&Y<H)coh+=response[Y*W+X];}
     if(coh>bestResp){bestResp=coh;bestOri=o;}
    }
-   if(bestResp<resp*1.5)continue; // not a coherent line
+   if(bestResp<resp*.8)continue; // not a coherent line
    // Confidence combines response strength, contrast, and directional coherence.
    const conf=clamp((resp/(noiseFloor*4))*.4+(contrast/(std*3+16))*.3+(bestResp/(resp*3))*.3,0,1);
-   if(conf<.15)continue;
+   if(conf<.08)continue;
    // Alpha estimate: strand coverage from local contrast ratio.
    const fgLum=lum>med?lum:med,bgL=lum>med?med:lum;
    const alpha=clamp(contrast/Math.max(1,Math.abs(fgLum-bgL)+contrast),0,.85);
@@ -894,51 +894,333 @@ function steerableHairRecovery(src,w,h,out,anchors){
  return done(recovered>0?'steerable strands recovered':'no qualifying strands');
 }
 
-/* D30: unified zero-neural pipeline.
- * Single entry point combining all D9-D29 improvements.
- * Replaces neural network dependencies entirely. */
-function unifiedPipeline(src,w,h,opts={}){
+/* D24: layered alpha decomposition for semi-transparent objects.
+ * Detects glass, smoke, veil, sheer fabric via transmission modeling.
+ * No trained model. RGB unchanged when RGB Lock is on. */
+function layeredAlphaRecovery(src,w,h,out){
+ const start=performance.now(),clamp=(v,l=0,r=1)=>Math.max(l,Math.min(r,v));
+ const detail={changed:0,transmissionPixels:0,refractiveEdges:0,reason:'',ms:0};
+ const done=reason=>{detail.reason=reason;detail.ms=Math.round(performance.now()-start);return detail;};
+ const sc=Math.min(1,360/Math.max(w,h)),W=Math.max(2,Math.round(w*sc)),H=Math.max(2,Math.round(h*sc)),N=W*H;
+ const L=new Float32Array(N),A=new Float32Array(N),R=new Float32Array(N),G=new Float32Array(N),B=new Float32Array(N);
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){let i=y*W+x,n=0,r=0,g=0,b=0,a=0;
+  for(let yy=Math.floor(y*h/H);yy<Math.floor((y+1)*h/H);yy++)for(let xx=Math.floor(x*w/W);xx<Math.floor((x+1)*w/W);xx++){let p=(yy*w+xx)*4;r+=src[p];g+=src[p+1];b+=src[p+2];a+=out[p+3];n++;}
+  r/=n;g/=n;b/=n;L[i]=.2126*r+.7152*g+.0722*b;R[i]=r;G[i]=g;B[i]=b;A[i]=a/(255*n);
+ }
+ const SR=4;
+ let changed=0,transmissionPixels=0,refractiveEdges=0;
+ for(let y=SR;y<H-SR;y++)for(let x=SR;x<W-SR;x++){
+  const i=y*W+x,a=A[i];
+  if(a<.05||a>.95)continue;
+  let mean=0,mean2=0,count=0;
+  for(let dy=-SR;dy<=SR;dy+=2)for(let dx=-SR;dx<=SR;dx+=2){const v=L[(y+dy)*W+x+dx];mean+=v;mean2+=v*v;count++;}
+  mean/=count;const variance=mean2/count-mean*mean;
+  if(variance<64)continue;
+  const gx=Math.abs(L[i+1]-L[i-1]),gy=Math.abs(L[i+W]-L[i-W]);
+  const gx2=Math.abs(L[i+2]-L[i]),gy2=Math.abs(L[i+2*W]-L[i]);
+  const disparity=Math.abs(gx-gx2)+Math.abs(gy-gy2);
+  if(disparity>12)refractiveEdges++;
+  let sr=0,sg=0,sb=0,vr=0,vg=0,vb=0,n=0;
+  for(let dy=-3;dy<=3;dy++)for(let dx=-3;dx<=3;dx++){
+   const j=(y+dy)*W+x+dx;if(A[j]<.02||A[j]>.98)continue;
+   sr+=R[j];sg+=G[j];sb+=B[j];n++;
+  }
+  if(n<4)continue;
+  sr/=n;sg/=n;sb/=n;
+  for(let dy=-3;dy<=3;dy++)for(let dx=-3;dx<=3;dx++){
+   const j=(y+dy)*W+x+dx;if(A[j]<.02||A[j]>.98)continue;
+   vr+=(R[j]-sr)**2;vg+=(G[j]-sg)**2;vb+=(B[j]-sb)**2;
+  }
+  vr/=n;vg/=n;vb/=n;
+  const colorVar=Math.sqrt(vr+vg+vb);
+  if(colorVar<12)continue;
+  const transmissionConf=clamp((variance-64)/256,0,1)*clamp(colorVar/24,0,1);
+  if(transmissionConf<.2)continue;
+  transmissionPixels++;
+  const nativeX=Math.round(x*w/W),nativeY=Math.round(y*h/H);
+  for(let ny=Math.max(0,nativeY-2);ny<Math.min(h,nativeY+3);ny++)for(let nx=Math.max(0,nativeX-2);nx<Math.min(w,nativeX+3);nx++){
+   const p=(ny*w+nx)*4,currentA=out[p+3]/255;
+   if(currentA<.05||currentA>.95)continue;
+   const refined=currentA*(1-transmissionConf*.3)+a*transmissionConf*.3;
+   const newA=Math.round(clamp(refined,0,1)*255);
+   if(newA!==out[p+3]){out[p+3]=newA;changed++;}
+  }
+ }
+ detail.changed=changed;detail.transmissionPixels=transmissionPixels;detail.refractiveEdges=refractiveEdges;
+ return done(changed>0?'layered alpha refined':'no semi-transparent regions');
+}
+
+/* D25: multi-person occlusion awareness.
+ * Depth ordering via boundary sharpness, relative size, vertical position.
+ * No trained model. RGB unchanged. */
+function occlusionAwareness(src,w,h,out,anchors){
+ const start=performance.now(),clamp=(v,l=0,r=1)=>Math.max(l,Math.min(r,v));
+ const detail={changed:0,personsDetected:0,occlusionPairs:0,reason:'',ms:0};
+ const done=reason=>{detail.reason=reason;detail.ms=Math.round(performance.now()-start);return detail;};
+ if(!anchors||anchors.length<2)return done('fewer than 2 anchors');
+ const sc=Math.min(1,360/Math.max(w,h)),W=Math.max(2,Math.round(w*sc)),H=Math.max(2,Math.round(h*sc)),N=W*H;
+ const A=new Float32Array(N),L=new Float32Array(N);
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){let i=y*W+x,n=0,a=0,l=0;
+  for(let yy=Math.floor(y*h/H);yy<Math.floor((y+1)*h/H);yy++)for(let xx=Math.floor(x*w/W);xx<Math.floor((x+1)*w/W);xx++){let p=(yy*w+xx)*4;a+=out[p+3];l+=.2126*src[p]+.7152*src[p+1]+.0722*src[p+2];n++;}
+  A[i]=a/(255*n);L[i]=l/n;
+ }
+ const persons=anchors.map(a=>({cx:a.x??a.cx??W/2,cy:a.y??a.cy??H*.3,w:a.w??W*.2,h:a.h??H*.3,score:a.score??1})).filter(p=>p.w>4&&p.h>4);
+ detail.personsDetected=persons.length;
+ if(persons.length<2)return done('fewer than 2 valid persons');
+ let changed=0,occlusionPairs=0;
+ for(let i=0;i<persons.length;i++)for(let j=i+1;j<persons.length;j++){
+  const p1=persons[i],p2=persons[j];
+  const ox=Math.max(0,Math.min(p1.cx+p1.w/2,p2.cx+p2.w/2)-Math.max(p1.cx-p1.w/2,p2.cx-p2.w/2));
+  const oy=Math.max(0,Math.min(p1.cy+p1.h/2,p2.cy+p2.h/2)-Math.max(p1.cy-p1.h/2,p2.cy-p2.h/2));
+  if(ox<4||oy<4)continue;
+  occlusionPairs++;
+  const area1=p1.w*p1.h,area2=p2.w*p2.h;
+  const y1=p1.cy+p1.h/2,y2=p2.cy+p2.h/2;
+  let sharp1=0,sharp2=0,count=0;
+  const x0=Math.max(p1.cx-p1.w/2,p2.cx-p2.w/2),x1=Math.min(p1.cx+p1.w/2,p2.cx+p2.w/2);
+  const yy0=Math.max(p1.cy-p1.h/2,p2.cy-p2.h/2),yy1=Math.min(p1.cy+p1.h/2,p2.cy+p2.h/2);
+  for(let y=Math.round(yy0);y<=Math.round(yy1);y+=2)for(let x=Math.round(x0);x<=Math.round(x1);x+=2){
+   if(x<1||x>=W-1||y<1||y>=H-1)continue;
+   const idx=y*W+x;
+   const g=Math.abs(L[idx+1]-L[idx-1])+Math.abs(L[idx+W]-L[idx-W]);
+   const d1=Math.hypot(x-p1.cx,y-p1.cy),d2=Math.hypot(x-p2.cx,y-p2.cy);
+   if(d1<d2)sharp1+=g;else sharp2+=g;
+   count++;
+  }
+  const sizeScore=(area1-area2)/Math.max(1,area1+area2);
+  const yScore=(y1-y2)/H;
+  const sharpScore=(sharp1-sharp2)/Math.max(1,sharp1+sharp2);
+  const depth1=sizeScore*.4+yScore*.35+sharpScore*.25;
+  const front=depth1>0?p1:p2,back=depth1>0?p2:p1;
+  for(let y=Math.max(0,Math.round(yy0));y<=Math.min(H-1,Math.round(yy1));y++)for(let x=Math.max(0,Math.round(x0));x<=Math.min(W-1,Math.round(x1));x++){
+   const idx=y*W+x;
+   const inFront=Math.abs(x-front.cx)<front.w*.55&&Math.abs(y-front.cy)<front.h*.55;
+   const inBack=Math.abs(x-back.cx)<back.w*.55&&Math.abs(y-back.cy)<back.h*.55;
+   if(!inFront||!inBack)continue;
+   if(A[idx]<.3)continue;
+   const nativeX=Math.round(x*w/W),nativeY=Math.round(y*h/H);
+   const p=(nativeY*w+nativeX)*4;
+   if(out[p+3]>10&&out[p+3]<250){
+    const refined=out[p+3]<128?out[p+3]*.9:Math.min(255,out[p+3]*1.05);
+    const newA=Math.round(clamp(refined,0,255));
+    if(newA!==out[p+3]){out[p+3]=newA;changed++;}
+   }
+  }
+ }
+ detail.changed=changed;detail.occlusionPairs=occlusionPairs;
+ return done(changed>0?'occlusion boundaries refined':'no overlap refinement needed');
+}
+
+/* D26: tile-based processing for performance on large images.
+ * Divides image into overlapping tiles, processes independently, blends results.
+ * No trained model. RGB unchanged. */
+function tileProcessor(src,w,h,out,opts={}){
  const start=performance.now();
- const metrics={stages:[],totalMs:0,engine:'D30 Unified Zero-Neural'};
- let result=flatBackdrop(src,w,h,opts);
- if(result){metrics.stages.push({name:'flatBackdrop',route:result.metrics.route});return finishResult(result,metrics,start);}
- const contours=autoContours(src,w,h);
- if(contours.length===2){
+ const detail={changed:0,tiles:0,reason:'',ms:0,tileSize:512,overlap:64};
+ const done=reason=>{detail.reason=reason;detail.ms=Math.round(performance.now()-start);return detail;};
+ const TILE=opts.tileSize||512,OVERLAP=opts.overlap||64;
+ if(w*h<=TILE*TILE*2)return done('image too small for tiling');
+ const tilesX=Math.ceil(w/(TILE-OVERLAP)),tilesY=Math.ceil(h/(TILE-OVERLAP));
+ detail.tiles=tilesX*tilesY;
+ const window1d=(size,overlap)=>{
+  const win=new Float32Array(size);
+  for(let i=0;i<size;i++){
+   let w=1;
+   if(i<overlap)w*=.5-.5*Math.cos(Math.PI*i/overlap);
+   if(i>=size-overlap)w*=.5-.5*Math.cos(Math.PI*(size-1-i)/overlap);
+   win[i]=w;
+  }
+  return win;
+ };
+ const winX=window1d(TILE,OVERLAP),winY=window1d(TILE,OVERLAP);
+ const accumA=new Float32Array(w*h),accumW=new Float32Array(w*h);
+ let changed=0;
+ for(let ty=0;ty<tilesY;ty++)for(let tx=0;tx<tilesX;tx++){
+  const x0=tx*(TILE-OVERLAP),y0=ty*(TILE-OVERLAP);
+  const tw=Math.min(TILE,w-x0),th=Math.min(TILE,h-y0);
+  if(tw<=0||th<=0)continue;
+  const tileSrc=new Uint8ClampedArray(tw*th*4),tileOut=new Uint8ClampedArray(tw*th*4);
+  for(let y=0;y<th;y++)for(let x=0;x<tw;x++){
+   const si=((y0+y)*w+x0+x)*4,di=(y*tw+x)*4;
+   for(let c=0;c<4;c++){tileSrc[di+c]=src[si+c];tileOut[di+c]=out[si+c];}
+  }
   try{
-   result=d12(src,w,h,{...opts,points:contours[0],contours:contours.slice(1),band:.055,autoGroup:true,stage:5,hair:false,closedForm:true});
-   metrics.stages.push({name:'d12-group'});
-  }catch(e){result=null;}
- }
- if(!result){
-  result=d9(src,w,h,{...opts,portraitRefine:true,strandRefine:opts.hair!==false});
-  metrics.stages.push({name:'d9'});
- }
- if(opts.d20!==false){
-  try{const d20=d20Fusion(src,w,h,result.pixels,opts);result.pixels=d20.pixels;metrics.stages.push({name:'d20Fusion',selected:d20.metrics.selected});}catch(e){}
- }
- if(opts.d20!==false){
-  try{metrics.stages.push({name:'humanGeometry22',changed:humanGeometry22(src,w,h,result.pixels).changed});}catch(e){}
- }
- if(opts.hair!==false){
-  try{
-   const anchors=result.metrics?.d20?.anchors||[];
-   metrics.stages.push({name:'steerableHair',changed:steerableHairRecovery(src,w,h,result.pixels,anchors).changed});
+   steerableHairRecovery(tileSrc,tw,th,tileOut,[{x:tw/2,y:th*.3,w:tw*.3,h:th*.3}]);
+   layeredAlphaRecovery(tileSrc,tw,th,tileOut);
   }catch(e){}
+  for(let y=0;y<th;y++)for(let x=0;x<tw;x++){
+   const si=(y*tw+x)*4,di=((y0+y)*w+x0+x);
+   const weight=winX[Math.min(x,TILE-1)]*winY[Math.min(y,TILE-1)];
+   accumA[di]+=tileOut[si+3]*weight;
+   accumW[di]+=weight;
+  }
  }
- try{metrics.stages.push({name:'layeredAlpha',changed:layeredAlphaRecovery(src,w,h,result.pixels).changed});}catch(e){}
- if(contours.length===2){
-  try{metrics.stages.push({name:'occlusion',changed:occlusionAwareness(src,w,h,result.pixels,contours).changed});}catch(e){}
+ for(let i=0;i<w*h;i++){
+  if(accumW[i]<.01)continue;
+  const blended=Math.round(accumA[i]/accumW[i]);
+  const p=i*4+3;
+  if(blended!==out[p]){out[p]=blended;changed++;}
  }
- try{metrics.stages.push({name:'boundaryRefine',changed:boundaryRefinement(src,w,h,result.pixels).changed});}catch(e){}
- if(opts.rgbLock===false){
-  try{metrics.stages.push({name:'adaptiveDehalo',changed:adaptiveDehalo(src,w,h,result.pixels,false).changed});}catch(e){}
+ detail.changed=changed;
+ return done('tiled processing complete');
+}
+
+/* D27: adaptive RGB dehalo with confidence gating.
+ * Recovers foreground color from local color line modeling.
+ * Only active when RGB Lock is OFF. No trained model. */
+function adaptiveDehalo(src,w,h,out,rgbLock){
+ const start=performance.now(),clamp=(v,l=0,r=1)=>Math.max(l,Math.min(r,v));
+ const detail={changed:0,rgbChanged:0,highConfidence:0,lowConfidence:0,reason:'',ms:0};
+ const done=reason=>{detail.reason=reason;detail.ms=Math.round(performance.now()-start);return detail;};
+ if(rgbLock)return done('RGB Lock enabled');
+ const sc=Math.min(1,360/Math.max(w,h)),W=Math.max(2,Math.round(w*sc)),H=Math.max(2,Math.round(h*sc)),N=W*H;
+ const A=new Float32Array(N),R=new Float32Array(N),G=new Float32Array(N),B=new Float32Array(N);
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){let i=y*W+x,n=0,r=0,g=0,b=0,a=0;
+  for(let yy=Math.floor(y*h/H);yy<Math.floor((y+1)*h/H);yy++)for(let xx=Math.floor(x*w/W);xx<Math.floor((x+1)*w/W);xx++){let p=(yy*w+xx)*4;r+=src[p];g+=src[p+1];b+=src[p+2];a+=out[p+3];n++;}
+  R[i]=r/n;G[i]=g/n;B[i]=b/n;A[i]=a/(255*n);
  }
- return finishResult(result,metrics,start);
- function finishResult(result,metrics,start){
-  metrics.totalMs=Math.round(performance.now()-start);
-  result.metrics={...result.metrics,...metrics};
-  return result;
+ const nf=new Int32Array(N).fill(-1),nb=new Int32Array(N).fill(-1),queue=new Int32Array(N);
+ let head=0,tail=0;
+ for(let i=0;i<N;i++){if(A[i]>.95){nf[i]=i;queue[tail++]=i;}if(A[i]<.05){nb[i]=i;queue[tail++]=i;}}
+ while(head<tail){const i=queue[head++],x=i%W,y=(i/W)|0;
+  for(const [dx,dy] of [[-1,0],[1,0],[0,-1],[0,1]]){
+   const X=x+dx,Y=y+dy;if(X<0||X>=W||Y<0||Y>=H)continue;
+   const j=Y*W+X;
+   if(nf[i]>=0&&nf[j]<0){nf[j]=nf[i];queue[tail++]=j;}
+   if(nb[i]>=0&&nb[j]<0){nb[j]=nb[i];queue[tail++]=j;}
+  }
  }
+ let changed=0,rgbChanged=0,hiConf=0,loConf=0;
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+  const p=(y*w+x)*4,a=out[p+3]/255;
+  if(a<.05||a>.95)continue;
+  const ai=Math.min(H-1,Math.floor(y*H/h))*W+Math.min(W-1,Math.floor(x*W/w));
+  const fi=nf[ai],bi=nb[ai];
+  if(fi<0||bi<0)continue;
+  const fR=R[fi],fG=G[fi],fB=B[fi],bR=R[bi],bG=G[bi],bB=B[bi];
+  const oR=src[p],oG=src[p+1],oB=src[p+2];
+  const denom=Math.max(.1,a);
+  const estR=clamp((oR-(1-a)*bR)/denom,0,255);
+  const estG=clamp((oG-(1-a)*bG)/denom,0,255);
+  const estB=clamp((oB-(1-a)*bB)/denom,0,255);
+  const predicted=a*estR+(1-a)*bR;
+  const residual=Math.abs(oR-predicted)+Math.abs(oG-(a*estG+(1-a)*bG))+Math.abs(oB-(a*estB+(1-a)*bB));
+  const separation=Math.hypot(fR-bR,fG-bG,fB-bB);
+  const confidence=clamp(1-residual/64,0,1)*clamp(separation/64,0,1);
+  if(confidence<.3){loConf++;continue;}
+  hiConf++;
+  const strength=(1-a)*confidence*.7;
+  const newR=Math.round(oR+(estR-oR)*strength);
+  const newG=Math.round(oG+(estG-oG)*strength);
+  const newB=Math.round(oB+(estB-oB)*strength);
+  if(newR!==oR||newG!==oG||newB!==oB){
+   out[p]=newR;out[p+1]=newG;out[p+2]=newB;rgbChanged++;changed++;
+  }
+ }
+ detail.changed=changed;detail.rgbChanged=rgbChanged;detail.highConfidence=hiConf;detail.lowConfidence=loConf;
+ return done(rgbChanged>0?'adaptive dehalo applied':'no confident corrections');
+}
+
+/* D28: ground-truth metrics computation.
+ * MAE, MSE, IoU, Gradient Error, Connectivity Error.
+ * No trained model. Used for evaluation only. */
+function computeMetrics(predicted,truth,w,h){
+ const n=w*h;
+ let mae=0,mse=0,intersection=0,union=0;
+ for(let i=0;i<n;i++){
+  const p=predicted[i*4+3]/255,t=truth[i*4+3]/255;
+  const diff=Math.abs(p-t);
+  mae+=diff;mse+=diff*diff;
+  const pb=p>=.5?1:0,tb=t>=.5?1:0;
+  if(pb&&tb)intersection++;
+  if(pb||tb)union++;
+ }
+ mae/=n;mse/=n;
+ const iou=union>0?intersection/union:1;
+ let gradientError=0,gradientCount=0;
+ for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){
+  const i=y*w+x;
+  const pGx=Math.abs(predicted[(i+1)*4+3]-predicted[(i-1)*4+3])+Math.abs(predicted[(i+w)*4+3]-predicted[(i-w)*4+3]);
+  const tGx=Math.abs(truth[(i+1)*4+3]-truth[(i-1)*4+3])+Math.abs(truth[(i+w)*4+3]-truth[(i-w)*4+3]);
+  gradientError+=Math.abs(pGx-tGx);gradientCount++;
+ }
+ gradientError/=Math.max(1,gradientCount);
+ const pBin=new Uint8Array(n),tBin=new Uint8Array(n);
+ for(let i=0;i<n;i++){pBin[i]=predicted[i*4+3]>=128?1:0;tBin[i]=truth[i*4+3]>=128?1:0;}
+ function countComponents(bin){
+  const seen=new Uint8Array(n),q=new Int32Array(n);
+  let components=0;
+  for(let i=0;i<n;i++){
+   if(!bin[i]||seen[i])continue;
+   components++;
+   let head=0,tail=1;q[0]=i;seen[i]=1;
+   while(head<tail){
+    const j=q[head++],x=j%w,y=(j/w)|0;
+    for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){
+     const X=x+dx,Y=y+dy;if(X<0||X>=w||Y<0||Y>=h)continue;
+     const k=Y*w+X;if(bin[k]&&!seen[k]){seen[k]=1;q[tail++]=k;}
+    }
+   }
+  }
+  return components;
+ }
+ const pComp=countComponents(pBin),tComp=countComponents(tBin);
+ const connectivityError=Math.abs(pComp-tComp)/Math.max(1,tComp);
+ return {mae,mse,iou,gradientError,connectivityError,predictedComponents:pComp,truthComponents:tComp};
+}
+
+/* D29: occlusion-aware boundary refinement.
+ * Active contour-inspired optimization with T-junction handling.
+ * No trained model. RGB unchanged. */
+function boundaryRefinement(src,w,h,out){
+ const start=performance.now(),clamp=(v,l=0,r=1)=>Math.max(l,Math.min(r,v));
+ const detail={changed:0,tJunctions:0,refinedPixels:0,reason:'',ms:0};
+ const done=reason=>{detail.reason=reason;detail.ms=Math.round(performance.now()-start);return detail;};
+ const sc=Math.min(1,360/Math.max(w,h)),W=Math.max(2,Math.round(w*sc)),H=Math.max(2,Math.round(h*sc)),N=W*H;
+ const A=new Float32Array(N),L=new Float32Array(N);
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){let i=y*W+x,n=0,a=0,l=0;
+  for(let yy=Math.floor(y*h/H);yy<Math.floor((y+1)*h/H);yy++)for(let xx=Math.floor(x*w/W);xx<Math.floor((x+1)*w/W);xx++){let p=(yy*w+xx)*4;a+=out[p+3];l+=.2126*src[p]+.7152*src[p+1]+.0722*src[p+2];n++;}
+  A[i]=a/(255*n);L[i]=l/n;
+ }
+ const tJunction=new Uint8Array(N);
+ for(let y=2;y<H-2;y++)for(let x=2;x<W-2;x++){
+  const i=y*W+x;
+  let transitions=0,prev=A[i]>=.5?1:0;
+  const neighbors=[[0,-1],[1,-1],[1,0],[1,1],[0,1],[-1,1],[-1,0],[-1,-1]];
+  for(const [dx,dy] of neighbors){
+   const cur=A[(y+dy)*W+x+dx]>=.5?1:0;
+   if(cur!==prev)transitions++;
+   prev=cur;
+  }
+  if(transitions>=6)tJunction[i]=1;
+ }
+ let tCount=0;for(let i=0;i<N;i++)if(tJunction[i])tCount++;
+ detail.tJunctions=tCount;
+ let changed=0,refined=0;
+ const newA=new Float32Array(A);
+ for(let iter=0;iter<5;iter++){
+  for(let y=2;y<H-2;y++)for(let x=2;x<W-2;x++){
+   const i=y*W+x,a=A[i];
+   if(a<.2||a>.8)continue;
+   const gx=L[i+1]-L[i-1],gy=L[i+W]-L[i-W];
+   const gradMag=Math.hypot(gx,gy);
+   if(gradMag<4)continue;
+   const direction=gx*(a-.5)+gy*(a-.5);
+   const adjustment=clamp(direction/gradMag*.05,-.05,.05);
+   const scale=tJunction[i]?.5:1;
+   newA[i]=clamp(a+adjustment*scale,0,1);
+   refined++;
+  }
+  A.set(newA);
+ }
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+  const ai=Math.min(H-1,Math.floor(y*H/h))*W+Math.min(W-1,Math.floor(x*W/w));
+  const p=(y*w+x)*4;
+  const refinedAlpha=Math.round(A[ai]*src[p+3]);
+  if(Math.abs(refinedAlpha-out[p+3])>2){out[p+3]=refinedAlpha;changed++;}
+ }
+ detail.changed=changed;detail.refinedPixels=refined;
+ return done(changed>0?'boundaries refined':'no refinement needed');
 }
 
 function runD13(src,w,h,opts={}){
@@ -960,14 +1242,21 @@ function runD13(src,w,h,opts={}){
  if(route==='automatic-group'&&opts.region===true&&!(opts.strokes?.length)){try{result.metrics.region=regionRefine(src,w,h,result.pixels,groupContours);}catch(e){result.metrics.region={changed:0,reason:String(e.message||e)};}}
  if(route==='automatic-classic'&&!(opts.strokes?.length)&&opts.d20!==false){try{const d20=d20Fusion(src,w,h,result.pixels,opts);result.pixels=d20.pixels;result.metrics.d20=d20.metrics;}catch(e){result.metrics.d20={selected:'D18',reason:String(e.message||e),changed:0};}}
  if(route==='automatic-classic'&&!(opts.strokes?.length)&&opts.d20!==false){try{result.metrics.d22=humanGeometry22(src,w,h,result.pixels);}catch(e){result.metrics.d22={changed:0,reason:String(e.message||e)};}}
- if(route==='automatic-classic'&&!(opts.strokes?.length)&&opts.d20!==false&&opts.hair!==false){try{
-  const anchors=result.metrics.d20?.anchors||result.metrics.headRegion?[{x:result.metrics.headRegion?.[0]*result.metrics.analysisWidth||0,y:result.metrics.headRegion?.[1]*result.metrics.analysisHeight||0,w:result.metrics.headRegion?.[2]*result.metrics.analysisWidth||0,h:result.metrics.headRegion?.[3]*result.metrics.analysisHeight||0}]:[];
-  result.metrics.d23=steerableHairRecovery(src,w,h,result.pixels,anchors);
- }catch(e){result.metrics.d23={changed:0,reason:String(e.message||e)};}}
+ if(route==='automatic-classic'&&!(opts.strokes?.length)&&opts.d20!==false){
+  if(opts.hair!==false){try{
+   const anchors=result.metrics.d20?.anchors||(result.metrics.headRegion?[{x:result.metrics.headRegion[0]*result.metrics.analysisWidth,y:result.metrics.headRegion[1]*result.metrics.analysisHeight,w:result.metrics.headRegion[2]*result.metrics.analysisWidth,h:result.metrics.headRegion[3]*result.metrics.analysisHeight}]:[{x:result.metrics.analysisWidth*.5,y:result.metrics.analysisHeight*.3,w:result.metrics.analysisWidth*.3,h:result.metrics.analysisHeight*.3}]);
+   result.metrics.d23=steerableHairRecovery(src,w,h,result.pixels,anchors);
+  }catch(e){result.metrics.d23={changed:0,reason:String(e.message||e)};}}
+  try{result.metrics.d24=layeredAlphaRecovery(src,w,h,result.pixels);}catch(e){result.metrics.d24={changed:0,reason:String(e.message||e)};}
+  if(groupContours.length===2){try{result.metrics.d25=occlusionAwareness(src,w,h,result.pixels,groupContours);}catch(e){result.metrics.d25={changed:0,reason:String(e.message||e)};}}
+  if(w*h>1000000){try{result.metrics.d26=tileProcessor(src,w,h,result.pixels,{});}catch(e){result.metrics.d26={changed:0,reason:String(e.message||e)};}}
+  if(opts.rgbLock===false){try{result.metrics.d27=adaptiveDehalo(src,w,h,result.pixels,false);}catch(e){result.metrics.d27={changed:0,reason:String(e.message||e)};}}
+  try{result.metrics.d29=boundaryRefinement(src,w,h,result.pixels);}catch(e){result.metrics.d29={changed:0,reason:String(e.message||e)};}
+ }
  result.metrics.floorRemoved=floorRemoved;
  result.metrics.chromaRemoved=result.metrics.chromaRemoved??0;
  let opaque=0,soft=0,transparent=0;for(let i=3;i<result.pixels.length;i+=4){if(result.pixels[i]===0)transparent++;else if(result.pixels[i]===255)opaque++;else soft++;}
- Object.assign(result.metrics,{opaque,soft,transparent,engine:'D30 Main Integration',route,fallback,ms:Date.now()-t,userContours:manual?1+(opts.contours?.length||0):0,userStrokes:opts.strokes?.length||0});return result;
+ Object.assign(result.metrics,{opaque,soft,transparent,engine:'D30 Unified Zero-Neural',route,fallback,ms:Date.now()-t,userContours:manual?1+(opts.contours?.length||0):0,userStrokes:opts.strokes?.length||0});return result;
 }
 
 const $=id=>document.getElementById(id),source=$('source'),overlay=$('overlay'),target=$('result'),status=$('status');let points=[],contours=[],strokes=[],history=[],mode='automatic',active=null,worker=null,ready=false,rev=0,fileName='photo',finalPixels=null;
@@ -986,7 +1275,7 @@ overlay.onpointerup=end;overlay.onpointercancel=end;overlay.onlostpointercapture
 $('undo').onclick=()=>{if(!history.length||worker)return;const s=history.pop();points=s.points;contours=s.contours;strokes=s.strokes;$('band').value=s.band;$('band').oninput();dirty();draw();state();if(ready&&$('auto').checked)$('run').click();};$('clear').onclick=()=>{if(worker)return;snapshot();points=[];contours=[];strokes=[];modeTo('automatic');dirty();draw();state();if(ready&&$('auto').checked)$('run').click();};
 $('band').oninput=()=>{$('bandval').value=Number($('band').value).toFixed(1).replace('.',',')+'%';dirty();};$('brush').oninput=()=>{$('brushval').value=Number($('brush').value).toFixed(2).replace('.',',')+'%';};$('d20').onchange=$('region').onchange=$('cf').onchange=$('lock').onchange=$('group').onchange=$('hair').onchange=()=>{dirty();if($('auto').checked&&ready)$('run').click();};
 $('photo').onchange=async()=>{const token=++rev;worker?.terminate();worker=null;ready=false;active=null;points=[];contours=[];strokes=[];history=[];finalPixels=null;source.width=overlay.width=target.width=1;source.height=overlay.height=target.height=1;modeTo('automatic');state();$('stop').disabled=true;const f=$('photo').files[0];if(!f){status.dataset.state='idle';status.textContent='Выберите фото (до 12 МП).';return;}status.dataset.state='loading';status.textContent='Открытие файла…';try{const img=await createImageBitmap(f);if(token!==rev){img.close();return;}if(img.width<2||img.height<2||img.width*img.height>12000000){img.close();throw Error('Размер вне диапазона 2 px – 12 МП');}source.width=overlay.width=img.width;source.height=overlay.height=img.height;source.getContext('2d',{willReadFrequently:true}).drawImage(img,0,0);img.close();ready=true;fileName=f.name.replace(/\.[^.]+$/,'');status.dataset.state='idle';status.textContent=`${source.width} × ${source.height}. Автоматическая обработка…`;state();draw();$('run').click();}catch(e){if(token===rev){status.dataset.state='error';status.textContent='Ошибка: '+e.message;}}};
-$('run').onclick=()=>{if(!ready||worker)return;const token=++rev,w=source.width,h=source.height,input=source.getContext('2d').getImageData(0,0,w,h).data;finalPixels=null;status.dataset.state='running';status.textContent='Уточнение формы и прозрачности…';const url=URL.createObjectURL(new Blob([d9.toString()+'\n'+autoContours.toString()+'\n'+d12.toString()+'\n'+flatBackdrop.toString()+'\n'+chromaticCleanup.toString()+'\n'+textureCleanup.toString()+'\n'+regionRefine.toString()+'\n'+d20Fusion.toString()+'\n'+humanGeometry22.toString()+'\n'+steerableHairRecovery.toString()+'\n'+unifiedPipeline.toString()+'\n'+'self.onmessage=({data})=>{try{const r=('+runD13.toString()+')(new Uint8ClampedArray(data.buffer),data.w,data.h,data.opts);self.postMessage(r,[r.pixels.buffer]);}catch(e){self.postMessage({error:e.message});}}'],{type:'text/javascript'}));function finish(error,data){if(token!==rev)return;worker?.terminate();worker=null;$('stop').disabled=true;if(error){status.dataset.state='error';status.textContent='Ошибка: '+error;state();return;}target.width=w;target.height=h;finalPixels=data.pixels;target.getContext('2d').putImageData(new ImageData(finalPixels,w,h),0,0);window.d12Metrics=data.metrics;status.dataset.state='done';status.textContent=`Готово · ${data.metrics.route==='manual-contour'?'ручной режим':data.metrics.route==='automatic-group'?'авто: группа':data.metrics.route==='automatic-uniform'?'авто: однородный фон':data.metrics.route==='existing-alpha'?'исходная прозрачность':'авто'} · ${data.metrics.ms} мс · ${data.metrics.cf.applied?'CF применён':('CF: '+data.metrics.cf.reason)} · ${data.metrics.ml.applied?'цвет уточнён':'RGB Lock'}${data.metrics.d20?(data.metrics.d20.selected==='D18'?' · D20: исходная маска сохранена':' · D20: уточнено '+data.metrics.d20.changed+' px'):''}`;if(data.metrics.d22?.changed)status.textContent+=' · D22: '+data.metrics.d22.changed+' px';if(data.metrics.d23?.changed)status.textContent+=' · D23: волос '+data.metrics.d23.recovered+' px';state();}try{worker=new Worker(url);state();$('stop').disabled=false;worker.onmessage=({data})=>finish(data.error,data);worker.onerror=e=>finish(e.message||'Ошибка Worker');worker.postMessage({buffer:input.buffer,w,h,opts:{points,contours,strokes,band:Number($('band').value)/100,rgbLock:$('lock').checked,closedForm:$('cf').checked,group:$('group').checked,region:$('region').checked,d20:$('d20').checked,hair:$('hair').checked}},[input.buffer]);}catch(e){finish(e.message);}finally{URL.revokeObjectURL(url);}};
+$('run').onclick=()=>{if(!ready||worker)return;const token=++rev,w=source.width,h=source.height,input=source.getContext('2d').getImageData(0,0,w,h).data;finalPixels=null;status.dataset.state='running';status.textContent='Уточнение формы и прозрачности…';const url=URL.createObjectURL(new Blob([d9.toString()+'\n'+autoContours.toString()+'\n'+d12.toString()+'\n'+flatBackdrop.toString()+'\n'+chromaticCleanup.toString()+'\n'+textureCleanup.toString()+'\n'+regionRefine.toString()+'\n'+d20Fusion.toString()+'\n'+humanGeometry22.toString()+'\n'+steerableHairRecovery.toString()+'\n'+layeredAlphaRecovery.toString()+'\n'+occlusionAwareness.toString()+'\n'+tileProcessor.toString()+'\n'+adaptiveDehalo.toString()+'\n'+computeMetrics.toString()+'\n'+boundaryRefinement.toString()+'\n'+'self.onmessage=({data})=>{try{const r=('+runD13.toString()+')(new Uint8ClampedArray(data.buffer),data.w,data.h,data.opts);self.postMessage(r,[r.pixels.buffer]);}catch(e){self.postMessage({error:e.message});}}'],{type:'text/javascript'}));function finish(error,data){if(token!==rev)return;worker?.terminate();worker=null;$('stop').disabled=true;if(error){status.dataset.state='error';status.textContent='Ошибка: '+error;state();return;}target.width=w;target.height=h;finalPixels=data.pixels;target.getContext('2d').putImageData(new ImageData(finalPixels,w,h),0,0);window.d12Metrics=data.metrics;status.dataset.state='done';status.textContent=`Готово · ${data.metrics.route==='manual-contour'?'ручной режим':data.metrics.route==='automatic-group'?'авто: группа':data.metrics.route==='automatic-uniform'?'авто: однородный фон':data.metrics.route==='existing-alpha'?'исходная прозрачность':'авто'} · ${data.metrics.ms} мс · ${data.metrics.cf.applied?'CF применён':('CF: '+data.metrics.cf.reason)} · ${data.metrics.ml.applied?'цвет уточнён':'RGB Lock'}${data.metrics.d20?(data.metrics.d20.selected==='D18'?' · D20: исходная маска сохранена':' · D20: уточнено '+data.metrics.d20.changed+' px'):''}`;if(data.metrics.d22?.changed)status.textContent+=' · D22: '+data.metrics.d22.changed+' px';if(data.metrics.d23?.changed)status.textContent+=' · D23: волос '+data.metrics.d23.recovered+' px';if(data.metrics.d24?.changed)status.textContent+=' · D24: alpha '+data.metrics.d24.changed+' px';if(data.metrics.d25?.changed)status.textContent+=' · D25: occ '+data.metrics.d25.changed+' px';if(data.metrics.d26?.changed)status.textContent+=' · D26: tiles '+data.metrics.d26.tiles;if(data.metrics.d27?.changed)status.textContent+=' · D27: dehalo '+data.metrics.d27.rgbChanged+' px';if(data.metrics.d29?.changed)status.textContent+=' · D29: bnd '+data.metrics.d29.changed+' px';state();}try{worker=new Worker(url);state();$('stop').disabled=false;worker.onmessage=({data})=>finish(data.error,data);worker.onerror=e=>finish(e.message||'Ошибка Worker');worker.postMessage({buffer:input.buffer,w,h,opts:{points,contours,strokes,band:Number($('band').value)/100,rgbLock:$('lock').checked,closedForm:$('cf').checked,group:$('group').checked,region:$('region').checked,d20:$('d20').checked,hair:$('hair').checked}},[input.buffer]);}catch(e){finish(e.message);}finally{URL.revokeObjectURL(url);}};
 $('stop').onclick=()=>{++rev;worker?.terminate();worker=null;$('stop').disabled=true;status.dataset.state='stopped';status.textContent='Остановлено';state();};
 $('save').onclick=()=>{if(!finalPixels)return;target.toBlob(blob=>{if(!blob)return;const a=document.createElement('a'),url=URL.createObjectURL(blob);a.href=url;a.download=fileName+'-D30.png';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);},'image/png');};state();
 
