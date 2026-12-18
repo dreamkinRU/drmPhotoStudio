@@ -3,7 +3,7 @@
   "sourceCommit": "263c2fc47d62ee928dfea8012f85a8a4cc39bb85",
   "runtime": "Node 24.24.0, Sharp JPEG decode / PNG encode, exact inline JS engine",
   "browserLocal": "blocked: Chromium binary missing",
-  "visual": "partial: John Snow armor and lower silhouette visibly restored; group edge recovery and small disconnected residue removal; residual group backdrop and edges remain; Alex and Obama unchanged",
+  "visual": "partial: John Snow armor and lower silhouette visibly restored; group edge recovery and small disconnected residue removal; residual group backdrop and edges remain; Alex and Obama unchanged; final seam repair closes prior feathering inside newly recovered foreground; no changes on other three fixtures versus initial D20.",
   "photos": [
     {
       "name": "alex_lacamoire1",
@@ -14,7 +14,7 @@
       "alphaDecreased": 0,
       "rgbChannelDifferencesVsD19": 0,
       "d19Ms": 1744,
-      "d20Ms": 2407,
+      "d20Ms": 2170,
       "route": "automatic-classic",
       "d20": {
         "anchors": [],
@@ -23,20 +23,21 @@
         "added": 0,
         "removed": 0,
         "selected": "D18",
-        "ms": 63,
+        "ms": 37,
         "reason": "no full-frame anchor"
-      }
+      },
+      "alphaDifferencesVsInitialD20": 0
     },
     {
       "name": "johnsnow_test1",
       "width": 768,
       "height": 1154,
-      "alphaChanged": 35863,
-      "alphaIncreased": 29196,
-      "alphaDecreased": 6667,
+      "alphaChanged": 42329,
+      "alphaIncreased": 35833,
+      "alphaDecreased": 6496,
       "rgbChannelDifferencesVsD19": 0,
       "d19Ms": 2311,
-      "d20Ms": 3106,
+      "d20Ms": 3295,
       "route": "automatic-classic",
       "d20": {
         "anchors": [
@@ -132,11 +133,11 @@
             "rank": 0.1346560440829257
           }
         ],
-        "changed": 35863,
-        "added": 29196,
-        "removed": 6667,
+        "changed": 42329,
+        "added": 35833,
+        "removed": 6496,
         "selected": "fusion",
-        "ms": 378,
+        "ms": 453,
         "seedForeground": 987,
         "seedBackground": 5343,
         "topLeak": 9.234360552259854e-05,
@@ -152,9 +153,10 @@
           "leak": 1
         },
         "filledCells": 262,
-        "soft": 18304,
+        "soft": 11680,
         "reason": "candidate selected"
-      }
+      },
+      "alphaDifferencesVsInitialD20": 6928
     },
     {
       "name": "kit_with_rose",
@@ -165,7 +167,7 @@
       "alphaDecreased": 1777,
       "rgbChannelDifferencesVsD19": 0,
       "d19Ms": 3188,
-      "d20Ms": 5145,
+      "d20Ms": 5394,
       "route": "automatic-group",
       "d20": {
         "removed": 10683,
@@ -177,7 +179,8 @@
         "recovered": 2199,
         "cleaned": 1036,
         "islands": 846
-      }
+      },
+      "alphaDifferencesVsInitialD20": 0
     },
     {
       "name": "obama1",
@@ -188,7 +191,7 @@
       "alphaDecreased": 0,
       "rgbChannelDifferencesVsD19": 0,
       "d19Ms": 1879,
-      "d20Ms": 1921,
+      "d20Ms": 2026,
       "route": "automatic-classic",
       "d20": {
         "anchors": [],
@@ -197,9 +200,10 @@
         "added": 0,
         "removed": 0,
         "selected": "D18",
-        "ms": 38,
+        "ms": 36,
         "reason": "no full-frame anchor"
-      }
+      },
+      "alphaDifferencesVsInitialD20": 0
     }
   ]
 }
