@@ -1,0 +1,74 @@
+{
+  "source_bytes": 26153,
+  "source_blob": "37d03bb89bade404b107e4ce2f2c8f90b3d6fba2",
+  "source_sha256": "3749968a620de755910897dc49f44de76725f12b30a5307c23f9ee9b99434d98",
+  "input_artifact": 17124938367,
+  "method": "manual polygon only; no automatic mask; original JPEG decoded RGBA; CF+ML",
+  "local": [
+    {
+      "name": "alex_lacamoire1",
+      "width": 1548,
+      "height": 1024,
+      "ms": 1781,
+      "opaque": 524228,
+      "soft": 30426,
+      "transparent": 1030498,
+      "cf": true,
+      "ml": true
+    },
+    {
+      "name": "johnsnow_test1",
+      "width": 768,
+      "height": 1154,
+      "ms": 1495,
+      "opaque": 625163,
+      "soft": 23467,
+      "transparent": 237642,
+      "cf": true,
+      "ml": true
+    },
+    {
+      "name": "kit_with_rose",
+      "width": 501,
+      "height": 700,
+      "ms": 2633,
+      "opaque": 235028,
+      "soft": 27554,
+      "transparent": 88118,
+      "cf": true,
+      "ml": true
+    },
+    {
+      "name": "obama1",
+      "width": 1480,
+      "height": 832,
+      "ms": 1159,
+      "opaque": 367081,
+      "soft": 27127,
+      "transparent": 837152,
+      "cf": true,
+      "ml": true
+    }
+  ],
+  "correction": {
+    "fixture": "kit_with_rose",
+    "background_strokes": 4,
+    "ms": 2627,
+    "opaque": 226645,
+    "soft": 28691,
+    "transparent": 95364
+  },
+  "browser": {
+    "navigation": "set_content",
+    "file_error": "ERR_BLOCKED_BY_ADMINISTRATOR",
+    "offline": true,
+    "fixture": "kit_with_rose",
+    "width": 501,
+    "height": 700,
+    "ms": 2182,
+    "export_full_resolution": true,
+    "http_requests": 0,
+    "page_errors": 0
+  },
+  "visual": "PARTIAL; no release"
+}
