@@ -42,6 +42,13 @@ try{
  const cmp=compare(base,cand);
  report.push({name:'user-photo',...cmp,d32:base.metrics,d34:cand.metrics});
  console.log('user-photo',cmp);
+ // Ref2 fixture (owner-approved): sweater portrait, indoor background.
+ const ref2Input='experiments/evidence/ref2-sweater/original.png';
+ const r2base=await runVersion('d32',ref2Input,'ref2-sweater');
+ const r2cand=await runVersion('d34',ref2Input,'ref2-sweater');
+ const r2cmp=compare(r2base,r2cand);
+ report.push({name:'ref2-sweater',...r2cmp,d32:r2base.metrics,d34:r2cand.metrics});
+ console.log('ref2-sweater',r2cmp);
  await fs.writeFile(out+'/report.json',JSON.stringify(report,null,2));
  console.log('=== D34 TESTS DONE ===');
 }finally{await browser.close();}
