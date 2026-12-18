@@ -64,3 +64,13 @@ in its current form.
 
 user-current-result.jpg: original / current default on white / on magenta,
 full frame, for owner visual review.
+
+## D32 candidate evidence (CF matting)
+
+- user-d22-vs-d32.jpg — full frame: original / D22 / D32 (D22+CF) on magenta.
+- zone-hair.jpg, zone-beard.jpg, zone-shoulders.jpg — 2x zooms:
+  original / D22 / D22+CF / D22+CF+dehalo. CF is the cleanest in hair and
+  beard; dehalo over-corrects (white temple patch, eroded beard) and is
+  excluded from the candidate.
+- pub-johnsnow_test1-cf.jpg, pub-alex_lacamoire1-cf.jpg — public fixtures,
+  D22 vs D22+CF zooms: improved or neutral, no regressions found.
