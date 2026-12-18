@@ -1,0 +1,63 @@
+{
+  "sourceArtifact": 17124938367,
+  "cases": [
+    {
+      "name": "alex_lacamoire1",
+      "alphaChanged": 0,
+      "rgbChannelChanges": 0,
+      "d21Ms": 44,
+      "reason": "no large illumination-related facial dropout"
+    },
+    {
+      "name": "johnsnow_test1",
+      "alphaChanged": 0,
+      "rgbChannelChanges": 0,
+      "d21Ms": 51,
+      "reason": "paired eye/skin evidence insufficient"
+    },
+    {
+      "name": "kit_with_rose",
+      "alphaChanged": 0,
+      "rgbChannelChanges": 0,
+      "d21Ms": null,
+      "reason": "group unchanged"
+    },
+    {
+      "name": "obama1",
+      "alphaChanged": 0,
+      "rgbChannelChanges": 0,
+      "d21Ms": 53,
+      "reason": "no large illumination-related facial dropout"
+    }
+  ],
+  "controlledStress": [
+    {
+      "name": "alex_lacamoire1",
+      "mode": "bright",
+      "damaged": 65067,
+      "restored": 61851,
+      "extra": 22
+    },
+    {
+      "name": "alex_lacamoire1",
+      "mode": "shadow",
+      "damaged": 65067,
+      "restored": 61856,
+      "extra": 88
+    },
+    {
+      "name": "obama1",
+      "mode": "bright",
+      "damaged": 56402,
+      "restored": 56402,
+      "extra": 253
+    },
+    {
+      "name": "obama1",
+      "mode": "shadow",
+      "damaged": 56402,
+      "restored": 56402,
+      "extra": 139
+    }
+  ]
+}

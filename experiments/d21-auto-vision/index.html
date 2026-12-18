@@ -1,0 +1,736 @@
+<!doctype html>
+<!--
+D12: adapted PyMatting kernels, upstream commit 6d5c4a6bed0e5672abac0bad078e594423ffe4fd.
+MIT License
+
+Copyright (c) 2020 PyMatting
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+-->
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src blob: data:; worker-src blob:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"><title>drmPhotoStudio D21 Human Geometry</title><style>
+*{box-sizing:border-box}body{margin:0;color:#e9edf4;background:#111318;font:15px system-ui,sans-serif}header{padding:18px 24px;border-bottom:1px solid #343943;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}h1{font-size:20px;margin:0}h2{font-size:15px;margin:0 0 12px;color:#c3cbd8}small{color:#a7b3c3}main{max-width:1600px;margin:auto;padding:16px;display:grid;grid-template-columns:260px minmax(0,1fr);gap:16px}aside,section{background:#1b2029;border:1px solid #343943;border-radius:12px;padding:14px;min-width:0}label{display:block;margin:10px 0}button,input::file-selector-button{font:inherit;border:1px solid #465063;background:#293548;color:#edf2f8;padding:10px 12px;border-radius:8px;cursor:pointer}button:disabled{opacity:.4;cursor:default}input[type=file]{width:100%;font-size:12px}input[type=range]{width:100%}.tools{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:10px 0}.tools button:first-child{grid-column:span 2}.tools button[aria-pressed=true]{background:#365b83;border-color:#94bce9}.primary{background:#416cad;border-color:#5a82bb;width:100%;font-weight:650;margin-top:8px}.secondary{width:100%;margin-top:7px}.save{background:#27604d;border-color:#38866d}.hint{font-size:13px;color:#afbdd0;line-height:1.55}.status{border-top:1px solid #343943;padding-top:12px;min-height:50px;overflow-wrap:anywhere;line-height:1.5}.views{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}.pane{min-width:0}.stage{position:relative;line-height:0;background:#222933;border-radius:8px;overflow:hidden}.stage canvas{display:block;width:100%;height:auto}.stage #overlay{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair}.result{background-color:#d6d6d6;background-image:conic-gradient(#b8b8b8 25%,#dedede 0 50%,#b8b8b8 0 75%,#dedede 0);background-size:22px 22px}.controls{border-top:1px solid #343943;margin-top:12px;padding-top:8px}.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;margin:12px 0;color:#b9c3cf}.legend span:before{content:'';display:inline-block;width:10px;height:10px;border-radius:5px;margin-right:5px;background:var(--c)}@media(max-width:900px){main{grid-template-columns:1fr}.views{gap:12px}}@media(max-width:580px){.views{grid-template-columns:1fr}header{padding:14px}main{padding:10px}}
+</style></head><body><header><div><h1>drmPhotoStudio · D21 Human Geometry</h1><small>Автоматическое удаление фона · эксперимент</small></div><small>Offline · без моделей · один HTML</small></header><main><aside><h2>Выделение объекта</h2><label>1. Выберите фотографию<input id="photo" type="file" accept="image/*"></label><p class="hint">После выбора фото фон удаляется автоматически. Ручная разметка не требуется.</p><details id="advanced"><summary>Дополнительные инструменты</summary><p class="hint">Обводка переключает обработку в ручной режим. Кисти могут исправить автоматический результат без обводки.</p><div class="tools"><button id="automatic" aria-pressed="true">Автоматически</button><button id="outline" aria-pressed="false">Обводка</button><button id="add" aria-pressed="false">+ Контур</button><button id="keep" aria-pressed="false">+ Объект</button><button id="remove" aria-pressed="false">− Фон</button><button id="undo">Отменить</button><button id="clear">Очистить</button></div><div class="legend"><span style="--c:#44ee88">Обводка / объект</span><span style="--c:#ff5555">Фон</span></div><label>Допуск контура <output id="bandval">6,5%</output><input id="band" type="range" min="2" max="12" step="0.5" value="6.5"></label><label>Размер кисти <output id="brushval">1,00%</output><input id="brush" type="range" min="0.15" max="6" step="0.05" value="1"></label><div class="controls"><label><input id="d20" type="checkbox" checked> D21: геометрия лица и восстановление фигуры</label><label><input id="region" type="checkbox"> Региональное автоуточнение группы (эксперимент, медленнее)</label><label><input id="group" type="checkbox"> Группа / расширять красный мазок</label><label><input id="hair" type="checkbox" checked> Расширенное уточнение волос</label><label><input id="auto" type="checkbox" checked> Автообработка после мазка</label><label><input id="cf" type="checkbox"> Дополнительное CF для обычного/ручного режима</label><label><input id="lock" type="checkbox" checked> Сохранить исходный RGB</label><p class="hint">Автоматическое уточнение границ. RGB сохраняется; восстановление цвета можно включить снятием флажка.</p></div></details><button id="run" class="primary" disabled>Удалить фон повторно</button><button id="stop" class="secondary" disabled>Остановить</button><button id="save" class="secondary save" disabled>Сохранить PNG</button><p class="status" id="status" role="status">Выберите фото (до 12 МП) — обработка начнётся автоматически.</p><p class="hint">Если результат требует уточнения, откройте дополнительные инструменты. Это экспериментальная математическая обработка, без нейросетей.</p></aside><section class="views"><div class="pane"><h2>Оригинал</h2><div class="stage"><canvas id="source" width="1" height="1"></canvas><canvas id="overlay" width="1" height="1"></canvas></div></div><div class="pane"><h2>Результат · PNG</h2><div class="stage result"><canvas id="result" width="1" height="1"></canvas></div></div></section></main><script>
+
+function d9(src,w,h,opts={}){
+ const requestedLock=opts.rgbLock!==false;opts={...opts,rgbLock:true};
+ const t=Date.now(),clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+ if(!Number.isInteger(w)||!Number.isInteger(h)||w<2||h<2||w*h>12000000||src.length!==w*h*4)throw Error('Unsupported dimensions (2px–12 MP)');
+ const s=Math.min(1,420/Math.max(w,h)),W=Math.max(2,Math.round(w*s)),H=Math.max(2,Math.round(h*s)),N=W*H,rgb=new Float32Array(N*3),D=new Float32Array(N),U=new Float32Array(N),L=new Uint8Array(N);
+ let P=new Float32Array(N),T=new Float32Array(N);
+ const sq=(a,b,c,x,y,z)=>(a-x)**2+(b-y)**2+(c-z)**2;
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){let k=(y*W+x)*3,n=0;for(let j=Math.floor(y*h/H);j<Math.floor((y+1)*h/H);j++)for(let i=Math.floor(x*w/W);i<Math.floor((x+1)*w/W);i++){let p=(j*w+i)*4;for(let c=0;c<3;c++)rgb[k+c]+=src[p+c];n++;}for(let c=0;c<3;c++)rgb[k+c]/=n;}
+ function colors(samples){let C=[samples[0].slice()];while(C.length<7&&C.length<samples.length){let best=-1,idx=0;for(let i=0;i<samples.length;i++){let d=Math.min(...C.map(b=>sq(...samples[i],...b)));if(d>best){best=d;idx=i;}}if(best<64)break;C.push(samples[idx].slice());}for(let it=0;it<5;it++){let sums=C.map(()=>[0,0,0,0]);for(const a of samples){let j=0,best=Infinity;for(let k=0;k<C.length;k++){let d=sq(...a,...C[k]);if(d<best){best=d;j=k;}}for(let c=0;c<3;c++)sums[j][c]+=a[c];sums[j][3]++;}C=C.map((a,j)=>sums[j][3]?sums[j].slice(0,3).map(v=>v/sums[j][3]):a);}return C;}
+ function dist(i,C){let k=i*3,d=Infinity;for(const c of C)d=Math.min(d,sq(rgb[k],rgb[k+1],rgb[k+2],...c));return Math.sqrt(d/3);}
+ const b=Math.max(1,Math.round(Math.min(W,H)*.045)),step=Math.max(1,Math.floor(Math.sqrt(N/5000))),bg=[],ranked=[];
+ function sample(i){return Array.from(rgb.subarray(i*3,i*3+3));}
+ for(let y=0;y<H;y+=step)for(let x=0;x<W;x+=step)if((y<b&&(x<W*.30||x>W*.70))||((x<b||x>=W-b)&&y<H*.32))bg.push(sample(y*W+x));
+ for(let y=0;y<H*.32;y+=step)bg.push(sample(y*W+W-1));
+ const B=colors(bg),center=(x,y)=>Math.exp(-5*(((x+.5)/W-.5)**2+((y+.5)/H-.5)**2));
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){let i=y*W+x;D[i]=dist(i,B);if(x>=b&&x<W-b&&y>=b&&y<H-b&&x%step===0&&y%step===0)ranked.push([D[i]*(.45+.55*center(x,y)),i]);}
+ ranked.sort((a,b)=>b[0]-a[0]);const peak=ranked[0]?.[0]||0;if(peak<9)throw Error('No reliable foreground: insufficient color separation');
+ const fg=ranked.slice(0,Math.max(12,Math.ceil(ranked.length*.45))).filter(a=>a[0]>Math.max(9,peak*.16)).map(a=>sample(a[1]));if(!fg.length)throw Error('No foreground seeds');
+ const F=colors(fg),strength=clamp(Number(opts.sensitivity??50),0,100);
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){let i=y*W+x;U[i]=clamp((D[i]-dist(i,F))/24+(center(x,y)-.55)*.60+(strength-50)/65,-5,5);if(D[i]<6)U[i]=Math.min(U[i],-2.5);if((x===0||x===W-1)&&y<H*.32||y===0&&(x<W*.30||x>W*.70))U[i]-=1.6;P[i]=1/(1+Math.exp(-U[i]));}
+ function neighbors(i,fn){let x=i%W,y=(i/W)|0;if(x)fn(i-1);if(x<W-1)fn(i+1);if(y)fn(i-W);if(y<H-1)fn(i+W);}
+ function weight(i,j){let a=i*3,b=j*3;return Math.exp(-sq(rgb[a],rgb[a+1],rgb[a+2],rgb[b],rgb[b+1],rgb[b+2])/2500);}
+ for(let k=0;k<8;k++){for(let i=0;i<N;i++){let sum=0,ws=0;neighbors(i,j=>{let v=weight(i,j);sum+=v*(P[j]-.5);ws+=v;});T[i]=1/(1+Math.exp(-(U[i]+(ws?3.2*sum/ws:0))));}[P,T]=[T,P];}
+ const seen=new Uint8Array(N),queue=new Int32Array(N),components=[];let total=0;
+ for(let i=0;i<N;i++)if(P[i]>.52&&!seen[i]){let head=0,tail=1,score=0;queue[0]=i;seen[i]=1;while(head<tail){let p=queue[head++];score+=P[p]*(.65+.35*center(p%W,(p/W)|0));neighbors(p,j=>{if(!seen[j]&&P[j]>.52){seen[j]=1;queue[tail++]=j;}});}components.push({score,ids:queue.slice(0,tail)});}
+ components.sort((a,b)=>b.score-a.score);if(!components.length)throw Error('No foreground component');
+ for(const c of components)if(c.score>=components[0].score*.12&&c.ids.length>=Math.max(3,N*.0005))for(const i of c.ids){L[i]=1;total++;}
+ // Fill bounded internal holes, not open background connected to the image frame.
+ const closed=new Uint8Array(N),dilated=new Uint8Array(N);for(let y=0;y<H;y++)for(let x=0;x<W;x++){let i=y*W+x,hit=0;for(let dy=-2;dy<=2&&!hit;dy++)for(let dx=-2;dx<=2;dx++){let X=x+dx,Y=y+dy;if(X>=0&&X<W&&Y>=0&&Y<H&&L[Y*W+X]){hit=1;break;}}dilated[i]=hit;}
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){let i=y*W+x,hit=1;for(let dy=-2;dy<=2&&hit;dy++)for(let dx=-2;dx<=2;dx++){let X=x+dx,Y=y+dy;if(X>=0&&X<W&&Y>=0&&Y<H&&!dilated[Y*W+X]){hit=0;break;}}closed[i]=hit;}
+ seen.fill(0);for(let i=0;i<N;i++)if(!closed[i]&&!seen[i]){let head=0,tail=1,borderTouch=false;queue[0]=i;seen[i]=1;while(head<tail){let j=queue[head++],x=j%W,y=(j/W)|0;if(!x||!y||x===W-1||y===H-1)borderTouch=true;neighbors(j,k=>{if(!closed[k]&&!seen[k]){seen[k]=1;queue[tail++]=k;}});}if(!borderTouch&&tail<=Math.min(.045*N,.12*total))for(let j=0;j<tail;j++){const k=queue[j];if(!L[k]){L[k]=1;total++;}}}
+ for(let i=0;i<N;i++)if(closed[i]&&!L[i]){L[i]=1;total++;}
+ if(total/N<.008||total/N>.96)throw Error('Ambiguous foreground coverage; adjust sensitivity');
+ // D9.3: optional geometric portrait prior, data-dependent color graph cut. No trained classifier.
+ let hairAnchors=[];
+ function portraitRefine(){
+  const warm=new Uint8Array(N),tmp=new Uint8Array(N),closedWarm=new Uint8Array(N),visited=new Uint8Array(N),anchors=[];
+  for(let y=0;y<Math.floor(H*.43);y++)for(let x=0;x<W;x++){let k=(y*W+x)*3,r=rgb[k],g=rgb[k+1],b=rgb[k+2];warm[y*W+x]=+(r>55&&r>g+7&&g>b-3&&r-b>12&&r-b<125&&r<250);}
+  function morph(a,b,dilate,r){for(let y=0;y<H;y++)for(let x=0;x<W;x++){let v=dilate?0:1;for(let dy=-r;dy<=r&&v!==+dilate;dy++)for(let dx=-r;dx<=r;dx++){let X=x+dx,Y=y+dy;if(X<0||Y<0||X>=W||Y>=H)continue;if(a[Y*W+X]===+dilate){v=+dilate;break;}}b[y*W+x]=v;}}
+  morph(warm,tmp,true,2);morph(tmp,closedWarm,false,2);morph(closedWarm,tmp,false,1);morph(tmp,closedWarm,true,1);
+  for(let i=0;i<N;i++)if(closedWarm[i]&&!visited[i]){let head=0,tail=1,x0=W,y0=H,x1=0,y1=0,sx=0;queue[0]=i;visited[i]=1;while(head<tail){let j=queue[head++],x=j%W,y=(j/W)|0;x0=Math.min(x0,x);y0=Math.min(y0,y);x1=Math.max(x1,x);y1=Math.max(y1,y);sx+=x;neighbors(j,k=>{if(closedWarm[k]&&!visited[k]){visited[k]=1;queue[tail++]=k;}});}let ww=x1-x0+1,hh=y1-y0+1;if(tail>N*.008&&y0<H*.3&&x0>2&&x1<W-3&&ww>W*.07&&hh>H*.06&&ww/hh>.35&&ww/hh<2&&ww<W*.5&&hh<H*.43)anchors.push({x:sx/tail,y:y0,w:ww,h:hh,area:tail});}
+  if(!anchors.length||anchors.length>3)return 0;
+  const prior=new Float32Array(N),hard=new Int8Array(N),mask=new Uint8Array(N),texture=new Float32Array(N),sat=new Float32Array(N);
+  for(let i=0;i<N;i++){let k=i*3,r=rgb[k],g=rgb[k+1],b=rgb[k+2];sat[i]=Math.max(r,g,b)-Math.min(r,g,b);let sum=0,count=0;neighbors(i,j=>{let q=j*3;sum+=Math.sqrt(sq(r,g,b,rgb[q],rgb[q+1],rgb[q+2])/3);count++;});texture[i]=sum/Math.max(1,count);}
+  const tex=new Float32Array(N);for(let y=0;y<H;y++)for(let x=0;x<W;x++){let sum=0,count=0;for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++){let X=x+dx,Y=y+dy;if(X>=0&&X<W&&Y>=0&&Y<H){sum+=texture[Y*W+X];count++;}}tex[y*W+x]=sum/count;}
+  let bottom=[];if(anchors.length>1){let l=sample((H-2)*W+1),r=sample((H-2)*W+W-2);if(sq(...l,...r)<2700&&Math.max(...l)-Math.min(...l)>35&&Math.max(...r)-Math.min(...r)>35){let samples=[];for(let y=Math.floor(H*.94);y<H;y++)for(let x=0;x<W;x++)if(x<W*.04||x>W*.96)samples.push(sample(y*W+x));bottom=colors(samples.map(a=>a.slice(0,3)));}}
+
+  let bodyEvidence=0;for(let y=Math.floor(H*.78);y<H;y++)for(let x=0;x<W;x++)bodyEvidence+=L[y*W+x];
+  const extendsBottom=bodyEvidence>W*H*.016;
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){let i=y*W+x,q=0,core=false;for(const a of anchors){let t=clamp((y-(a.y+a.h*.72))/a.h,0,1),width=a.w*(.76+1.12*t);if(y<a.y+a.h*.15)width*=Math.sqrt(Math.max(.10,1-((y-(a.y+a.h*.15))/(a.h*.65))**2));let v=y<a.y-a.h*.52?0:clamp((1.17-Math.abs(x-a.x)/Math.max(1,width))*2,0,1);if(!extendsBottom&&y>a.y+a.h*2.7)v*=clamp((a.y+a.h*3.4-y)/(a.h*.7),0,1);q=Math.max(q,v);let head=((x-a.x)/Math.max(a.w*.36,1))**2+((y-(a.y+a.h*.55))/Math.max(a.h*.45,1))**2<1;let torso=extendsBottom&&y>a.y+a.h*.95&&Math.abs(x-a.x)<a.w*.25&&y>H*.28;core||=head||torso;}prior[i]=q;hard[i]=core?1:q<.015?-1:0;mask[i]=+(core||(L[i]&&q>.25));if(bottom.length&&y>H*.68&&!core&&dist(i,bottom)<13&&sat[i]>35){hard[i]=-1;mask[i]=0;}}
+  // Fit image-specific color clusters to current foreground and background, then optimize a Potts energy by max-flow/min-cut.
+  const beta=(()=>{let sum=0,count=0;for(let i=0;i<N;i++)neighbors(i,j=>{if(j>i){let a=i*3,b=j*3;sum+=sq(rgb[a],rgb[a+1],rgb[a+2],rgb[b],rgb[b+1],rgb[b+2]);count++;}});return count/(2*Math.max(sum,1));})();
+  function fit(kind,minY=0){const samples=[];for(let y=minY;y<H;y+=2)for(let x=0;x<W;x+=2){let i=y*W+x;if(mask[i]===kind&&(kind?prior[i]>.25:prior[i]<.85))samples.push([...sample(i),tex[i]]);}if(!samples.length)return null;const centers=colors(samples.map(a=>a.slice(0,3))),stats=centers.map(c=>({c,n:0,v:[0,0,0,0],tex:0,tex2:0}));for(const a of samples){let j=0,best=Infinity;for(let k=0;k<centers.length;k++){let d=sq(...a.slice(0,3),...centers[k]);if(d<best){best=d;j=k;}}let z=stats[j];z.n++;z.tex+=a[3];z.tex2+=a[3]*a[3];for(let c=0;c<3;c++)z.v[c]+=(a[c]-z.c[c])**2;}for(const z of stats){z.tex/=Math.max(1,z.n);z.v=z.v.map(v=>Math.max(64,v/Math.max(1,z.n)));z.v[3]=Math.max(5,z.tex2/Math.max(1,z.n)-z.tex*z.tex);z.log=.5*Math.log(z.v[0]*z.v[1]*z.v[2])-Math.log(Math.max(.005,z.n/samples.length));}return stats;}
+  // Directed residual graph with integral capacities; add symmetric grid edges once.
+  function cost(i,model){let k=i*3,best=Infinity;for(const z of model){let c=z.log;for(let a=0;a<3;a++)c+=(rgb[k+a]-z.c[a])**2/(2*z.v[a]);c+=(anchors.length>1?.9:0)*(.5*Math.log(z.v[3])+(tex[i]-z.tex)**2/(2*z.v[3]));best=Math.min(best,c);}return best;}
+  function cut(A,B){const V=N+2,S=N,T=N+1,head=new Int32Array(V).fill(-1),to=new Int32Array(N*12+16),next=new Int32Array(to.length),cap=new Int32Array(to.length);let e=0;
+   function edge(a,b,c,rev=0){to[e]=b;cap[e]=c;next[e]=head[a];head[a]=e++;to[e]=a;cap[e]=rev;next[e]=head[b];head[b]=e++;}
+   for(let i=0;i<N;i++){let p=prior[i],df=cost(i,A),db=cost(i,B),bias=clamp((p-.5)*2,-1,1)*6;let low=Math.min(df,db),fg=Math.round(Math.min(300,(df-low)*12)+Math.max(0,-bias)),bg=Math.round(Math.min(300,(db-low)*12)+Math.max(0,bias));if(hard[i]===1){fg=0;bg=20000;}if(hard[i]===-1){fg=20000;bg=0;}edge(S,i,bg);edge(i,T,fg);let x=i%W,y=(i/W)|0;function pair(j){let a=i*3,b=j*3,v=Math.round(4+65*Math.exp(-beta*sq(rgb[a],rgb[a+1],rgb[a+2],rgb[b],rgb[b+1],rgb[b+2])));edge(i,j,v,v);}if(x<W-1)pair(i+1);if(y<H-1)pair(i+W);}
+   const level=new Int32Array(V),cur=new Int32Array(V),q=new Int32Array(V);function bfs(){level.fill(-1);level[S]=0;let a=0,b=1;q[0]=S;while(a<b){let v=q[a++];for(let z=head[v];z!==-1;z=next[z]){let u=to[z];if(cap[z]>0&&level[u]<0){level[u]=level[v]+1;q[b++]=u;}}}return level[T]>=0;}
+   function dfs(v,f){if(v===T)return f;for(let z=cur[v];z!==-1;z=next[z]){cur[v]=z;let u=to[z];if(cap[z]>0&&level[u]===level[v]+1){let got=dfs(u,Math.min(f,cap[z]));if(got){cap[z]-=got;cap[z^1]+=got;return got;}}}cur[v]=-1;return 0;}
+   let rounds=0;while(bfs()){if(++rounds>900)return false;cur.set(head);while(dfs(S,1<<28));}for(let i=0;i<N;i++)mask[i]=+(level[i]>=0);return true;
+  }
+  for(let k=0;k<3;k++){const a=fit(1),b=fit(0);if(!a||!b||!cut(a,b))return 0;}
+  // Only accept components connected to confident anchor interiors; do not retain isolated background islands.
+  visited.fill(0);let count=0;const kept=new Uint8Array(N);for(let i=0;i<N;i++)if(mask[i]&&!visited[i]){let a=0,b=1,anchored=false;queue[0]=i;visited[i]=1;while(a<b){let j=queue[a++];if(hard[j]===1)anchored=true;neighbors(j,k=>{if(mask[k]&&!visited[k]){visited[k]=1;queue[b++]=k;}});}if(anchored)for(let j=0;j<b;j++){kept[queue[j]]=1;count++;}}
+  if(count<N*.015||count>N*.94)return 0;// Preserve bounded object interiors; do not fill holes connected to exterior.
+  const a=new Uint8Array(N),b=new Uint8Array(N);morph(kept,a,true,2);morph(a,b,false,2);for(let i=0;i<N;i++)if(b[i]&&!kept[i]&&prior[i]>.25&&hard[i]!==-1)kept[i]=1;
+  visited.fill(0);for(let i=0;i<N;i++)if(!kept[i]&&!visited[i]){let h=0,t=1,touch=false,inside=true;queue[0]=i;visited[i]=1;while(h<t){let j=queue[h++],x=j%W,y=(j/W)|0;if(!x||!y||x===W-1||y===H-1)touch=true;if(prior[j]<.2||hard[j]===-1)inside=false;neighbors(j,k=>{if(!kept[k]&&!visited[k]){visited[k]=1;queue[t++]=k;}});}if(!touch&&inside&&t<N*.012)for(let k=0;k<t;k++)kept[queue[k]]=1;}
+  // Lower frame recovery only when both corners establish a coherent chromatic background.
+  if(anchors.length>1&&bottom.length){
+   const initial=kept.slice(),carpet=new Uint8Array(N),groupMid=anchors.reduce((sum,k)=>sum+k.x,0)/anchors.length;for(let y=Math.floor(H*.65);y<H;y++)for(let x=0;x<W;x++){let i=y*W+x;carpet[i]=+(dist(i,bottom)<26&&sat[i]>30);}
+   for(let y=Math.floor(H*.70);y<H;y++){let start=y*W,le=0,re=0;for(let x=0;x<Math.max(3,Math.floor(W*.06));x++){le+=carpet[start+x];re+=carpet[start+W-1-x];}if(le<2&&re<2)continue;
+    for(let x=0;x<W;){if(carpet[start+x]){x++;continue;}let a=x,hit=0;while(x<W&&!carpet[start+x]){hit+=kept[start+x];x++;}let z=x-a;if(z>3&&hit>=Math.max(3,z*.16))for(let j=a;j<x;j++){let i=start+j;const side=j<groupMid?0:1;let bounded=(side===0&&le>=2&&a>0)||(side===1&&re>=2&&x<W);if(bounded&&prior[i]>.15&&hard[i]!==-1)kept[i]=1;}}
+   }
+   // Fit the recovered lower body separately and extend it along actual image edges, not a row cutoff.
+   const startY=Math.floor(H*.60),save=kept.slice(),added=new Int32Array(W);for(let i=0;i<N;i++)if(save[i]&&!initial[i])added[i%W]++;const corridor=new Uint8Array(W);for(let x=0;x<W;x++)for(let dx=-3;dx<=3;dx++)if(x+dx>=0&&x+dx<W&&added[x+dx]>=Math.max(3,H*.025))corridor[x]=1;mask.set(kept);
+   for(let i=0;i<N;i++){const y=(i/W)|0;if(y<startY){hard[i]=kept[i]?1:-1;continue;}if(carpet[i]&&sat[i]>45){hard[i]=-1;mask[i]=0;continue;}if(prior[i]<.12||(!corridor[i%W]&&!save[i])){hard[i]=-1;mask[i]=0;continue;}if(kept[i]){let solid=true;neighbors(i,j=>{if(!kept[j])solid=false;});if(solid)hard[i]=1;}}
+   const a=fit(1,startY),b=fit(0,startY);if(a&&b&&cut(a,b)){for(let i=startY*W;i<N;i++){if(hard[i]===-1&&carpet[i])kept[i]=0;else if(mask[i]&&prior[i]>.12&&corridor[i%W])kept[i]=1;}}
+  }
+  L.set(kept);total=kept.reduce((a,b)=>a+b,0);hairAnchors=anchors;return anchors.length;
+ }
+ let anchorsUsed=0;if(opts.portraitRefine!==false){try{anchorsUsed=portraitRefine();}catch(e){if(!(e instanceof RangeError))throw e;}}
+
+ function nearest(kind){let dest=new Int32Array(N).fill(-1),head=0,tail=0;for(let y=1;y<H-1;y++)for(let x=1;x<W-1;x++){let i=y*W+x;if(L[i]!==kind)continue;let solid=true;for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++)if(L[(y+dy)*W+x+dx]!==kind)solid=false;if(solid){dest[i]=i;queue[tail++]=i;}}while(head<tail){let p=queue[head++];neighbors(p,j=>{if(dest[j]<0){dest[j]=dest[p];queue[tail++]=j;}});}return dest;}
+ const nf=nearest(1),nb=nearest(0),out=new Uint8ClampedArray(src),linear=new Float32Array(256);let opaque=0,soft=0,transparent=0;
+ for(let i=0;i<256;i++){let a=i/255;linear[i]=a<=.04045?a/12.92:((a+.055)/1.055)**2.4;}
+ const lin=v=>linear[clamp(Math.round(v),0,255)],gamma=v=>255*(v<=.0031308?12.92*v:1.055*v**(1/2.4)-.055);
+ // Cache the small set of foreground/background sample pairs per analysis cell.
+ let cachedScalars=0;const pairCache=new Array(N),linearRGB=new Float64Array(rgb.length);for(let i=0;i<rgb.length;i++)linearRGB[i]=lin(rgb[i]);
+ function pairs(i,X,Y,fi,bi){if(pairCache[i])return pairCache[i];let fs=[fi],bs=[bi],data=[];for(const [ox,oy] of [[-2,0],[2,0],[0,-2],[0,2]]){let q=clamp(Y+oy,0,H-1)*W+clamp(X+ox,0,W-1);if(nf[q]>=0&&!fs.includes(nf[q]))fs.push(nf[q]);if(nb[q]>=0&&!bs.includes(nb[q]))bs.push(nb[q]);}for(const f of fs)for(const b of bs){let fk=f*3,bk=b*3,F0=linearRGB[fk],F1=linearRGB[fk+1],F2=linearRGB[fk+2],B0=linearRGB[bk],B1=linearRGB[bk+1],B2=linearRGB[bk+2],dr=F0-B0,dg=F1-B1,db=F2-B2,den=dr*dr+dg*dg+db*db;if(den<.002)continue;let fd=(X-f%W)**2+(Y-Math.floor(f/W))**2,bd=(X-b%W)**2+(Y-Math.floor(b/W))**2;data.push(F0,F1,F2,B0,B1,B2,dr,dg,db,den,fd+bd);}if(cachedScalars+data.length<=1000000){pairCache[i]=data;cachedScalars+=data.length;}return data;}
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){let u=clamp((x+.5)*W/w-.5,0,W-1),v=clamp((y+.5)*H/h-.5,0,H-1),X=Math.round(u),Y=Math.round(v),i=Y*W+X,p=(y*w+x)*4,fi=nf[i],bi=nb[i],other=L[i]?bi:fi,a=L[i];
+ if(fi>=0&&bi>=0&&Math.hypot(X-other%W,Y-Math.floor(other/W))<=4){
+ let x0=Math.floor(u),y0=Math.floor(v),x1=Math.ceil(u),y1=Math.ceil(v),dx=u-x0,dy=v-y0,prior=(L[y0*W+x0]*(1-dx)+L[y0*W+x1]*dx)*(1-dy)+(L[y1*W+x0]*(1-dx)+L[y1*W+x1]*dx)*dy;
+ let cr=linear[src[p]],cg=linear[src[p+1]],cb=linear[src[p+2]],best=Infinity,projection=prior,confidence=0,br=0,bg=0,bb=0,fr=0,fg=0,fb=0;
+ const data=pairs(i,X,Y,fi,bi);for(let z=0;z<data.length;z+=11){let F0=data[z],F1=data[z+1],F2=data[z+2],B0=data[z+3],B1=data[z+4],B2=data[z+5],dr=data[z+6],dg=data[z+7],db=data[z+8],den=data[z+9],alpha=clamp(((cr-B0)*dr+(cg-B1)*dg+(cb-B2)*db)/den,0,1),res=(cr-B0-alpha*dr)**2+(cg-B1-alpha*dg)**2+(cb-B2-alpha*db)**2,cost=res/(den+.01)+.006*(alpha-prior)**2+.0008*data[z+10]+.001/(den+.02);if(cost<best){best=cost;projection=alpha;confidence=den/(den+.006+8*res);br=B0;bg=B1;bb=B2;fr=F0;fg=F1;fb=F2;}}
+
+ a=clamp(confidence*projection+(1-confidence)*prior,0,1);if(a<.018)a=0;if(a>.982)a=1;
+ // A deep, high-confidence foreground core stays opaque; thin exterior strands may be recovered only near boundary.
+ if(L[i]&&prior>.99&&Math.hypot(X-bi%W,Y-Math.floor(bi/W))>3)a=Math.max(a,.98);
+ if(opts.rgbLock===false&&a>.02&&a<.995&&confidence>.35){const lambda=.025+(1-confidence)*.15,div=a*a+lambda,k=confidence*Math.min(1,(1-a)*5);function recover(c,b,f){return gamma(clamp((a*(c-(1-a)*b)+lambda*f)/div,0,1));}out[p]=src[p]*(1-k)+recover(cr,br,fr)*k;out[p+1]=src[p+1]*(1-k)+recover(cg,bg,fg)*k;out[p+2]=src[p+2]*(1-k)+recover(cb,bb,fb)*k;}}
+
+ out[p+3]=Math.round(a*src[p+3]);if(out[p+3]===0)transparent++;else if(out[p+3]===255)opaque++;else soft++;}
+ // Exterior dark-strand recovery, only against locally smooth bright backgrounds.
+ let ridgeRecovered=0;
+ if(opts.strandRefine!==false&&hairAnchors.length===1){const a=hairAnchors[0],x0=clamp(Math.floor((a.x-a.w*1.3)*w/W),0,w-1),x1=clamp(Math.ceil((a.x+a.w*1.3)*w/W),0,w-1),y0=clamp(Math.floor((a.y-a.h*.65)*h/H),0,h-1),y1=clamp(Math.ceil((a.y+a.h*1.18)*h/H),0,h-1),rw=x1-x0+1,rh=y1-y0+1,nr=rw*rh;
+  const ridge=new Uint8Array(nr),visitedR=new Uint8Array(nr),qr=new Int32Array(nr);const axes=[[1,0,0,1],[0,1,1,0],[1,1,1,-1],[1,-1,1,1]];
+  function Y(x,y){let p=(y*w+x)*4;return .2126*src[p]+.7152*src[p+1]+.0722*src[p+2];}
+  for(let y=Math.max(6,y0);y<=Math.min(h-7,y1);y++)for(let x=Math.max(6,x0);x<=Math.min(w-7,x1);x++){let X=Math.round(clamp((x+.5)*W/w-.5,0,W-1)),Z=Math.round(clamp((y+.5)*H/h-.5,0,H-1)),i=Z*W+X,p=(y*w+x)*4,fi=nf[i],bi=nb[i],k=(y-y0)*rw+x-x0;if(L[i]||out[p+3]>180||fi<0||bi<0||Math.hypot(X-fi%W,Z-Math.floor(fi/W))>10)continue;
+   let f=fi*3,b=bi*3,F=.2126*rgb[f]+.7152*rgb[f+1]+.0722*rgb[f+2],B=.2126*rgb[b]+.7152*rgb[b+1]+.0722*rgb[b+2];if(B-F<40)continue;
+   let smooth=true;for(const [dx,dy] of [[-2,0],[2,0],[0,-2],[0,2]]){let q=clamp(Z+dy,0,H-1)*W+clamp(X+dx,0,W-1),bq=nb[q]*3;if(nb[q]<0||sq(rgb[b],rgb[b+1],rgb[b+2],rgb[bq],rgb[bq+1],rgb[bq+2])>500){smooth=false;break;}}if(!smooth)continue;
+   let c=Y(x,y),best=0;for(const [dx,dy,tx,ty] of axes){for(const r of [2,3]){let l=Y(x-r*dx,y-r*dy),rgt=Y(x+r*dx,y+r*dy),response=Math.min(l,rgt)-c;if(response<2.8||Math.abs(l-rgt)>9||Math.abs((l+rgt)*.5-B)>14)continue;let support=0;for(const t of [-1,1]){let xx=x+t*tx,yy=y+t*ty,v=Y(xx,yy),fl=Math.min(Y(xx-r*dx,yy-r*dy),Y(xx+r*dx,yy+r*dy))-v;if(fl>1.8)support++;}if(!support)continue;let alpha=clamp(response/(B-F),0,.72);best=Math.max(best,alpha);}}
+   if(best>.018)ridge[k]=Math.round(best*255);
+  }
+  let head=0,tail=0;for(let yy=0;yy<rh;yy++)for(let xx=0;xx<rw;xx++){let k=yy*rw+xx;if(!ridge[k])continue;let touch=false;for(let dy=-2;dy<=2&&!touch;dy++)for(let dx=-2;dx<=2;dx++){let X=x0+xx+dx,Y=y0+yy+dy;if(X>=0&&X<w&&Y>=0&&Y<h&&out[(Y*w+X)*4+3]>45){touch=true;break;}}if(touch){visitedR[k]=1;qr[tail++]=k;}}
+  while(head<tail){let k=qr[head++],xx=k%rw,yy=Math.floor(k/rw);for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){let X=xx+dx,Y=yy+dy;if(X<0||X>=rw||Y<0||Y>=rh)continue;let j=Y*rw+X;if(ridge[j]&&!visitedR[j]){visitedR[j]=1;qr[tail++]=j;}}}
+  for(let k=0;k<nr;k++)if(visitedR[k]){let x=x0+k%rw,y=y0+Math.floor(k/rw),p=(y*w+x)*4;let A=Math.round(ridge[k]*src[p+3]/255);if(A>out[p+3]+2){let old=out[p+3];out[p+3]=A;ridgeRecovered++;if(old===0){transparent--;soft++;}if(opts.rgbLock===false){let X=Math.round(clamp((x+.5)*W/w-.5,0,W-1)),Z=Math.round(clamp((y+.5)*H/h-.5,0,H-1)),i=Z*W+X,fi=nf[i];if(fi>=0){let blend=.75;for(let c=0;c<3;c++)out[p+c]=src[p+c]*(1-blend)+rgb[fi*3+c]*blend;}}}}
+ }
+ // D10: Levin et al. closed-form matting, compact unknown-only Laplacian / Jacobi PCG.
+ // Adapted from PyMatting cf_laplacian and estimate_alpha_cf (MIT, 2020 PyMatting).
+ function closedForm(){
+  const n=w*h, base=new Float32Array(n), dist=new Uint8Array(n).fill(255), id=new Int32Array(n).fill(-1),q=new Int32Array(n);let head=0,tail=0;
+  for(let i=0;i<n;i++)base[i]=out[i*4+3]/255;
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){let i=y*w+x,a=base[i];if((a>0&&a<1)||(x&&((a>=.5)!==(base[i-1]>=.5)))||(y&&((a>=.5)!==(base[i-w]>=.5)))){dist[i]=0;q[tail++]=i;}}
+  const radius=4;
+  while(head<tail){let i=q[head++],x=i%w,y=(i/w)|0,d=dist[i]+1;if(d>radius)continue;for(const j of [x?i-1:-1,x<w-1?i+1:-1,y?i-w:-1,y<h-1?i+w:-1])if(j>=0&&dist[j]>d){dist[j]=d;q[tail++]=j;}}
+  if(!tail||tail>220000)return {applied:false,reason:tail?'unknown band exceeds memory budget':'empty band',unknown:tail};
+  for(let k=0;k<tail;k++)id[q[k]]=k;
+  let A=new Float32Array(tail*25),rhs=new Float64Array(tail),vals=new Float64Array(27),ix=new Int32Array(9),mu=new Float64Array(3),xv=new Float64Array(tail),diag=new Float64Array(tail);
+  for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){let count=0,z=0;mu.fill(0);for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){let i=(y+dy)*w+x+dx;ix[z++]=i;if(id[i]>=0)count++;}if(!count)continue;
+   for(let j=0;j<9;j++)for(let c=0;c<3;c++){let a=linear[src[ix[j]*4+c]];vals[j*3+c]=a;mu[c]+=a/9;}
+   let a00=1e-7,a01=0,a02=0,a11=1e-7,a12=0,a22=1e-7;
+   for(let j=0;j<9;j++){let p=j*3,r=vals[p]-mu[0],g=vals[p+1]-mu[1],b=vals[p+2]-mu[2];vals[p]=r;vals[p+1]=g;vals[p+2]=b;a00+=r*r;a01+=r*g;a02+=r*b;a11+=g*g;a12+=g*b;a22+=b*b;}
+   const det=a00*a11*a22+2*a01*a02*a12-a00*a12*a12-a11*a02*a02-a22*a01*a01;
+   if(!(det>0))continue;
+   const m00=(a11*a22-a12*a12)*9/det,m01=(a02*a12-a01*a22)*9/det,m02=(a01*a12-a02*a11)*9/det,m11=(a00*a22-a02*a02)*9/det,m12=(a01*a02-a00*a12)*9/det,m22=(a00*a11-a01*a01)*9/det;
+   for(let j=0;j<9;j++){let row=id[ix[j]];if(row<0)continue;let p=j*3,r=vals[p],g=vals[p+1],b=vals[p+2],c0=m00*r+m01*g+m02*b,c1=m01*r+m11*g+m12*b,c2=m02*r+m12*g+m22*b;
+    for(let k=0;k<9;k++){let value=(j===k?1:0)-(1+c0*vals[k*3]+c1*vals[k*3+1]+c2*vals[k*3+2])/9;if(id[ix[k]]>=0){let off=(((k/3)|0)-((j/3)|0)+2)*5+(k%3-j%3+2);A[row*25+off]+=value;}else rhs[row]-=value*base[ix[k]];}}
+  }
+  // Small screen term anchors ambiguous isolated components; this is a regularized CF variant.
+  const lambda=.015;for(let i=0;i<tail;i++){A[i*25+12]+=lambda;diag[i]=Math.max(lambda,A[i*25+12]);xv[i]=base[q[i]];rhs[i]+=lambda*xv[i];}
+  const r=new Float64Array(tail),z=new Float64Array(tail),p=new Float64Array(tail),ap=new Float64Array(tail);
+  // D17: cache unknown-only adjacency once, preserving the original summation order.
+  const adjacency=tail<=100000?new Int32Array(tail*25).fill(-1):null;
+  if(adjacency)for(let k=0;k<tail;k++){let i=q[k],x=i%w,y=(i/w)|0;for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++){if(x+dx<0||x+dx>=w||y+dy<0||y+dy>=h)continue;adjacency[k*25+(dy+2)*5+dx+2]=id[i+dy*w+dx];}}
+  function mul(v,dst){if(adjacency){for(let k=0;k<tail;k++){let s=0,p=k*25;for(let z=0;z<25;z++){let j=adjacency[p+z];if(j>=0)s+=A[p+z]*v[j];}dst[k]=s;}return;}for(let k=0;k<tail;k++){let i=q[k],x=i%w,y=(i/w)|0,s=0;for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++){if(x+dx<0||x+dx>=w||y+dy<0||y+dy>=h)continue;let j=id[i+dy*w+dx];if(j>=0)s+=A[k*25+(dy+2)*5+dx+2]*v[j];}dst[k]=s;}}
+  mul(xv,ap);let rho=0,norm=0;for(let i=0;i<tail;i++){r[i]=rhs[i]-ap[i];z[i]=r[i]/diag[i];p[i]=z[i];rho+=r[i]*z[i];norm+=rhs[i]*rhs[i];}const tolerance=Math.max(1e-12,norm*1e-8);let iter=0,err=Infinity;
+  for(;iter<120;iter++){err=0;for(let i=0;i<tail;i++)err+=r[i]*r[i];if(err<tolerance)break;mul(p,ap);let den=0;for(let i=0;i<tail;i++)den+=p[i]*ap[i];if(!(den>0))break;let a=rho/den,newrho=0;for(let i=0;i<tail;i++){xv[i]+=a*p[i];r[i]-=a*ap[i];z[i]=r[i]/diag[i];newrho+=r[i]*z[i];}let beta=newrho/rho;for(let i=0;i<tail;i++)p[i]=z[i]+beta*p[i];rho=newrho;}
+  if(!Number.isFinite(err)||err>Math.max(tolerance,norm*.0001))return {applied:false,reason:'PCG residual above threshold',unknown:tail,iterations:iter,residual:Math.sqrt(err/Math.max(norm,1e-12))};
+  for(let k=0;k<tail;k++){let i=q[k],a=clamp(xv[k],0,src[i*4+3]/255);out[i*4+3]=Math.round(a*255);}
+  return {applied:true,unknown:tail,iterations:iter,residual:Math.sqrt(err/Math.max(norm,1e-12))};
+ }
+ // PyMatting estimate_foreground_ml (MIT, copyright 2020 PyMatting).
+ // Port of Germer et al. 2020 multilevel foreground/background estimation, with bounded work resolution.
+ function foregroundML(){
+  const factor=Math.min(1,Math.sqrt(2000000/(w*h))),w0=Math.max(2,Math.round(w*factor)),h0=Math.max(2,Math.round(h*factor)),levels=Math.ceil(Math.log2(Math.max(w0,h0)));let fp=new Float32Array(3),bp=new Float32Array(3),fc=0,bc=0;
+  for(let i=0;i<w*h;i++){let a=out[4*i+3];if(a>229){fc++;for(let c=0;c<3;c++)fp[c]+=src[4*i+c]/255;}if(a<26){bc++;for(let c=0;c<3;c++)bp[c]+=src[4*i+c]/255;}}
+  for(let c=0;c<3;c++){fp[c]/=fc+1e-5;bp[c]/=bc+1e-5;}
+  let pw=1,ph=1;
+  for(let lev=0;lev<=levels;lev++){let W=Math.round(w0**(lev/levels)),H=Math.round(h0**(lev/levels)),n=W*H,A=new Float32Array(n),I=new Float32Array(n*3),F=new Float32Array(n*3),B=new Float32Array(n*3);
+   for(let y=0;y<H;y++)for(let x=0;x<W;x++){let i=y*W+x,j=Math.floor(y*h/H)*w+Math.floor(x*w/W),k=Math.floor(y*ph/H)*pw+Math.floor(x*pw/W);A[i]=out[j*4+3]/255;for(let c=0;c<3;c++){I[i*3+c]=src[j*4+c]/255;F[i*3+c]=fp[k*3+c];B[i*3+c]=bp[k*3+c];}}
+   let iters=W<=32&&H<=32?10:2;
+   for(let it=0;it<iters;it++)for(let y=0;y<H;y++)for(let x=0;x<W;x++){let i=y*W+x,a=A[i],b=1-a,a00=a*a,a01=a*b,a11=b*b,j=i*3,r0=a*I[j],r1=a*I[j+1],r2=a*I[j+2],s0=b*I[j],s1=b*I[j+1],s2=b*I[j+2];for(const k of [x?i-1:i,x<W-1?i+1:i,y?i-W:i,y<H-1?i+W:i]){let d=1e-5+Math.abs(a-A[k]),p=k*3;a00+=d;a11+=d;r0+=d*F[p];r1+=d*F[p+1];r2+=d*F[p+2];s0+=d*B[p];s1+=d*B[p+1];s2+=d*B[p+2];}let d=a00*a11-a01*a01;F[j]=clamp((a11*r0-a01*s0)/d,0,1);F[j+1]=clamp((a11*r1-a01*s1)/d,0,1);F[j+2]=clamp((a11*r2-a01*s2)/d,0,1);B[j]=clamp((a00*s0-a01*r0)/d,0,1);B[j+1]=clamp((a00*s1-a01*r1)/d,0,1);B[j+2]=clamp((a00*s2-a01*r2)/d,0,1);}
+   fp=F;bp=B;pw=W;ph=H;
+  }
+  let changed=0;for(let y=0;y<h;y++)for(let x=0;x<w;x++){let i=(y*w+x)*4,a=out[i+3];if(a===0||a===255)continue;let j=(Math.floor(y*ph/h)*pw+Math.floor(x*pw/w))*3;for(let c=0;c<3;c++){let v=Math.round(fp[j+c]*255);if(v!==out[i+c])changed++;out[i+c]=v;}}
+  return {applied:true,workWidth:pw,workHeight:ph,changedChannels:changed};
+ }
+ const cf=opts.closedForm===true?closedForm():{applied:false,reason:'disabled'};
+ // ML reconstructs foreground from original image, not previous dehalo.
+ let ml={applied:false,reason:'RGB Lock'};if(!requestedLock)ml=foregroundML();
+ opaque=soft=transparent=0;for(let i=0;i<w*h;i++){let a=out[i*4+3];if(a===0)transparent++;else if(a===255)opaque++;else soft++;}
+ return {pixels:out,metrics:{width:w,height:h,analysisWidth:W,analysisHeight:H,foregroundFraction:total/N,opaque,soft,transparent,ms:Date.now()-t,anchorsUsed,headRegion:hairAnchors.length===1?[hairAnchors[0].x/W,hairAnchors[0].y/H,hairAnchors[0].w/W,hairAnchors[0].h/H]:null,ridgeRecovered,cf,ml,engine:'D10.1 mathematical candidate'}};
+}
+
+function autoContours(src,w,h,stage=5){
+ const s=Math.min(1,420/Math.max(w,h)),W=Math.max(2,Math.round(w*s)),H=Math.max(2,Math.round(h*s)),N=W*H,rgb=new Float32Array(N*3),warm=new Uint8Array(N),tmp=new Uint8Array(N),clean=new Uint8Array(N),seen=new Uint8Array(N),q=new Int32Array(N),anchors=[];
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){let k=(y*W+x)*3,n=0;for(let j=Math.floor(y*h/H);j<Math.floor((y+1)*h/H);j++)for(let i=Math.floor(x*w/W);i<Math.floor((x+1)*w/W);i++){let p=(j*w+i)*4;for(let c=0;c<3;c++)rgb[k+c]+=src[p+c];n++;}for(let c=0;c<3;c++)rgb[k+c]/=n;let r=rgb[k],g=rgb[k+1],b=rgb[k+2];warm[y*W+x]=+(y<H*.43&&r>55&&r>g+7&&g>b-3&&r-b>12&&r-b<125&&r<250);}
+ function morph(a,b,dilate,r){for(let y=0;y<H;y++)for(let x=0;x<W;x++){let v=dilate?0:1;for(let dy=-r;dy<=r&&v!==+dilate;dy++)for(let dx=-r;dx<=r;dx++){let X=x+dx,Y=y+dy;if(X<0||Y<0||X>=W||Y>=H)continue;if(a[Y*W+X]===+dilate){v=+dilate;break;}}b[y*W+x]=v;}}
+ morph(warm,tmp,true,2);morph(tmp,clean,false,2);morph(clean,tmp,false,1);morph(tmp,clean,true,1);
+ function nb(i,fn){let x=i%W,y=(i/W)|0;if(x)fn(i-1);if(x<W-1)fn(i+1);if(y)fn(i-W);if(y<H-1)fn(i+W);}
+ for(let i=0;i<N;i++)if(clean[i]&&!seen[i]){let h=0,t=1,x0=W,y0=H,x1=0,y1=0,sx=0;q[0]=i;seen[i]=1;while(h<t){let j=q[h++],x=j%W,y=(j/W)|0;x0=Math.min(x0,x);y0=Math.min(y0,y);x1=Math.max(x1,x);y1=Math.max(y1,y);sx+=x;nb(j,k=>{if(clean[k]&&!seen[k]){seen[k]=1;q[t++]=k;}});}let ww=x1-x0+1,hh=y1-y0+1;if(t>N*.008&&y0<H*.3&&x0>2&&x1<W-3&&ww>W*.07&&hh>H*.06&&ww/hh>.35&&ww/hh<2&&ww<W*.5&&hh<H*.43)anchors.push({x:sx/t,y:y0,w:ww,h:hh});}
+ anchors.sort((a,b)=>a.x-b.x);if(anchors.length!==2)return [];
+ const clamp=(v,l,h)=>Math.max(l,Math.min(h,v)),sep=anchors[1].x-anchors[0].x;if(sep<W*.15)return [];
+ // Derive two geometry priors from warm connected components. No manual photo coordinates.
+ return anchors.map((a,i)=>{const dir=i?1:-1,headW=Math.min(a.w*.62,sep*.42),top=a.y-a.h*.11,shoulder=a.y+a.h*.92,bodyX=a.x+dir*sep*.10,bodyW=sep*(stage>=5?clamp(.60+.5*((anchors[1-i].w-a.w)/sep),.50,.73):.60),mid=(anchors[0].x+anchors[1].x)/2;let pts=[[a.x-headW*.45,top],[a.x+headW*.45,top],[a.x+headW,top+a.h*.24],[a.x+headW,shoulder-a.h*.12],[bodyX+bodyW,shoulder+a.h*.12],[bodyX+bodyW,H*.78],[bodyX+bodyW*.72,H],[bodyX-bodyW*.72,H],[bodyX-bodyW,H*.78],[bodyX-bodyW,shoulder+a.h*.12],[a.x-headW,shoulder-a.h*.12],[a.x-headW,top+a.h*.24]];return pts.map(([x,y])=>[clamp(x/W,0,1),clamp(y/H,0,1)]);});
+}
+
+function d12(src,w,h,opts={}){
+ const t=Date.now(),clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+ if(!Number.isInteger(w)||!Number.isInteger(h)||w<2||h<2||w*h>12000000||src.length!==w*h*4)throw Error('Размер вне диапазона 2 px – 12 MP');
+ const points=opts.points;const contours=[points,...(opts.contours??[])];if(contours.length>16||contours.some(p=>!Array.isArray(p)||p.length<3||p.length>10000||p.some(q=>!Array.isArray(q)||q.length!==2||!q.every(Number.isFinite))))throw Error("Некорректный контур");if(!Array.isArray(points)||points.length<3||points.length>10000||points.some(p=>!Array.isArray(p)||p.length!==2||!p.every(Number.isFinite)))throw Error('Обведите объект одной замкнутой линией');
+ const s=Math.min(1,420/Math.max(w,h)),W=Math.max(2,Math.round(w*s)),H=Math.max(2,Math.round(h*s)),N=W*H,rgb=new Float32Array(N*3),mask=new Uint8Array(N),hard=new Int8Array(N),prior=new Float32Array(N),q=new Int32Array(N);
+ const sq=(a,b)=>{let i=a*3,j=b*3;return (rgb[i]-rgb[j])**2+(rgb[i+1]-rgb[j+1])**2+(rgb[i+2]-rgb[j+2])**2;};
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){let k=(y*W+x)*3,n=0;for(let j=Math.floor(y*h/H);j<Math.floor((y+1)*h/H);j++)for(let i=Math.floor(x*w/W);i<Math.floor((x+1)*w/W);i++){let p=(j*w+i)*4;for(let c=0;c<3;c++)rgb[k+c]+=src[p+c];n++;}for(let c=0;c<3;c++)rgb[k+c]/=n;}
+ // Rasterize the user's approximate outline; it is the ONLY initial mask.
+ for(const points of contours)for(let y=0;y<H;y++){let py=(y+.5)/H,cross=[];for(let i=0,j=points.length-1;i<points.length;j=i++){let a=points[i],b=points[j];if((a[1]>py)!==(b[1]>py))cross.push(a[0]+(py-a[1])*(b[0]-a[0])/(b[1]-a[1]));}cross.sort((a,b)=>a-b);for(let i=0;i+1<cross.length;i+=2){let l=Math.max(0,Math.ceil(cross[i]*W-.5)),r=Math.min(W-1,Math.floor(cross[i+1]*W-.5));for(let x=l;x<=r;x++)mask[y*W+x]=1;}}
+ const total=mask.reduce((a,b)=>a+b,0);if(total<.008*N||total>.98*N)throw Error('Обводка должна отделять объект от фона');
+ const distance=new Uint16Array(N).fill(65535);let end=0;function neighbors(i,fn){let x=i%W,y=(i/W)|0;if(x)fn(i-1);if(x<W-1)fn(i+1);if(y)fn(i-W);if(y<H-1)fn(i+W);}
+ for(let i=0;i<N;i++){let edge=false;neighbors(i,j=>{if(mask[i]!==mask[j])edge=true;});if(edge){q[end++]=i;distance[i]=0;}}
+ for(let k=0;k<end;k++){let i=q[k];neighbors(i,j=>{if(distance[j]===65535){distance[j]=distance[i]+1;q[end++]=j;}});}
+ const band=clamp(Math.round(Math.min(W,H)*Number(opts.band??.065)),3,45);
+ for(let i=0;i<N;i++){let d=distance[i];hard[i]=d>=band?(mask[i]?1:-1):0;prior[i]=(mask[i]?1:-1)*Math.min(1,d/band);}
+ // Automatic local background prototypes from image border, independent of user marks.
+ if(opts.autoGroup){
+  const chroma=(i)=>{let k=i*3,r=rgb[k],g=rgb[k+1],b=rgb[k+2];return [r-g,b-g,(r+g+b)/3];};
+  const zones=[[],[]];for(let y=0;y<H;y++)for(let x=0;x<W;x++){let i=y*W+x;if(y<H*.72&&((x<W*.025)||(y<H*.035)))zones[0].push(chroma(i));if(y>H*.91&&(x<W*.035||x>W*.965))zones[1].push(chroma(i));}
+  const bodies=contours.map(c=>({x:(c[4][0]+c[9][0])/2,width:Math.abs(c[4][0]-c[9][0]),y:Math.min(c[4][1],c[9][1])})).sort((a,b)=>b.width-a.width),wide=bodies[0],dir=wide.x>=bodies[1].x?1:-1;
+  const med=a=>{a.sort((a,b)=>a-b);return a[a.length>>1]||0;};const proto=zones.map(z=>[med(z.map(v=>v[0])),med(z.map(v=>v[1])),med(z.map(v=>v[2]))]);
+  for(let i=0;i<N;i++){const y=(i/W)|0,x=i%W,[u,v,l]=chroma(i);const [a,b,c]=proto[0], [d,e,f]=proto[1];
+   // Only activate a chromatic background family when its border samples are visibly chromatic.
+   if(opts.stage>=3&&y<H*.78&&Math.hypot(a,b)>9&&Math.hypot(u-a,v-b)<8&&l>Math.max(30,c*.38)&&l<c*1.65&&(!mask[i]||distance[i]<band*2||x<W*.12)&&!(opts.stage>=5&&(x/W-wide.x)*dir>-.12*wide.width&&y/H>wide.y-.04&&mask[i]&&distance[i]>band*.5)){hard[i]=-1;mask[i]=0;prior[i]=-1;}
+   if(opts.stage>=4&&y>H*.67&&Math.hypot(d,e)>35&&Math.hypot(u-d,v-e)<Math.max(18,Math.hypot(d,e)*.45)&&l<f*1.7){hard[i]=-1;mask[i]=0;prior[i]=-1;}
+  }
+ }
+ // Corrections are actual hard foreground/background seed strokes.
+ const explicit=new Int8Array(N);for(const stroke of opts.strokes??[]){if(![1,-1].includes(stroke.kind))continue;const r=clamp(Math.round(Number(stroke.radius)*Math.min(W,H)),1,30),ps=stroke.points??[];function stamp(x,y){x=Math.round(x);y=Math.round(y);for(let yy=Math.max(0,y-r);yy<=Math.min(H-1,y+r);yy++)for(let xx=Math.max(0,x-r);xx<=Math.min(W-1,x+r);xx++)if((xx-x)**2+(yy-y)**2<=r*r){let i=yy*W+xx;explicit[i]=stroke.kind;hard[i]=stroke.kind;mask[i]=+(stroke.kind===1);prior[i]=stroke.kind;}}for(let i=0;i<ps.length;i++){let p=ps[i],a=ps[i-1]??p,x=p[0]*W,y=p[1]*H,u=a[0]*W,v=a[1]*H,steps=Math.max(1,Math.ceil(Math.hypot(x-u,y-v)/Math.max(1,r*.5)));for(let j=0;j<=steps;j++)stamp(u+(x-u)*j/steps,v+(y-v)*j/steps);}}
+ function fit(kind){let ids=[];for(let i=0;i<N;i+=2)if(mask[i]===kind)ids.push(i);if(!ids.length)throw Error('Не хватает примеров объекта или фона');const C=[ids[ids.length>>1]],K=5;while(C.length<K){let best=-1,bid=ids[0];for(let i of ids){let d=Infinity;for(let c of C)d=Math.min(d,sq(i,c));if(d>best){best=d;bid=i;}}if(best<16)break;C.push(bid);}let centers=C.map(i=>[rgb[i*3],rgb[i*3+1],rgb[i*3+2]]),assign=new Int8Array(ids.length);function delta(i,c){let j=i*3;return (rgb[j]-c[0])**2+(rgb[j+1]-c[1])**2+(rgb[j+2]-c[2])**2;}
+ let stats;for(let it=0;it<6;it++){stats=centers.map(c=>({c:c.slice(),n:0,sum:[0,0,0],v:[0,0,0]}));for(let j=0;j<ids.length;j++){let i=ids[j],k=0,d=Infinity;for(let a=0;a<centers.length;a++){let v=delta(i,centers[a]);if(v<d){d=v;k=a;}}assign[j]=k;let z=stats[k];z.n++;for(let c=0;c<3;c++)z.sum[c]+=rgb[i*3+c];}for(let z of stats)if(z.n)z.c=z.sum.map(v=>v/z.n);centers=stats.map(z=>z.c);}
+ for(let j=0;j<ids.length;j++){let z=stats[assign[j]],i=ids[j];for(let c=0;c<3;c++)z.v[c]+=(rgb[i*3+c]-z.c[c])**2;}for(let z of stats){z.v=z.v.map(v=>Math.max(64,v/Math.max(1,z.n)));z.log=.5*Math.log(z.v[0]*z.v[1]*z.v[2])-Math.log(Math.max(.001,z.n/ids.length));}return stats.filter(z=>z.n);}
+ function cost(i,m){let best=Infinity;for(let z of m){let v=z.log;for(let c=0;c<3;c++)v+=(rgb[i*3+c]-z.c[c])**2/(2*z.v[c]);best=Math.min(best,v);}return best;}
+ let sum=0,count=0;for(let i=0;i<N;i++)neighbors(i,j=>{if(j>i){sum+=sq(i,j);count++;}});const beta=count/(2*Math.max(1,sum));
+ // Standard alternating Gaussian mixture / Potts graph-cut energy, with a bounded outline prior.
+ function cut(A,B){const V=N+2,S=N,T=N+1,head=new Int32Array(V).fill(-1),to=new Int32Array(N*12+16),next=new Int32Array(to.length),cap=new Int32Array(to.length);let e=0;
+ function edge(a,b,c,rev=0){to[e]=b;cap[e]=c;next[e]=head[a];head[a]=e++;to[e]=a;cap[e]=rev;next[e]=head[b];head[b]=e++;}
+ for(let i=0;i<N;i++){let df=cost(i,A),db=cost(i,B),low=Math.min(df,db),bias=prior[i]*22;let fg=Math.round(Math.min(500,(df-low)*12)+Math.max(0,-bias)),bg=Math.round(Math.min(500,(db-low)*12)+Math.max(0,bias));if(hard[i]===1){fg=0;bg=20000;}if(hard[i]===-1){fg=20000;bg=0;}edge(S,i,bg);edge(i,T,fg);function pair(j){let v=Math.round(4+65*Math.exp(-beta*sq(i,j)));edge(i,j,v,v);}if(i%W<W-1)pair(i+1);if((i/W|0)<H-1)pair(i+W);}
+ const level=new Int32Array(V),cur=new Int32Array(V),queue=new Int32Array(V);function bfs(){level.fill(-1);level[S]=0;let a=0,b=1;queue[0]=S;while(a<b){let v=queue[a++];for(let z=head[v];z!==-1;z=next[z]){let u=to[z];if(cap[z]>0&&level[u]<0){level[u]=level[v]+1;queue[b++]=u;}}}return level[T]>=0;}
+ function dfs(v,f){if(v===T)return f;for(let z=cur[v];z!==-1;z=next[z]){cur[v]=z;let u=to[z];if(cap[z]>0&&level[u]===level[v]+1){let got=dfs(u,Math.min(f,cap[z]));if(got){cap[z]-=got;cap[z^1]+=got;return got;}}}cur[v]=-1;return 0;}
+ let rounds=0;while(bfs()){if(++rounds>900)throw Error('Graph cut не сошёлся');cur.set(head);while(dfs(S,1<<28));}for(let i=0;i<N;i++)mask[i]=+(level[i]>=0);}
+ // Locally grow a background scribble, without globally unlocking foreground.
+ if(opts.group){const depth=new Uint8Array(N).fill(255),root=new Int32Array(N);let tail=0;for(let i=0;i<N;i++)if(explicit[i]===-1){depth[i]=0;root[i]=i;q[tail++]=i;}
+ const limit=clamp(Math.round(Math.min(W,H)*.045),3,18);for(let k=0;k<tail;k++){const i=q[k];if(depth[i]>=limit)continue;neighbors(i,j=>{if(depth[j]!==255||explicit[j]===1||sq(i,j)>900||sq(root[i],j)>2304)return;depth[j]=depth[i]+1;root[j]=root[i];q[tail++]=j;if(!explicit[j]&&hard[j]!==-1){hard[j]=0;mask[j]=0;prior[j]=-.8;}});}}
+ for(let k=0;k<3;k++)cut(fit(1),fit(0));
+ const out=new Uint8ClampedArray(src),linear=new Float32Array(256);for(let i=0;i<256;i++){let a=i/255;linear[i]=a<=.04045?a/12.92:((a+.055)/1.055)**2.4;}
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){let u=clamp((x+.5)*W/w-.5,0,W-1),v=clamp((y+.5)*H/h-.5,0,H-1),X=Math.floor(u),Y=Math.floor(v),xx=Math.ceil(u),yy=Math.ceil(v),dx=u-X,dy=v-Y,a=(mask[Y*W+X]*(1-dx)+mask[Y*W+xx]*dx)*(1-dy)+(mask[yy*W+X]*(1-dx)+mask[yy*W+xx]*dx)*dy;let i=(y*w+x)*4;out[i+3]=Math.round(src[i+3]*a);}
+ // D10: Levin et al. closed-form matting, compact unknown-only Laplacian / Jacobi PCG.
+ // Adapted from PyMatting cf_laplacian and estimate_alpha_cf (MIT, 2020 PyMatting).
+ function closedForm(){
+  const n=w*h, base=new Float32Array(n), dist=new Uint8Array(n).fill(255), id=new Int32Array(n).fill(-1),q=new Int32Array(n);let head=0,tail=0;
+  for(let i=0;i<n;i++)base[i]=out[i*4+3]/255;
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){let i=y*w+x,a=base[i];if((a>0&&a<1)||(x&&((a>=.5)!==(base[i-1]>=.5)))||(y&&((a>=.5)!==(base[i-w]>=.5)))){dist[i]=0;q[tail++]=i;}}
+  const radius=opts.hair===false?4:clamp(Math.round(2.5/Math.min(W/w,H/h)),4,12);
+  while(head<tail){let i=q[head++],x=i%w,y=(i/w)|0,d=dist[i]+1;if(d>radius)continue;for(const j of [x?i-1:-1,x<w-1?i+1:-1,y?i-w:-1,y<h-1?i+w:-1])if(j>=0&&dist[j]>d){dist[j]=d;q[tail++]=j;}}
+  if(!tail||tail>220000)return {applied:false,reason:tail?'unknown band exceeds memory budget':'empty band',unknown:tail};
+  for(let k=0;k<tail;k++)id[q[k]]=k;
+  let A=new Float32Array(tail*25),rhs=new Float64Array(tail),vals=new Float64Array(27),ix=new Int32Array(9),mu=new Float64Array(3),xv=new Float64Array(tail),diag=new Float64Array(tail);
+  for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){let count=0,z=0;mu.fill(0);for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){let i=(y+dy)*w+x+dx;ix[z++]=i;if(id[i]>=0)count++;}if(!count)continue;
+   for(let j=0;j<9;j++)for(let c=0;c<3;c++){let a=linear[src[ix[j]*4+c]];vals[j*3+c]=a;mu[c]+=a/9;}
+   let a00=1e-7,a01=0,a02=0,a11=1e-7,a12=0,a22=1e-7;
+   for(let j=0;j<9;j++){let p=j*3,r=vals[p]-mu[0],g=vals[p+1]-mu[1],b=vals[p+2]-mu[2];vals[p]=r;vals[p+1]=g;vals[p+2]=b;a00+=r*r;a01+=r*g;a02+=r*b;a11+=g*g;a12+=g*b;a22+=b*b;}
+   const det=a00*a11*a22+2*a01*a02*a12-a00*a12*a12-a11*a02*a02-a22*a01*a01;
+   if(!(det>0))continue;
+   const m00=(a11*a22-a12*a12)*9/det,m01=(a02*a12-a01*a22)*9/det,m02=(a01*a12-a02*a11)*9/det,m11=(a00*a22-a02*a02)*9/det,m12=(a01*a02-a00*a12)*9/det,m22=(a00*a11-a01*a01)*9/det;
+   for(let j=0;j<9;j++){let row=id[ix[j]];if(row<0)continue;let p=j*3,r=vals[p],g=vals[p+1],b=vals[p+2],c0=m00*r+m01*g+m02*b,c1=m01*r+m11*g+m12*b,c2=m02*r+m12*g+m22*b;
+    for(let k=0;k<9;k++){let value=(j===k?1:0)-(1+c0*vals[k*3]+c1*vals[k*3+1]+c2*vals[k*3+2])/9;if(id[ix[k]]>=0){let off=(((k/3)|0)-((j/3)|0)+2)*5+(k%3-j%3+2);A[row*25+off]+=value;}else rhs[row]-=value*base[ix[k]];}}
+  }
+  // Small screen term anchors ambiguous isolated components; this is a regularized CF variant.
+  const lambda=.015;for(let i=0;i<tail;i++){A[i*25+12]+=lambda;diag[i]=Math.max(lambda,A[i*25+12]);xv[i]=base[q[i]];rhs[i]+=lambda*xv[i];}
+  const r=new Float64Array(tail),z=new Float64Array(tail),p=new Float64Array(tail),ap=new Float64Array(tail);
+  // D17: cache unknown-only adjacency once, preserving the original summation order.
+  const adjacency=tail<=100000?new Int32Array(tail*25).fill(-1):null;
+  if(adjacency)for(let k=0;k<tail;k++){let i=q[k],x=i%w,y=(i/w)|0;for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++){if(x+dx<0||x+dx>=w||y+dy<0||y+dy>=h)continue;adjacency[k*25+(dy+2)*5+dx+2]=id[i+dy*w+dx];}}
+  function mul(v,dst){if(adjacency){for(let k=0;k<tail;k++){let s=0,p=k*25;for(let z=0;z<25;z++){let j=adjacency[p+z];if(j>=0)s+=A[p+z]*v[j];}dst[k]=s;}return;}for(let k=0;k<tail;k++){let i=q[k],x=i%w,y=(i/w)|0,s=0;for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++){if(x+dx<0||x+dx>=w||y+dy<0||y+dy>=h)continue;let j=id[i+dy*w+dx];if(j>=0)s+=A[k*25+(dy+2)*5+dx+2]*v[j];}dst[k]=s;}}
+  mul(xv,ap);let rho=0,norm=0;for(let i=0;i<tail;i++){r[i]=rhs[i]-ap[i];z[i]=r[i]/diag[i];p[i]=z[i];rho+=r[i]*z[i];norm+=rhs[i]*rhs[i];}const tolerance=Math.max(1e-12,norm*1e-8);let iter=0,err=Infinity;
+  for(;iter<120;iter++){err=0;for(let i=0;i<tail;i++)err+=r[i]*r[i];if(err<tolerance)break;mul(p,ap);let den=0;for(let i=0;i<tail;i++)den+=p[i]*ap[i];if(!(den>0))break;let a=rho/den,newrho=0;for(let i=0;i<tail;i++){xv[i]+=a*p[i];r[i]-=a*ap[i];z[i]=r[i]/diag[i];newrho+=r[i]*z[i];}let beta=newrho/rho;for(let i=0;i<tail;i++)p[i]=z[i]+beta*p[i];rho=newrho;}
+  if(!Number.isFinite(err)||err>Math.max(tolerance,norm*.0001))return {applied:false,reason:'PCG residual above threshold',unknown:tail,iterations:iter,residual:Math.sqrt(err/Math.max(norm,1e-12))};
+  for(let k=0;k<tail;k++){let i=q[k],a=clamp(xv[k],0,src[i*4+3]/255);out[i*4+3]=Math.round(a*255);}
+  return {applied:true,unknown:tail,iterations:iter,residual:Math.sqrt(err/Math.max(norm,1e-12))};
+ }
+ // PyMatting estimate_foreground_ml (MIT, copyright 2020 PyMatting).
+ // Port of Germer et al. 2020 multilevel foreground/background estimation, with bounded work resolution.
+ function foregroundML(){
+  const factor=Math.min(1,Math.sqrt(2000000/(w*h))),w0=Math.max(2,Math.round(w*factor)),h0=Math.max(2,Math.round(h*factor)),levels=Math.ceil(Math.log2(Math.max(w0,h0)));let fp=new Float32Array(3),bp=new Float32Array(3),fc=0,bc=0;
+  for(let i=0;i<w*h;i++){let a=out[4*i+3];if(a>229){fc++;for(let c=0;c<3;c++)fp[c]+=src[4*i+c]/255;}if(a<26){bc++;for(let c=0;c<3;c++)bp[c]+=src[4*i+c]/255;}}
+  for(let c=0;c<3;c++){fp[c]/=fc+1e-5;bp[c]/=bc+1e-5;}
+  let pw=1,ph=1;
+  for(let lev=0;lev<=levels;lev++){let W=Math.round(w0**(lev/levels)),H=Math.round(h0**(lev/levels)),n=W*H,A=new Float32Array(n),I=new Float32Array(n*3),F=new Float32Array(n*3),B=new Float32Array(n*3);
+   for(let y=0;y<H;y++)for(let x=0;x<W;x++){let i=y*W+x,j=Math.floor(y*h/H)*w+Math.floor(x*w/W),k=Math.floor(y*ph/H)*pw+Math.floor(x*pw/W);A[i]=out[j*4+3]/255;for(let c=0;c<3;c++){I[i*3+c]=src[j*4+c]/255;F[i*3+c]=fp[k*3+c];B[i*3+c]=bp[k*3+c];}}
+   let iters=W<=32&&H<=32?10:2;
+   for(let it=0;it<iters;it++)for(let y=0;y<H;y++)for(let x=0;x<W;x++){let i=y*W+x,a=A[i],b=1-a,a00=a*a,a01=a*b,a11=b*b,j=i*3,r0=a*I[j],r1=a*I[j+1],r2=a*I[j+2],s0=b*I[j],s1=b*I[j+1],s2=b*I[j+2];for(const k of [x?i-1:i,x<W-1?i+1:i,y?i-W:i,y<H-1?i+W:i]){let d=1e-5+Math.abs(a-A[k]),p=k*3;a00+=d;a11+=d;r0+=d*F[p];r1+=d*F[p+1];r2+=d*F[p+2];s0+=d*B[p];s1+=d*B[p+1];s2+=d*B[p+2];}let d=a00*a11-a01*a01;F[j]=clamp((a11*r0-a01*s0)/d,0,1);F[j+1]=clamp((a11*r1-a01*s1)/d,0,1);F[j+2]=clamp((a11*r2-a01*s2)/d,0,1);B[j]=clamp((a00*s0-a01*r0)/d,0,1);B[j+1]=clamp((a00*s1-a01*r1)/d,0,1);B[j+2]=clamp((a00*s2-a01*r2)/d,0,1);}
+   fp=F;bp=B;pw=W;ph=H;
+  }
+  let changed=0;for(let y=0;y<h;y++)for(let x=0;x<w;x++){let i=(y*w+x)*4,a=out[i+3];if(a===0||a===255)continue;let j=(Math.floor(y*ph/h)*pw+Math.floor(x*pw/w))*3;for(let c=0;c<3;c++){let v=Math.round(fp[j+c]*255);if(v!==out[i+c])changed++;out[i+c]=v;}}
+  return {applied:true,workWidth:pw,workHeight:ph,changedChannels:changed};
+ }
+
+ const cf=opts.closedForm!==false?closedForm():{applied:false,reason:'disabled'};
+ // Exact native-resolution correction, independent of graph-cut scale. Last stroke wins.
+ let corrected=0;for(const st of opts.strokes??[]){if(![1,-1].includes(st.kind))continue;const rr=Math.max(.75,st.radius*Math.min(w,h)),ps=st.points??[];for(let k=0;k<ps.length;k++){const a=ps[k-1]??ps[k],b=ps[k],ax=a[0]*w-.5,ay=a[1]*h-.5,bx=b[0]*w-.5,by=b[1]*h-.5,dx=bx-ax,dy=by-ay,d=dx*dx+dy*dy;for(let y=Math.max(0,Math.floor(Math.min(ay,by)-rr));y<=Math.min(h-1,Math.ceil(Math.max(ay,by)+rr));y++)for(let x=Math.max(0,Math.floor(Math.min(ax,bx)-rr));x<=Math.min(w-1,Math.ceil(Math.max(ax,bx)+rr));x++){const t=d?clamp(((x-ax)*dx+(y-ay)*dy)/d,0,1):0;if((x-ax-t*dx)**2+(y-ay-t*dy)**2<=rr*rr){const i=(y*w+x)*4+3,v=st.kind===1?src[i]:0;if(out[i]!==v)corrected++;out[i]=v;}}}}
+ const ml=opts.rgbLock!==true?foregroundML():{applied:false,reason:'RGB Lock'};let opaque=0,soft=0,transparent=0;for(let i=3;i<out.length;i+=4){if(out[i]===0)transparent++;else if(out[i]===255)opaque++;else soft++;}return {pixels:out,metrics:{width:w,height:h,analysisWidth:W,analysisHeight:H,opaque,soft,transparent,cf,ml,ms:Date.now()-t,engine:'D12.2 multi-contour',band,corrected,contourCount:contours.length,group:!!opts.group,hair:opts.hair!==false}};
+}
+
+// D14: conservative uniform-background route. No semantic assumptions.
+function flatBackdrop(src,w,h,opts={}){
+ const t=Date.now(),n=w*h,clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+ // A transparent input is already a matte. Do not remove additional pixels.
+ let transparent=0;for(let i=3;i<src.length;i+=4)if(src[i]<255)transparent++;
+ if(transparent>0)return {pixels:new Uint8ClampedArray(src),metrics:{width:w,height:h,cf:{applied:false,reason:'existing alpha'},ml:{applied:false,reason:'RGB preserved'},route:'existing-alpha',ms:Date.now()-t}};
+ const step=Math.max(1,Math.floor(Math.max(w,h)/300)),border=[],sides=[[],[],[],[]];
+ function add(x,y,side){let p=(y*w+x)*4,v=[src[p],src[p+1],src[p+2]];border.push(v);sides[side].push(v);}
+ for(let x=0;x<w;x+=step){add(x,0,0);add(x,h-1,1);}for(let y=0;y<h;y+=step){add(0,y,2);add(w-1,y,3);}
+ const median=v=>v.sort((a,b)=>a-b)[v.length>>1],B=[0,1,2].map(c=>median(border.map(v=>v[c]))),distance=(r,g,b)=>Math.hypot(r-B[0],g-B[1],b-B[2]);
+ const errors=border.map(v=>distance(...v)).sort((a,b)=>a-b),noise=errors[Math.floor(errors.length*.95)];
+ // Reject gradients, clutter, and frames dominated by foreground. Conservative automatic route only.
+ if(noise>9||sides.some(s=>s.filter(v=>distance(...v)<=12).length<s.length*.88))return null;
+ const low=Math.max(3,noise+2),high=Math.max(28,low*4),d=new Float32Array(n);let strong=0,clear=0;
+ for(let i=0;i<n;i++){let p=i*4;d[i]=distance(src[p],src[p+1],src[p+2]);if(d[i]>=high)strong++;else if(d[i]<=low)clear++;}
+ if(strong<Math.max(4,n*.002)||strong>n*.92||clear<n*.05)return null;
+ const out=new Uint8ClampedArray(src);let soft=0,opaque=0,zero=0,projected=0,changedChannels=0;
+ // Only local, strong, directionally compatible foreground samples may reconstruct a mixed boundary pixel.
+ // Multiple disconnected objects and interior holes are naturally retained, without filling holes or using a center prior.
+ const radius=7,dirs=[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]];
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+  const i=y*w+x,p=i*4,D=d[i];let a=D<=low?0:1;
+  if(D>low){let edge=false;for(const [dx,dy] of dirs){let X=x+dx,Y=y+dy;if(X>=0&&X<w&&Y>=0&&Y<h&&d[Y*w+X]<=low){edge=true;break;}}
+   // A narrow exterior band can contain partially transparent hair or antialiased edges.
+   if(D<high||edge){let best=Infinity,ba=1;const cr=src[p]-B[0],cg=src[p+1]-B[1],cb=src[p+2]-B[2];
+    for(const [dx,dy] of dirs)for(let k=1;k<=radius;k++){let X=x+dx*k,Y=y+dy*k;if(X<0||X>=w||Y<0||Y>=h)break;let j=Y*w+X;if(d[j]<high||d[j]<D*1.12)continue;let q=j*4,fr=src[q]-B[0],fg=src[q+1]-B[1],fb=src[q+2]-B[2],den=fr*fr+fg*fg+fb*fb;if(den<1)continue;let alpha=clamp((cr*fr+cg*fg+cb*fb)/den,0,1),res=(cr-alpha*fr)**2+(cg-alpha*fg)**2+(cb-alpha*fb)**2,cost=res/(D*D+1)+.012*k;if(alpha>.02&&alpha<.995&&res<=Math.max(9,D*D*.025)&&cost<best){best=cost;ba=alpha;}break;}
+    if(best<Infinity){a=ba;projected++;if(opts.rgbLock===false&&a>.02&&a<.995){for(let c=0;c<3;c++){let v=Math.round(clamp((src[p+c]-(1-a)*B[c])/a,0,255));if(v!==out[p+c])changedChannels++;out[p+c]=v;}}}else if(D<high&&edge)a=clamp((D-low)/(high-low),0,1);
+   }
+  }
+  const A=Math.round(a*255);out[p+3]=A;if(!A)zero++;else if(A===255)opaque++;else soft++;
+ }
+ return {pixels:out,metrics:{width:w,height:h,opaque,soft,transparent:zero,projected,noise,cf:{applied:false,reason:'uniform background projection'},ml:{applied:changedChannels>0,reason:changedChannels?'local color unmixing':'RGB preserved',changedChannels},route:'automatic-uniform',ms:Date.now()-t}};
+}
+
+// D14: remove a connected, chromatically coherent backdrop around a single head.
+function chromaticCleanup(src,w,h,out,head){
+ if(!head)return 0;const [cx,top,ww,hh]=head,n=w*h,limit=Math.min(h,Math.ceil((top+hh*1.88)*h)),left=(cx-ww*.38)*w,right=(cx+ww*.38)*w;
+ const samples=[],step=Math.max(1,Math.floor(Math.min(w,h)/180));
+ for(let y=0;y<h*.5;y+=step)for(let x=0;x<w;x+=step){if(x>w*.15&&x<w*.85)continue;let p=(y*w+x)*4;if(out[p+3]>7)continue;let r=src[p],g=src[p+1],b=src[p+2];samples.push([r-g,b-g,(r+g+b)/3]);}
+ if(samples.length<30)return 0;const med=a=>a.sort((x,y)=>x-y)[a.length>>1],u=med(samples.map(v=>v[0])),v=med(samples.map(v=>v[1])),l=med(samples.map(v=>v[2])),m=Math.hypot(u,v);
+ if(m<22||samples.filter(([a,b])=>Math.hypot(a,b)>10&&(a*u+b*v)/(Math.hypot(a,b)*m)>.85).length<samples.length*.83)return 0;
+ // Avoid a background family that is also common in the central foreground (e.g. blue garment).
+ function matches(p){let r=src[p],g=src[p+1],b=src[p+2],a=r-g,c=b-g,z=Math.hypot(a,c),lum=(r+g+b)/3;return z>Math.max(9,m*.13)&&(a*u+c*v)/Math.max(1,z*m)>.79&&lum>Math.max(60,l*.52)&&lum<Math.min(250,l*2.35);}
+ let cnt=0,collision=0;for(let y=Math.max(0,Math.floor((top+hh*.15)*h));y<Math.min(h,(top+hh*.85)*h);y+=step)for(let x=Math.max(0,Math.floor(left));x<Math.min(w,right);x+=step){let p=(y*w+x)*4;if(out[p+3]>=240){cnt++;if(matches(p))collision++;}}
+ if(cnt<30||collision/cnt>.025)return 0;
+ const candidate=new Uint8Array(limit*w),queue=new Int32Array(candidate.length);let qh=0,qt=0;
+ for(let y=0;y<limit;y++)for(let x=0;x<w;x++){let i=y*w+x,p=i*4;if(x>=left&&x<=right)continue;if(!matches(p))continue;candidate[i]=1;if(out[p+3]<8){candidate[i]=2;queue[qt++]=i;}}
+ function visit(i){if(candidate[i]===1){candidate[i]=2;queue[qt++]=i;}}
+ while(qh<qt){let i=queue[qh++],x=i%w,y=(i/w)|0;if(x)visit(i-1);if(x<w-1)visit(i+1);if(y)visit(i-w);if(y+1<limit)visit(i+w);}
+ let removed=0;for(let k=0;k<qt;k++){let p=queue[k]*4+3;if(out[p])removed++;}
+ // Fail closed on broad removals. Foreground protection is more important than cosmetic cleanup.
+ if(removed>n*.035)return 0;
+ for(let k=0;k<qt;k++)out[queue[k]*4+3]=0;return removed;
+}
+
+// D15: group-only, image-specific texture evidence with protected body cores.
+function textureCleanup(src,w,h,out,contours,stage=3){
+ if(contours.length!==2)return {removed:0,reason:'requires two anchors'};
+ const scale=Math.min(1,420/Math.max(w,h)),W=Math.max(2,Math.round(w*scale)),H=Math.max(2,Math.round(h*scale)),N=W*H;
+ const R=new Float32Array(N*3),A=new Float32Array(N),L=new Float32Array(N),f=new Float32Array(N*9),stride=W+1,I=new Float64Array((W+1)*(H+1)),J=new Float64Array(I.length),U=new Float64Array(I.length),V=new Float64Array(I.length),D=new Uint16Array(N).fill(65535),Q=new Int32Array(N),core=new Uint8Array(N),bg=new Uint8Array(N),eligible=new Uint8Array(N);
+ const clamp=(v,l,h)=>Math.max(l,Math.min(h,v));
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){let k=y*W+x,n=0;for(let yy=Math.floor(y*h/H);yy<Math.floor((y+1)*h/H);yy++)for(let xx=Math.floor(x*w/W);xx<Math.floor((x+1)*w/W);xx++){let p=(yy*w+xx)*4;for(let c=0;c<3;c++)R[k*3+c]+=src[p+c];A[k]+=out[p+3];n++;}for(let c=0;c<3;c++)R[k*3+c]/=n;A[k]/=n;L[k]=(R[k*3]+R[k*3+1]+R[k*3+2])/3;let p=(y+1)*stride+x+1;I[p]=L[k]+I[p-1]+I[p-stride]-I[p-stride-1];J[p]=L[k]*L[k]+J[p-1]+J[p-stride]-J[p-stride-1];U[p]=R[k*3]-R[k*3+1]+U[p-1]+U[p-stride]-U[p-stride-1];V[p]=R[k*3+2]-R[k*3+1]+V[p-1]+V[p-stride]-V[p-stride-1];}
+ function rect(a,x,y,r){let l=Math.max(0,x-r),t=Math.max(0,y-r),b=Math.min(H,y+r+1),rr=Math.min(W,x+r+1);return (a[b*stride+rr]-a[t*stride+rr]-a[b*stride+l]+a[t*stride+l])/((b-t)*(rr-l));}
+ function neighbors(i,fn){let x=i%W,y=(i/W)|0;if(x)fn(i-1);if(x<W-1)fn(i+1);if(y)fn(i-W);if(y<H-1)fn(i+W);}
+ let tail=0;for(let i=0;i<N;i++){let edge=false;neighbors(i,j=>{if((A[i]>220)!==(A[j]>220)||(A[i]<8)!==(A[j]<8))edge=true;});if(edge){D[i]=0;Q[tail++]=i;}}
+ for(let head=0;head<tail;head++){let i=Q[head];neighbors(i,j=>{if(D[j]===65535){D[j]=D[i]+1;Q[tail++]=j;}});}
+ const body=contours.map(c=>({head:(c[0][0]+c[1][0])/2,headW:(c[2][0]-c[11][0])/2,shoulder:c[4][1],cx:(c[4][0]+c[9][0])/2,bw:Math.abs(c[4][0]-c[9][0])/2})).sort((a,b)=>a.cx-b.cx);
+ let B=[],F=[],bs=0,fs=0;const step=Math.max(1,Math.ceil(Math.sqrt(N/18000)));
+ // Learn examples exclusively from confident exterior and geometrically central interior.
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){let i=y*W+x,p=i*3,k=i*9,r=R[p],g=R[p+1],b=R[p+2],z=y/H,u=x/W,mean=rect(I,x,y,3),mean2=rect(I,x,y,7);f[k]=r*.25;f[k+1]=g*.25;f[k+2]=b*.25;f[k+3]=rect(U,x,y,2)*2;f[k+4]=rect(V,x,y,2)*2;f[k+5]=mean*.7;f[k+6]=Math.sqrt(Math.max(0,rect(J,x,y,3)-mean*mean))*1.8;f[k+7]=Math.sqrt(Math.max(0,rect(J,x,y,7)-mean2*mean2))*1.8;f[k+8]=mean2*.5;
+ let protectedCore=body.some(a=>z<a.shoulder?Math.abs(u-a.head)<a.headW*.48:Math.abs(u-a.cx)<a.bw*.57);core[i]=+(A[i]>220&&D[i]>5&&protectedCore);bg[i]=+(A[i]<8&&D[i]>4&&z<.78);if(x%step===0&&y%step===0){if(bg[i]){B.push(i);bs++;}if(core[i]){F.push(i);fs++;}}
+ // Keep central body/head intact even if the foreground classifier is unsure.
+ eligible[i]=+(A[i]>0&&!protectedCore&&z<.87);}
+ if(B.length<50||F.length<50)return {removed:0,reason:'insufficient samples'};
+ // Exact nearest-neighbor search with a balanced k-d tree, bounded samples and deterministic tie handling.
+ function tree(ids,depth=0){if(!ids.length)return null;let axis=0,range=-1;for(let c=0;c<9;c++){let lo=Infinity,hi=-Infinity;for(let j of ids){let z=f[j*9+c];if(z<lo)lo=z;if(z>hi)hi=z;}if(hi-lo>range){range=hi-lo;axis=c;}}ids.sort((a,b)=>f[a*9+axis]-f[b*9+axis]||a-b);let mid=ids.length>>1;return {i:ids[mid],axis,l:tree(ids.slice(0,mid),depth+1),r:tree(ids.slice(mid+1),depth+1)};}
+ const tb=tree(B),tf=tree(F),stack=[],bounds=[];function nearest(root,i){let a0=Infinity,a1=Infinity,a2=Infinity,a3=Infinity,a4=Infinity,k=i*9,top=0;stack[0]=root;bounds[0]=0;while(top>=0){let n=stack[top],bound=bounds[top--];if(!n||bound>=a4)continue;let p=n.i*9,d=0;for(let c=0;c<9;c++){let v=f[k+c]-f[p+c];d+=v*v;if(d>=a4)break;}if(d<a4){if(d<a0){a4=a3;a3=a2;a2=a1;a1=a0;a0=d;}else if(d<a1){a4=a3;a3=a2;a2=a1;a1=d;}else if(d<a2){a4=a3;a3=a2;a2=d;}else if(d<a3){a4=a3;a3=d;}else a4=d;}let v=f[k+n.axis]-f[p+n.axis],far=v<0?n.r:n.l,near=v<0?n.l:n.r;if(far&&v*v<a4){stack[++top]=far;bounds[top]=Math.max(bound,v*v);}if(near){stack[++top]=near;bounds[top]=bound;}}return (Math.sqrt(a0)+Math.sqrt(a1)+Math.sqrt(a2)+Math.sqrt(a3)+Math.sqrt(a4))/5;}
+ const allowed=new Uint8Array(N),strength=new Float32Array(N);for(let i=0;i<N;i++){if(A[i]<8){allowed[i]=2;continue;}if(!eligible[i])continue;let b=nearest(tb,i),g=nearest(tf,i);strength[i]=g-b*1.2; if(b<20&&g>b*1.2+2)allowed[i]=1;}
+ // Only remove evidence connected to known transparent background, not isolated color matches.
+ tail=0;for(let i=0;i<N;i++)if(allowed[i]===2)Q[tail++]=i;for(let head=0;head<tail;head++){let i=Q[head];neighbors(i,j=>{if(allowed[j]===1){allowed[j]=2;Q[tail++]=j;}});}
+ // Fill short textured gaps bounded by accepted backdrop in opposite directions.
+ const bridge=allowed.slice();for(let y=3;y<H-3;y++)for(let x=3;x<W-3;x++){let i=y*W+x;if(!eligible[i]||allowed[i]===2||strength[i]<-1)continue;let lr=false,ud=false;for(let r=1;r<=3;r++){if(allowed[i-r]===2&&allowed[i+r]===2)lr=true;if(allowed[i-r*W]===2&&allowed[i+r*W]===2)ud=true;}if(lr&&ud)bridge[i]=2;}allowed.set(bridge);
+ // Suppress tiny unanchored remnants only when the component has a strong background majority.
+ const seen=new Uint8Array(N),island=new Uint8Array(N);let islandCells=0;for(let i=0;i<N;i++){if(seen[i]||A[i]<8||allowed[i]===2)continue;let a=0,b=1,good=0,protectedCount=0;Q[0]=i;seen[i]=1;while(a<b){let j=Q[a++];if(!eligible[j]||core[j])protectedCount++;if(strength[j]>-3)good++;neighbors(j,k=>{if(!seen[k]&&A[k]>=8&&allowed[k]!==2){seen[k]=1;Q[b++]=k;}});}if(!protectedCount&&b<=Math.max(10,N*.004)&&good>=b*.8){for(let k=0;k<b;k++){island[Q[k]]=1;allowed[Q[k]]=2;}islandCells+=b;}}
+ // D16: spatially supported background topology in the inter-anchor corridor.
+ let topologyCells=0;const priorAllowed=allowed.slice(),votes=new Float64Array(I.length),hit=new Uint8Array(N),extra=new Uint8Array(N);
+ // Learn a discriminating cool/warm chromatic direction from confident background versus protected cores.
+ const meanCh=ids=>{let u=0,v=0;for(let i of ids){u+=R[i*3]-R[i*3+1];v+=R[i*3+2]-R[i*3+1];}return [u/ids.length,v/ids.length];};
+ const bc=meanCh(B),fc=meanCh(F),du=bc[0]-fc[0],dv=bc[1]-fc[1],dn=Math.hypot(du,dv);
+ if(dn>6){const project=(i)=>((R[i*3]-R[i*3+1])*du+(R[i*3+2]-R[i*3+1])*dv)/dn;
+ const bvalues=B.map(project).sort((a,b)=>a-b),fvalues=F.map(project).sort((a,b)=>a-b),threshold=Math.max(bvalues[Math.floor(B.length*.22)],fvalues[Math.floor(F.length*.75)]);
+ const lo=body[0],hi=body[1],sep=hi.head-lo.head;
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){let i=y*W+x,p=(y+1)*stride+x+1;hit[i]=+(project(i)>threshold&&f[i*9+6]>12);votes[p]=hit[i]+votes[p-1]+votes[p-stride]-votes[p-stride-1];}
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){let i=y*W+x,z=y/H,u=x/W;if(!eligible[i]||allowed[i]===2||u<lo.head+sep*.29||u>hi.head-sep*.22||z<Math.min(lo.shoulder,hi.shoulder)*.55||z>.72)continue;let support=rect(votes,x,y,5),local=rect(votes,x,y,2);if((support>.24&&local>.08&&f[i*9+7]>18)||(support>.38&&f[i*9+7]>15))extra[i]=1;}
+ // Only allow connected patches; seed from existing exterior and accepted backdrop.
+ tail=0;for(let i=0;i<N;i++)if(allowed[i]===2)Q[tail++]=i;for(let head=0;head<tail;head++){let i=Q[head];neighbors(i,j=>{if(extra[j]&&allowed[j]!==2){allowed[j]=2;Q[tail++]=j;topologyCells++;}});}
+ }
+ // Native alpha update. Preserve a narrow uncertain transition, not blocky full-resolution cuts.
+ let removed=0,changed=0;const changes=[],XM=Int32Array.from({length:w},(_,x)=>clamp(Math.round((x+.5)*W/w-.5),0,W-1)),YM=Int32Array.from({length:h},(_,y)=>clamp(Math.round((y+.5)*H/h-.5),0,H-1)*W);function collect(){removed=0;changed=0;changes.length=0;for(let y=0;y<h;y++)for(let x=0;x<w;x++){let i=YM[y]+XM[x],p=(y*w+x)*4+3;if(!out[p]||allowed[i]!==2||!eligible[i])continue;if(priorAllowed[i]!==2&&src[p-3]>src[p-2]+5&&src[p-3]>src[p-1]+12)continue;let a=out[p];if(stage>=3){let near=true;neighbors(i,j=>{if(allowed[j]!==2)near=false;});if(!near&&!island[i]){a=Math.round(a*.5);}else a=0;}else a=0;if(a===out[p])continue;changes.push([p,a]);changed++;if(!a)removed++;}}collect();if(changed>w*h*.045&&topologyCells){allowed.set(priorAllowed);topologyCells=0;collect();}
+ if(changed>w*h*.045)return {removed:0,reason:'change budget exceeded',proposed:changed};for(const [p,a] of changes)out[p]=a;if(stage<4)return {removed,changed,backgroundSamples:bs,foregroundSamples:fs,islandCells,topologyCells};
+ // D20: image-local appearance consensus, with separate recovery and cleanup.
+ const own=i=>Math.abs(i%W/W-body[0].cx)<=Math.abs(i%W/W-body[1].cx)?0:1, localF=[F.filter(i=>own(i)===0),F.filter(i=>own(i)===1)].map(ids=>ids.length>=50?tree(ids):tf);
+ const current=new Float32Array(N), cnt=new Uint16Array(N), dis=new Uint16Array(N).fill(65535), vote=new Float32Array(N), active=new Uint8Array(N);
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){let i=YM[y]+XM[x];current[i]+=out[(y*w+x)*4+3]/255;cnt[i]++;}
+ for(let i=0;i<N;i++)current[i]/=Math.max(1,cnt[i]);
+ tail=0;for(let i=0;i<N;i++){let edge=false;neighbors(i,j=>{if((current[i]>.5)!==(current[j]>.5))edge=true;});if(edge){dis[i]=0;Q[tail++]=i;}}
+ for(let head=0;head<tail;head++){let i=Q[head];neighbors(i,j=>{if(dis[j]===65535){dis[j]=dis[i]+1;Q[tail++]=j;}});}
+ for(let i=0;i<N;i++){let y=i/W|0,x=i%W,u=x/W,z=y/H;if(dis[i]>22||z>.94)continue;let b=nearest(tb,i),g=nearest(localF[own(i)],i);vote[i]=(b-g)/Math.max(5,b+g);
+ let near=body.some(a=>z<a.shoulder?Math.abs(u-a.head)<a.headW*1.35:Math.abs(u-a.cx)<a.bw*1.35);
+ if(near&&z<body[own(i)].shoulder+(1-body[own(i)].shoulder)*.68&&current[i]<.85&&vote[i]>.28&&g<18)active[i]=1;
+ if(current[i]>.1&&vote[i]<-.26&&b<22&&eligible[i])active[i]=2;
+ }
+ const propose=new Uint8Array(N);
+ for(let i=0;i<N;i++)if(active[i]){let x=i%W,y=i/W|0,n=0,k=0;for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++){let X=x+dx,Y=y+dy;if(X<0||X>=W||Y<0||Y>=H)continue;n++;let j=Y*W+X;if(active[i]===1?vote[j]>.12:vote[j]<-.12)k++;}if(k/n>.65)propose[i]=active[i];}
+ // Exterior-connected deletion and interior-connected recovery.
+ const mark=new Uint8Array(N);tail=0;for(let i=0;i<N;i++)if(current[i]>.95){mark[i]=1;Q[tail++]=i;}for(let head=0;head<tail;head++)neighbors(Q[head],j=>{if(!mark[j]&&propose[j]===1){mark[j]=1;Q[tail++]=j;}});
+ tail=0;for(let i=0;i<N;i++)if(current[i]<.02&&!mark[i]){mark[i]=2;Q[tail++]=i;}for(let head=0;head<tail;head++)neighbors(Q[head],j=>{if(mark[j]!==2&&propose[j]===2){mark[j]=2;Q[tail++]=j;}});
+ const additions=new Float32Array(N),deletions=new Float32Array(N);
+ for(let i=0;i<N;i++){if(!propose[i]||mark[i]!==propose[i])continue;let support=0,n=0;neighbors(i,j=>{support+=+(mark[j]===mark[i]);n++;});let mix=support/n;if(propose[i]===1)additions[i]=mix;else deletions[i]=mix;}
+ // Bilinear edge reconstruction rather than a nearest-cell rectangle.
+ const sample=(a,x,y)=>{let u=clamp((x+.5)*W/w-.5,0,W-1),v=clamp((y+.5)*H/h-.5,0,H-1),X=Math.floor(u),Y=Math.floor(v),xx=Math.ceil(u),yy=Math.ceil(v),dx=u-X,dy=v-Y;return (a[Y*W+X]*(1-dx)+a[Y*W+xx]*dx)*(1-dy)+(a[yy*W+X]*(1-dx)+a[yy*W+xx]*dx)*dy;};
+ let recovered=0,cleaned=0;for(let y=0;y<h;y++)for(let x=0;x<w;x++){let p=(y*w+x)*4+3,i=YM[y]+XM[x],add=sample(additions,x,y),del=sample(deletions,x,y);if(add>.05){let v=Math.round(src[p]*add);if(v>out[p]){out[p]=v;recovered++;}}if(del>.05){let v=Math.round(out[p]*(1-del));if(v<out[p]){out[p]=v;cleaned++;}}}
+ // Remove minute disconnected fragments only; never remove a connected person.
+ const visited=new Uint8Array(w*h),queue=new Int32Array(w*h);let islands=0;for(let i=0;i<w*h;i++)if(out[i*4+3]>0&&!visited[i]){let h0=0,t0=1,solid=0;queue[0]=i;visited[i]=1;while(h0<t0){let j=queue[h0++],x=j%w;solid+=+(out[j*4+3]>220);for(let k of [x?j-1:-1,x<w-1?j+1:-1,j-w,j+w])if(k>=0&&k<w*h&&!visited[k]&&out[k*4+3]>0){visited[k]=1;queue[t0++]=k;}}if(t0<Math.max(8,w*h*.0016)){for(let j=0;j<t0;j++)out[queue[j]*4+3]=0;islands+=t0;}}
+  return {removed,changed,backgroundSamples:bs,foregroundSamples:fs,islandCells,topologyCells,recovered,cleaned,islands};
+}
+
+function regionRefine(src,w,h,out,contours,trial=0){
+ const sc=Math.min(1,420/Math.max(w,h)),W=Math.max(2,Math.round(w*sc)),H=Math.max(2,Math.round(h*sc)),N=W*H,S=10,clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+ if(contours.length!==2)return {reason:'requires two automatic anchors',changed:0};
+ const R=new Float32Array(N*3),A=new Float32Array(N),L=new Float32Array(N),lab=new Int32Array(N),dist=new Float32Array(N),centers=[];
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){let i=y*W+x,n=0;for(let yy=Math.floor(y*h/H);yy<Math.floor((y+1)*h/H);yy++)for(let xx=Math.floor(x*w/W);xx<Math.floor((x+1)*w/W);xx++){let p=(yy*w+xx)*4;for(let c=0;c<3;c++)R[3*i+c]+=src[p+c];A[i]+=out[p+3];n++;}for(let c=0;c<3;c++)R[3*i+c]/=n;A[i]/=n;L[i]=(R[3*i]+R[3*i+1]+R[3*i+2])/3;}
+ const stride=W+1,I=new Float64Array((W+1)*(H+1)),J=new Float64Array(I.length);for(let y=0;y<H;y++)for(let x=0;x<W;x++){let i=y*W+x,p=(y+1)*stride+x+1;I[p]=L[i]+I[p-1]+I[p-stride]-I[p-stride-1];J[p]=L[i]*L[i]+J[p-1]+J[p-stride]-J[p-stride-1];}function box(a,x,y,r){let l=Math.max(0,x-r),t=Math.max(0,y-r),b=Math.min(H,y+r+1),rr=Math.min(W,x+r+1);return (a[b*stride+rr]-a[t*stride+rr]-a[b*stride+l]+a[t*stride+l])/((b-t)*(rr-l));}
+ const body=contours.map(c=>({head:(c[0][0]+c[1][0])/2,headW:Math.abs(c[2][0]-c[11][0])/2,shoulder:c[4][1],cx:(c[4][0]+c[9][0])/2,bw:Math.abs(c[4][0]-c[9][0])/2}));
+ const protectedAt=(x,y)=>body.some(b=>y/H<b.shoulder?Math.abs(x/W-b.head)<b.headW*.62:Math.abs(x/W-b.cx)<b.bw*.62);
+ for(let y=Math.min(H-1,S>>1);y<H;y+=S)for(let x=Math.min(W-1,S>>1);x<W;x+=S){let i=y*W+x;centers.push([x,y,R[3*i],R[3*i+1],R[3*i+2]]);}
+ // SLIC-style local clustering. Assignment and centroid updates are deterministic.
+ for(let pass=0;pass<4;pass++){dist.fill(Infinity);lab.fill(-1);for(let k=0;k<centers.length;k++){let [cx,cy,r,g,b]=centers[k];for(let y=Math.max(0,Math.floor(cy-2*S));y<=Math.min(H-1,Math.ceil(cy+2*S));y++)for(let x=Math.max(0,Math.floor(cx-2*S));x<=Math.min(W-1,Math.ceil(cx+2*S));x++){let i=y*W+x,p=i*3,d=(R[p]-r)**2+(R[p+1]-g)**2+(R[p+2]-b)**2+40*((x-cx)**2+(y-cy)**2);if(d<dist[i]){dist[i]=d;lab[i]=k;}}}let sums=centers.map(()=>[0,0,0,0,0,0]);for(let i=0;i<N;i++){let k=lab[i];if(k<0)return {reason:'unassigned cell',changed:0};let a=sums[k];a[0]+=i%W;a[1]+=(i/W)|0;for(let c=0;c<3;c++)a[c+2]+=R[3*i+c];a[5]++;}for(let k=0;k<centers.length;k++)if(sums[k][5])centers[k]=sums[k].slice(0,5).map(v=>v/sums[k][5]);}
+ // Split disconnected pieces into distinct regions before constructing the adjacency graph.
+ const ids=new Int32Array(N).fill(-1),Q=new Int32Array(N),regions=[];function nb(i,fn){let x=i%W,y=(i/W)|0;if(x)fn(i-1);if(x<W-1)fn(i+1);if(y)fn(i-W);if(y<H-1)fn(i+W);}
+ for(let i=0;i<N;i++)if(ids[i]<0){let k=regions.length,h0=0,t=1;Q[0]=i;ids[i]=k;let z={n:0,r:0,g:0,b:0,l:0,l2:0,texture:0,context:0,contextVar:0,a:0,bg:0,fg:0,guard:0,x:0,y:0,adj:new Map()};while(h0<t){let j=Q[h0++],x=j%W,y=(j/W)|0,p=j*3;z.n++;z.r+=R[p];z.g+=R[p+1];z.b+=R[p+2];z.l+=L[j];z.l2+=L[j]*L[j];z.a+=A[j];z.bg+=+(A[j]<8);z.fg+=+(A[j]>245&&protectedAt(x,y));z.guard+=+protectedAt(x,y);z.x+=x;z.y+=y;let g=0,c=0;nb(j,v=>{g+=Math.abs(L[j]-L[v]);c++;if(ids[v]<0&&lab[v]===lab[j]){ids[v]=k;Q[t++]=v;}});z.texture+=g/Math.max(1,c);let m=box(I,x,y,7);z.context+=m;z.contextVar+=Math.sqrt(Math.max(0,box(J,x,y,7)-m*m));}for(const a of ['r','g','b','l','l2','texture','context','contextVar','a','bg','fg','guard','x','y'])z[a]/=z.n;z.feat=[z.r*.25,z.g*.25,z.b*.25,(z.r-z.g)*1.5,(z.b-z.g)*1.5,Math.sqrt(Math.max(0,z.l2-z.l*z.l))*1.6,z.texture*2,z.context*.9,z.contextVar*2];regions.push(z);}
+ for(let i=0;i<N;i++){let a=ids[i];nb(i,j=>{let b=ids[j];if(j<i||a===b)return;let e=regions[a].adj.get(b)||[0,0];e[0]++;e[1]+=Math.abs(L[i]-L[j]);regions[a].adj.set(b,e);regions[b].adj.set(a,e);});}
+ const bg=[],fg=[];for(let k=0;k<regions.length;k++){let z=regions[k];if(z.n>=12&&z.bg>.96&&z.y<H*.82)bg.push(k);if(z.n>=12&&z.fg>.93)fg.push(k);}
+ if(bg.length<12||fg.length<12)return {reason:'insufficient region seeds',changed:0};
+ const d=(a,b)=>{let s=0;for(let c=0;c<a.length;c++)s+=(a[c]-b[c])**2;return Math.sqrt(s);};function nearest(z,seed,skip=-1){let a=Infinity,b=Infinity,c=Infinity;for(let k of seed){if(k===skip)continue;let v=0,f=z.feat,g=regions[k].feat;for(let j=0;j<f.length;j++){v+=(f[j]-g[j])**2;if(v>=c)break;}if(v<a){c=b;b=a;a=v;}else if(v<b){c=b;b=v;}else if(v<c)c=v;}return (Math.sqrt(a)+Math.sqrt(b)+Math.sqrt(c))/3;}
+ const bset=new Set(bg),fset=new Set(fg),prob=new Float32Array(regions.length),unary=new Float32Array(regions.length),base=new Float32Array(regions.length);let correct=0,tested=0;
+ for(let k=0;k<regions.length;k++){let z=regions[k];if(!bset.has(k)&&!fset.has(k)&&(z.guard>.08||z.y>=H*.78||z.bg>.85)){unary[k]=prob[k]=z.bg>.85?1:0;continue;}let b=nearest(z,bg,k),f=nearest(z,fg,k),p=clamp(.5+(f-b)/Math.max(12,(f+b)*.8),0,1);if(bset.has(k)||fset.has(k)){tested++;correct+=+(bset.has(k)?p>.5:p<.5);}unary[k]=p;base[k]=b;prob[k]=bset.has(k)?1:fset.has(k)?0:p;}
+ if(correct/tested<.70)return {reason:'poor seed separation',seedAccuracy:correct/tested,changed:0};
+ // Graph diffusion, using contrast-weighted boundaries and fixed seeds.
+ const edges=regions.map(z=>Array.from(z.adj,([j,[len,contrast]])=>[j,len*Math.exp(-contrast/Math.max(1,len)/18-d(z.feat,regions[j].feat)/45)]));let P=prob.slice(),T=P.slice();for(let t=0;t<10;t++){for(let k=0;k<regions.length;k++){if(bset.has(k)||fset.has(k)||regions[k].guard>.08||regions[k].bg>.85||regions[k].y>=H*.78){T[k]=prob[k];continue;}let z=regions[k],sum=0,ws=0;for(let [j,v] of edges[k]){sum+=v*P[j];ws+=v;}T[k]=ws?.55*unary[k]+.45*sum/ws:unary[k];}[P,T]=[T,P];}
+ // Compare three conservative proposals. Score only extra evidence; reject protected regions and disconnected islands.
+ const proposals=[];for(const threshold of [.64,.72,.80]){let keep=new Uint8Array(regions.length),q=[];for(let k=0;k<regions.length;k++){if(regions[k].bg>.85){keep[k]=2;q.push(k);}}for(let k=0;k<regions.length;k++){let z=regions[k];if(!keep[k]&&z.guard<.08&&z.y<H*.78&&P[k]>=threshold&&unary[k]>.60&&base[k]<28)keep[k]=1;}for(let j=0;j<q.length;j++)for(let k of regions[q[j]].adj.keys())if(keep[k]===1){keep[k]=2;q.push(k);}let gain=0,risk=0,cells=0;for(let k=0;k<regions.length;k++){let z=regions[k];if(keep[k]===2&&z.bg<=.85){cells+=z.n;gain+=z.n*z.a/255*(P[k]-.5);risk+=z.n*z.a/255*(1-P[k]);}}proposals.push({threshold,keep,gain,risk,cells,score:gain-.95*risk});}
+ const best=trial?proposals[trial-1]:proposals.filter(x=>x.cells<N*.035&&x.score>0).sort((a,b)=>b.score-a.score)[0];if(!best||best.cells>N*.035)return {reason:'no safe region proposal',seedAccuracy:correct/tested,changed:0,proposals:proposals.map(({keep,...p})=>p)};
+ // Project native alpha conservatively across the uncertain region boundary; do not touch RGB.
+ let changes=[],removed=0;const XM=Int32Array.from({length:w},(_,x)=>Math.min(W-1,Math.floor((x+.5)*W/w))),YM=Int32Array.from({length:h},(_,y)=>Math.min(H-1,Math.floor((y+.5)*H/h))*W);for(let y=0;y<h;y++)for(let x=0;x<w;x++){let i=YM[y]+XM[x],k=ids[i],z=regions[k],p=(y*w+x)*4;if(best.keep[k]!==2||z.bg>.85||!out[p+3]||protectedAt(i%W,(i/W)|0))continue;if(src[p]>src[p+1]+5&&src[p]>src[p+2]+12)continue;let solid=true;nb(i,j=>{if(best.keep[ids[j]]!==2)solid=false;});let a=solid?0:out[p+3];if(!solid){let bs=[],fs=[];const X=i%W,Y=(i/W)|0;for(let dy=-4;dy<=4;dy++)for(let dx=-4;dx<=4;dx++){let xx=X+dx,yy=Y+dy;if(xx<0||xx>=W||yy<0||yy>=H)continue;let j=yy*W+xx,dd=dx*dx+dy*dy;if(A[j]<8&&best.keep[ids[j]]===2)bs.push([j,dd]);else if(A[j]>245&&best.keep[ids[j]]!==2)fs.push([j,dd]);}bs.sort((a,b)=>a[1]-b[1]);fs.sort((a,b)=>a[1]-b[1]);let error=Infinity,alpha=1;for(let [bi,bd] of bs.slice(0,4))for(let [fi,fd] of fs.slice(0,4)){let den=0,dot=0;for(let c=0;c<3;c++){let d=R[fi*3+c]-R[bi*3+c];den+=d*d;dot+=(src[p+c]-R[bi*3+c])*d;}if(den<900)continue;let u=clamp(dot/den,0,1),e=0;for(let c=0;c<3;c++)e+=(src[p+c]-R[bi*3+c]-u*(R[fi*3+c]-R[bi*3+c]))**2;e+=(bd+fd)*8;if(e<error){error=e;alpha=u;}}if(error<450&&alpha<.65)a=Math.min(out[p+3],Math.round(255*alpha));}if(a!==out[p+3]){changes.push([p+3,a]);removed+=+(a===0);}}
+ if(changes.length>w*h*.035)return {reason:'native change budget',changed:0};for(let [p,a] of changes)out[p]=a;return {regions:regions.length,backgroundSeeds:bg.length,foregroundSeeds:fg.length,seedAccuracy:correct/tested,threshold:best.threshold,changed:changes.length,removed,proposals:proposals.map(({keep,...p})=>p)};
+}
+
+/* D20: independent full-frame, seeded graph candidate. No model or external dependencies.
+ * The face anchor is a heuristic, not a semantic detector. All engines share the
+ * same image-specific seeds; agreement is not a probability of correctness. */
+function d20Fusion(src,w,h,base,opts={}){
+ const start=performance.now(), clamp=(v,l=0,r=1)=>Math.max(l,Math.min(r,v));
+ const scale=Math.min(1,210/Math.max(w,h)), W=Math.max(2,Math.round(w*scale)),H=Math.max(2,Math.round(h*scale)),N=W*H;
+ const R=new Float32Array(N*3), A=new Float32Array(N), warm=new Uint8Array(N), lum=new Float32Array(N);
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){let i=y*W+x,n=0;
+  for(let yy=Math.floor(y*h/H);yy<Math.floor((y+1)*h/H);yy++)for(let xx=Math.floor(x*w/W);xx<Math.floor((x+1)*w/W);xx++){let p=(yy*w+xx)*4;for(let c=0;c<3;c++)R[3*i+c]+=src[p+c];A[i]+=base[p+3]/255;n++;}
+  for(let c=0;c<3;c++)R[3*i+c]/=n;A[i]/=n;let [r,g,b]=R.subarray(3*i,3*i+3);lum[i]=.2126*r+.7152*g+.0722*b;
+  warm[i]=+(r>68&&r<249&&r-g>10&&r-b>19&&r-g>Math.max(9,(g-b)*.72)&&r-b<125&&g>b-9);
+ }
+ const nb=(i,f)=>{let x=i%W;if(x)f(i-1);if(x<W-1)f(i+1);if(i>=W)f(i-W);if(i<N-W)f(i+W);};
+ const cd=(i,j)=>{let p=i*3,q=j*3;return (R[p]-R[q])**2+(R[p+1]-R[q+1])**2+(R[p+2]-R[q+2])**2;};
+ const q=new Int32Array(N),seen=new Uint8Array(N),closed=new Uint8Array(N),tmp=new Uint8Array(N);
+ function morph(a,b,d){for(let i=0;i<N;i++){let x=i%W,y=(i/W)|0,v=1-d;for(let dy=-1;dy<=1&&v!==d;dy++)for(let dx=-1;dx<=1;dx++){let X=x+dx,Y=y+dy;if(X>=0&&X<W&&Y>=0&&Y<H&&a[Y*W+X]===d){v=d;break;}}b[i]=v;}}
+ morph(warm,tmp,1);morph(tmp,closed,0);
+ const anchors=[];
+ for(let i=0;i<N;i++)if(closed[i]&&!seen[i]){
+  let s=0,t=1,x0=W,x1=0,y0=H,y1=0,sx=0,sy=0,skin=0;q[0]=i;seen[i]=1;
+  while(s<t){let j=q[s++],x=j%W,y=(j/W)|0;x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);sx+=x;sy+=y;skin+=warm[j];nb(j,k=>{if(closed[k]&&!seen[k]){seen[k]=1;q[t++]=k;}});}
+  let ww=x1-x0+1,hh=y1-y0+1,cx=sx/t,cy=sy/t;
+  if(t<N*.0018||t>N*.13||ww<W*.065||ww>W*.47||hh<H*.045||hh>H*.40||ww/hh<.40||ww/hh>1.8||cx<W*.10||cx>W*.90||cy<H*.12||cy>H*.90||skin/t<.48||t/(ww*hh)<.36)continue;
+  // Distinct hair/eye/edge evidence relative to surrounding skin, not merely warm color.
+  let edge=0,dark=0,cnt=0,skinL=0;for(let k=0;k<t;k++)skinL+=lum[q[k]];skinL/=t;
+  for(let y=Math.max(0,Math.floor(y0-hh*.48));y<=Math.min(H-1,Math.floor(y0+hh*.72));y++)for(let x=Math.max(0,Math.floor(cx-ww*.66));x<=Math.min(W-1,Math.ceil(cx+ww*.66));x++){let j=y*W+x;cnt++;dark+=+(lum[j]<skinL-26);if(x+1<W)edge+=Math.min(50,Math.abs(lum[j]-lum[j+1]));}
+  const contrast=dark/Math.max(1,cnt),texture=edge/Math.max(1,cnt);
+  if(contrast<.035||texture<1.6)continue;
+  let score=Math.sqrt(t/N)*Math.min(1,contrast/.15)*Math.min(1,texture/5)*Math.exp(-1.5*((cx/W-.5)**2));
+  const fh=Math.min(hh,ww*1.37),fy=y0+fh*.55;
+  anchors.push({x:cx,y:fy,x0,x1,y0,y1,w:ww,h:fh,score:score*(cy/H>.85?.75:1),contrast,texture});
+ }
+ anchors.sort((a,b)=>b.score-a.score);
+ const detail={anchors:anchors.slice(0,4),candidates:[],changed:0,added:0,removed:0,selected:'D18',ms:0};
+ const done=(reason,pixels=base)=>{detail.reason=reason;detail.ms=Math.round(performance.now()-start);return {pixels,metrics:detail};};
+ if(!anchors.length)return done('no full-frame anchor');
+ const a=anchors[0];
+ // No vertical-position gate: evaluate every reliable independent single anchor.
+ if(!opts.d20Trial&&(a.score<.024||anchors.some((b,i)=>i>0&&b.score>a.score*.85&&Math.abs(b.x-a.x)>a.w*.9&&Math.abs(b.y-a.y)<a.h*.65)))return done('ambiguous or weak independent anchor');
+ const prior=new Float32Array(N),seed=new Int8Array(N),texture=new Float32Array(N);
+ let seedF=[],seedB=[],topLeak=0,topN=0,torsoLoss=0,torsoN=0;
+ for(let i=0;i<N;i++){let x=i%W,y=(i/W)|0,dx=Math.abs(x-a.x),dy=y-a.y, width=a.w*(.68+1.9*clamp((dy-a.h*.30)/(a.h*1.25)));let head= ((x-a.x)/(a.w*.68))**2+((y-(a.y-a.h*.09))/(a.h*.93))**2;
+  let p=dy<-a.h*.9?.01:dy<a.h*.45?clamp(1.13-head,.02,.99):clamp(1.18-dx/Math.max(1,width),.035,.97);
+  // Broad arm envelope allows lateral foreground below the shoulders.
+  if(dy>a.h*.85)p=Math.max(p,.34*clamp((dy-a.h*.6)/(a.h*.7)));
+  prior[i]=p;let sum=0,cnt=0;nb(i,j=>{sum+=Math.sqrt(cd(i,j)/3);cnt++;});texture[i]=sum/Math.max(1,cnt);
+  const coreHead=head<.40&&warm[i],coreBody=dy>a.h*.72&&dy<a.h*2.35&&dx<a.w*.32;
+  const upper=y<a.y0-a.h*.72,outer=dy<a.h*.36&&dx>a.w*1.42;
+  if(upper||outer){seed[i]=-1;seedB.push(i);if(upper){topLeak+=A[i];topN++;}}
+  else if(coreHead||coreBody){seed[i]=1;seedF.push(i);if(coreBody){torsoLoss+=1-A[i];torsoN++;}}
+ }
+ if(seedF.length<N*.003||seedB.length<N*.035)return done('insufficient independent seeds');
+ detail.seedForeground=seedF.length;detail.seedBackground=seedB.length;detail.topLeak=topLeak/Math.max(1,topN);detail.torsoLoss=torsoLoss/Math.max(1,torsoN);
+ 
+ // Appearance distribution: deterministic image-local k-means prototypes (RGB + local texture).
+ function fit(list){let pts=list.filter((_,i)=>i%Math.max(1,Math.ceil(list.length/1800))===0),cent=[pts[0]].map(i=>[R[3*i],R[3*i+1],R[3*i+2],texture[i]*.7]);
+  const dist=(i,c)=>(R[3*i]-c[0])**2+(R[3*i+1]-c[1])**2+(R[3*i+2]-c[2])**2+(texture[i]*.7-c[3])**2;
+  while(cent.length<10){let idx=-1,best=0;for(let i of pts){let z=Infinity;for(let c of cent)z=Math.min(z,dist(i,c));if(z>best){best=z;idx=i;}}if(idx<0||best<180)break;cent.push([R[3*idx],R[3*idx+1],R[3*idx+2],texture[idx]*.7]);}
+  for(let t=0;t<5;t++){let sums=cent.map(()=>[0,0,0,0,0]);for(let i of pts){let k=0,b=Infinity;for(let j=0;j<cent.length;j++){let d=dist(i,cent[j]);if(d<b){b=d;k=j;}}let s=sums[k];s[0]+=R[3*i];s[1]+=R[3*i+1];s[2]+=R[3*i+2];s[3]+=texture[i]*.7;s[4]++;}for(let j=0;j<cent.length;j++)if(sums[j][4])cent[j]=sums[j].slice(0,4).map(v=>v/sums[j][4]);}
+  return i=>{let v=Infinity;for(let c of cent)v=Math.min(v,dist(i,c));return Math.sqrt(v/3);};
+ }
+ const df=fit(seedF),db=fit(seedB),unary=new Float32Array(N),degree=new Float32Array(N),adj=new Int32Array(N*4).fill(-1),weights=new Float32Array(N*4);
+ for(let i=0;i<N;i++){let f=df(i),b=db(i),p=prior[i],color=clamp(.5+(b-f)/Math.max(22,(b+f)*.8));unary[i]=clamp(.68*color+.32*p+(A[i]-.5)*.10);
+  let k=i*4;nb(i,j=>{let v=.002+Math.exp(-cd(i,j)/1100-Math.abs(texture[i]-texture[j])/16);adj[k]=j;weights[k++]=v;degree[i]+=v;});
+ }
+ // D19.1: low-frequency normalized graph Laplacian embedding by orthogonal iteration.
+ const roots=Float64Array.from(degree,Math.sqrt), modes=[];
+ const norm=v=>{let s=0;for(let x of v)s+=x*x;s=Math.sqrt(s)||1;for(let i=0;i<N;i++)v[i]/=s;};
+ norm(roots);
+ function orth(v){for(let u of [roots,...modes]){let dot=0;for(let i=0;i<N;i++)dot+=u[i]*v[i];for(let i=0;i<N;i++)v[i]-=dot*u[i];}norm(v);}
+ for(let k=0;k<3;k++){let v=Float64Array.from({length:N},(_,i)=>(k===0?unary[i]-.5:k===1?i%W/W-.5:Math.floor(i/W)/H-.5)*Math.sqrt(degree[i])),t=new Float64Array(N);orth(v);
+  for(let it=0;it<32;it++){for(let i=0;i<N;i++){let s=0;for(let z=i*4;z<i*4+4;z++){let j=adj[z];if(j>=0)s+=weights[z]*v[j]/Math.sqrt(degree[i]*degree[j]);}t[i]=.5*(v[i]+s);}orth(t);[v,t]=[t,v];}modes.push(v);}
+ const means=[seedB,seedF].map(list=>modes.map(v=>list.reduce((s,i)=>s+v[i]/Math.sqrt(degree[i]),0)/list.length));
+ const spectral=new Float32Array(N);
+ for(let i=0;i<N;i++){let b=0,f=0;for(let k=0;k<modes.length;k++){let v=modes[k][i]/Math.sqrt(degree[i]);b+=(v-means[0][k])**2;f+=(v-means[1][k])**2;}spectral[i]=clamp(.58*unary[i]+.42*b/Math.max(1e-12,b+f));}
+ // D19.2: Dirichlet random walker with a small unary/Tikhonov term, PCG solver.
+ const p=unary.slice(),r=new Float64Array(N),z=new Float64Array(N),d=new Float64Array(N),ap=new Float64Array(N),rhs=new Float64Array(N),diag=new Float64Array(N);
+ for(let i=0;i<N;i++){if(seed[i]){p[i]=+(seed[i]>0);continue;}let lam=.10*degree[i]+.015;diag[i]=degree[i]+lam;rhs[i]=lam*unary[i];for(let e=i*4;e<i*4+4;e++){let j=adj[e];if(j>=0&&seed[j]>0)rhs[i]+=weights[e];}}
+ function mul(v,out){for(let i=0;i<N;i++){if(seed[i]){out[i]=0;continue;}let a=diag[i]*v[i];for(let e=i*4;e<i*4+4;e++){let j=adj[e];if(j>=0&&!seed[j])a-=weights[e]*v[j];}out[i]=a;}}
+ mul(p,ap);let rz=0,bnorm=0;for(let i=0;i<N;i++)if(!seed[i]){r[i]=rhs[i]-ap[i];z[i]=r[i]/diag[i];d[i]=z[i];rz+=r[i]*z[i];bnorm+=rhs[i]**2;}
+ let it=0,rel=Infinity;for(;it<95&&rz>1e-16;it++){mul(d,ap);let den=0;for(let i=0;i<N;i++)den+=d[i]*ap[i];if(den<=1e-18)break;let alpha=rz/den,rr=0,next=0;for(let i=0;i<N;i++)if(!seed[i]){p[i]+=alpha*d[i];r[i]-=alpha*ap[i];z[i]=r[i]/diag[i];rr+=r[i]**2;next+=r[i]*z[i];}rel=Math.sqrt(rr/Math.max(1e-12,bnorm));if(rel<1e-5)break;let beta=next/rz;for(let i=0;i<N;i++)d[i]=z[i]+beta*d[i];rz=next;}
+ detail.walker={iterations:it+1,relativeResidual:rel};
+ // D19.3: two multi-source geodesic distance transforms with color/edge traversal cost.
+ function geo(kind){const ds=new Float32Array(N).fill(Infinity),heap=[],vals=[];
+  function push(i,v){let k=heap.length;heap.push(i);vals.push(v);while(k){let j=(k-1)>>1;if(vals[j]<=v)break;heap[k]=heap[j];vals[k]=vals[j];k=j;}heap[k]=i;vals[k]=v;}
+  function pop(){let i=heap[0],v=vals[0],j=heap.pop(),a=vals.pop();if(heap.length){let k=0;while(k*2+1<heap.length){let b=k*2+1;if(b+1<heap.length&&vals[b+1]<vals[b])b++;if(vals[b]>=a)break;heap[k]=heap[b];vals[k]=vals[b];k=b;}heap[k]=j;vals[k]=a;}return [i,v];}
+  for(let i of kind>0?seedF:seedB){ds[i]=0;push(i,0);}while(heap.length){let [i,v]=pop();if(v>ds[i]+.001)continue;for(let e=i*4;e<i*4+4;e++){let j=adj[e];if(j<0||seed[j]===-kind)continue;let prob=kind>0?unary[j]:1-unary[j],cost=1+Math.sqrt(cd(i,j))/15+4*(1-prob)**2,nd=v+cost;if(nd+.0001<ds[j]){ds[j]=nd;push(j,ds[j]);}}}return ds;
+ }
+ const gf=geo(1),gb=geo(-1),g=new Float32Array(N),fused=new Float32Array(N);
+ for(let i=0;i<N;i++){g[i]=seed[i]?+(seed[i]>0):!Number.isFinite(gb[i])?1:!Number.isFinite(gf[i])?0:gb[i]/Math.max(1e-6,gf[i]+gb[i]);fused[i]=.20*spectral[i]+.43*clamp(p[i])+.37*g[i];}
+ // D19.5: evaluate independent candidate contours against anchor, appearance, spatial and boundary evidence.
+ // Keep only connected foreground components containing an actual foreground seed.
+ function mask(field,threshold,conservative=false){let m=new Uint8Array(N);for(let i=0;i<N;i++)m[i]=seed[i]&&!(conservative&&seed[i]<0&&Math.floor(i/W)>=a.y0-a.h*.72)?+(seed[i]>0):+(field[i]>=threshold);seen.fill(0);for(let i=0;i<N;i++)if(m[i]&&!seen[i]){let s=0,t=1,has=false;q[0]=i;seen[i]=1;while(s<t){let j=q[s++];has||=seed[j]===1;nb(j,k=>{if(m[k]&&!seen[k]){seen[k]=1;q[t++]=k;}});}if(!has)for(let k=0;k<t;k++)m[q[k]]=0;}return m;}
+ function score(m){let un=0,edge=0,area=0,miss=0,leak=0;for(let i=0;i<N;i++){area+=m[i];if(seed[i]===1)miss+=1-m[i];if(seed[i]===-1)leak+=m[i];un+=m[i]?1-unary[i]:unary[i];for(let e=i*4;e<i*4+4;e++){let j=adj[e];if(j>i&&m[i]!==m[j])edge+=weights[e];}}return {energy:(un+edge*.65+miss*8+leak*5)/N,area:area/N,miss,leak};}
+ const old=Uint8Array.from(A,x=>+(x>=.5)),oldScore=score(old);
+ // Anchor-preserving fusion: keep the credible silhouette already present below the
+ // anchor; use graph consensus only where the previous mask is contradicted.
+ const hybrid=fused.slice();for(let i=0;i<N;i++){let x=i%W,y=(i/W)|0,dx=Math.abs(x-a.x),dy=y-a.y;
+  if(seed[i])continue;
+  const near=dy<a.h*.45?dx<a.w*.90&&y>=a.y0-a.h*.72:dx<a.w*(1.15+1.9*clamp((dy-a.h*.35)/a.h))||warm[i];
+  if(old[i]&&near&&(unary[i]>.18||p[i]>.33||g[i]>.38||(dy<a.h*.45&&dx<a.w*.90)))hybrid[i]=Math.max(hybrid[i],.78);
+  if(!old[i]&&dy>a.h*.42&&dx<a.w*.55&&p[i]>.40&&g[i]>.43)hybrid[i]=Math.max(hybrid[i],.66);
+ }
+
+ const anchored=Float32Array.from(A,(v,i)=>{let y=(i/W)|0;return y<a.y0-a.h*.72?0:v;});
+ const topOnly=Uint8Array.from(anchored,x=>+(x>=.5));
+ let candidates=[['top-only',anchored,.50],['anchored-baseline',anchored,.50],['spectral',spectral,.56],['random-walker',p,.52],['geodesic',g,.52],['fusion',hybrid,.53],['consensus',fused,.53]].map(([name,field,threshold])=>{let m=name==='top-only'?topOnly:mask(field,threshold,name==='anchored-baseline');let s=score(m),loss=0,protectedN=0;for(let i=0;i<N;i++){let x=i%W,y=(i/W)|0;if(old[i]&&y>=a.y0-a.h*.66&&Math.abs(x-a.x)<a.w*(y<a.y+a.h*.5?.95:2.6)&&unary[i]>.18){protectedN++;loss+=1-m[i];}}return {name,m,...s,protectedLoss:loss/Math.max(1,protectedN),rank:s.energy+.48*loss/Math.max(1,protectedN)};});
+ detail.baseline=oldScore;detail.candidates=candidates.map(({m,...x})=>x);
+ candidates.sort((a,b)=>a.rank-b.rank);
+ let best=opts.d20Trial&&opts.d20Trial!=='auto'?candidates.find(c=>c.name===opts.d20Trial):candidates.find(c=>c.area>.045&&c.area<.86&&c.protectedLoss<.13);
+ if(!best||(!opts.d20Trial&&best.rank>=oldScore.energy))return done('baseline retained: no sufficient evidence gain');
+ // D20 topology: close small enclosed dropouts in the recovered silhouette.
+ const holes=new Uint8Array(N);seen.fill(0);let filled=0;for(let i=0;i<N;i++)if(!best.m[i]&&!seen[i]){let h0=0,t0=1,border=false,forbidden=false,oldSupport=0;q[0]=i;seen[i]=1;while(h0<t0){let j=q[h0++],x=j%W,y=j/W|0;border||=x===0||x===W-1||y===0||y===H-1;forbidden||=seed[j]<0;oldSupport+=old[j];nb(j,k=>{if(!best.m[k]&&!seen[k]){seen[k]=1;q[t0++]=k;}});}if(!border&&!forbidden&&t0<N*.018&&(t0<N*.003||oldSupport/t0>.12)){for(let j=0;j<t0;j++){best.m[q[j]]=1;holes[q[j]]=1;}filled+=t0;}}
+ const bridge=best.m.slice();for(let y=Math.max(0,Math.ceil(a.y+a.h*.7));y<H;y++)for(let x=0;x<W;){if(best.m[y*W+x]){x++;continue;}let l=x;while(x<W&&!best.m[y*W+x])x++;if(l===0||x===W||x-l>Math.max(3,Math.round(a.w*.9)))continue;let valid=true;for(let j=l;j<x;j++)if(seed[y*W+j]<0)valid=false;if(valid)for(let j=l;j<x;j++){bridge[y*W+j]=1;holes[y*W+j]=1;filled++;}}best.m.set(bridge);
+ detail.filledCells=filled;
+ // D19.4: native Bayesian alpha MAP on an uncertain band, with local Gaussian
+ // appearance samples and spatial prior. Hard interiors are never softened.
+ const nearest=(kind)=>{let ids=new Int32Array(N).fill(-1),dd=new Uint16Array(N).fill(65535),s=0,t=0;for(let i=0;i<N;i++)if(best.m[i]===kind){let solid=true;nb(i,j=>{if(best.m[j]!==kind)solid=false;});if(solid){ids[i]=i;dd[i]=0;q[t++]=i;}}while(s<t){let i=q[s++];nb(i,j=>{if(ids[j]<0){ids[j]=ids[i];dd[j]=dd[i]+1;q[t++]=j;}});}return {ids,dd};};
+ const F=nearest(1),B=nearest(0),out=base.slice(),map=new Map(),interiorRepair=new Uint8Array(N);
+ for(let i=0;i<N;i++)if(best.m[i]&&B.dd[i]>=2){let X=i%W,Y=i/W|0;for(let dy=-2;dy<=2&&!interiorRepair[i];dy++)for(let dx=-2;dx<=2;dx++){let x=X+dx,y=Y+dy;if(x<0||x>=W||y<0||y>=H)continue;let j=y*W+x;if(best.m[j]&&!old[j]){interiorRepair[i]=1;break;}}}let changed=0,added=0,removed=0,soft=0;
+ const gauss=(i,kind)=>{let key=i*2+kind,got=map.get(key);if(got)return got;let x=i%W,y=(i/W)|0,mu=[0,0,0],v=[0,0,0],n=0;for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++){let X=x+dx,Y=y+dy;if(X<0||X>=W||Y<0||Y>=H)continue;let j=Y*W+X;if(best.m[j]!==kind)continue;let wt=Math.exp(-(dx*dx+dy*dy)/5);n+=wt;for(let c=0;c<3;c++){let a=R[j*3+c]/255;mu[c]+=wt*a;v[c]+=wt*a*a;}}if(!n)return null;for(let c=0;c<3;c++){mu[c]/=n;v[c]=Math.max(.0005,v[c]/n-mu[c]*mu[c]);}got={mu,v};map.set(key,got);return got;};
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){let i=Math.min(H-1,Math.floor((y+.5)*H/h))*W+Math.min(W-1,Math.floor((x+.5)*W/w)),j=(y*w+x)*4,v=best.m[i],fi=F.ids[i],bi=B.ids[i];
+  if(Math.floor(i/W)<a.y0-a.h*.72){v=0;let alpha=0;if(base[j+3]){changed++;removed++;}out[j+3]=alpha;continue;}
+  if(old[i]===best.m[i]&&interiorRepair[i]&&base[j+3]<src[j+3]){out[j+3]=src[j+3];changed++;added++;continue;}
+  if(old[i]===best.m[i]&&(Math.max(F.dd[i],B.dd[i])>2||base[j+3]===0||base[j+3]===255)){out[j+3]=base[j+3];soft+=+(base[j+3]>0&&base[j+3]<255);continue;}
+  if(!holes[i]&&opts.hair!==false&&fi>=0&&bi>=0&&Math.max(F.dd[i],B.dd[i])<=2){let f=gauss(fi,1),b=gauss(bi,0);if(f&&b){let e=Infinity,aa=v,priorA=clamp(.5+(B.dd[i]-F.dd[i])*.21);for(let k=0;k<=16;k++){let t=k/16,s=(t-priorA)**2*2;for(let c=0;c<3;c++){let variance=t*t*f.v[c]+(1-t)**2*b.v[c]+.001,delta=src[j+c]/255-t*f.mu[c]-(1-t)*b.mu[c];s+=delta*delta/variance+Math.log(variance);}if(s<e){e=s;aa=t;}}v=aa;}}
+  if(old[i]===best.m[i])v=.7*base[j+3]/255+.3*v;if(old[i]!==best.m[i]&&!holes[i]&&(v===0||v===1)){let u=clamp((x+.5)*W/w-.5,0,W-1),t=clamp((y+.5)*H/h-.5,0,H-1),X=Math.floor(u),Y=Math.floor(t),xx=Math.ceil(u),yy=Math.ceil(t),dx=u-X,dy=t-Y;v=(best.m[Y*W+X]*(1-dx)+best.m[Y*W+xx]*dx)*(1-dy)+(best.m[yy*W+X]*(1-dx)+best.m[yy*W+xx]*dx)*dy;}let alpha=Math.round(v*src[j+3]);if(alpha!==base[j+3]){changed++;added+=+(alpha>base[j+3]);removed+=+(alpha<base[j+3]);}soft+=+(alpha>0&&alpha<255);out[j+3]=alpha;
+ }
+ detail.selected=best.name;detail.changed=changed;detail.added=added;detail.removed=removed;detail.soft=soft;return done('candidate selected',out);
+}
+
+/* D21: conservative close-up head recovery. Geometry and image-local evidence only.
+   It is not a trained face detector. No reconstructed RGB, no template cut. */
+function humanGeometry21(src,w,h,out){
+ const start=performance.now(), sc=Math.min(1,280/Math.max(w,h)), W=Math.max(2,Math.round(w*sc)),H=Math.max(2,Math.round(h*sc)),N=W*H;
+ const A=new Float32Array(N),L=new Float32Array(N),S=new Float32Array(N),C=new Float32Array(N);
+ const clamp=(v,l=0,r=1)=>Math.max(l,Math.min(r,v)),median=a=>a.slice().sort((x,y)=>x-y)[Math.floor(a.length/2)]||0;
+ const detail={changed:0,protectedPixels:0,reason:'',ms:0};const done=reason=>{detail.reason=reason;detail.ms=Math.round(performance.now()-start);return detail;};
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){let i=y*W+x,n=0,r=0,g=0,b=0,a=0;for(let yy=Math.floor(y*h/H);yy<Math.floor((y+1)*h/H);yy++)for(let xx=Math.floor(x*w/W);xx<Math.floor((x+1)*w/W);xx++){let p=(yy*w+xx)*4;r+=src[p];g+=src[p+1];b+=src[p+2];a+=out[p+3];n++;}r/=n;g/=n;b/=n;A[i]=a/(255*n);L[i]=.2126*r+.7152*g+.0722*b;C[i]=Math.max(r,g,b)-Math.min(r,g,b);S[i]=+(r>52&&r-g>7&&r-b>12&&r-b<125&&g>b-8&&r-g>Math.max(5,(g-b)*.62));}
+ // Locate sustained upper silhouette, independent of warm-pixel connected components.
+ const rows=[];for(let y=0;y<H;y++){let lo=W,hi=-1,n=0;for(let x=0;x<W;x++)if(A[y*W+x]>.55){lo=Math.min(lo,x);hi=x;n++;}rows.push({lo,hi,n,span:hi-lo+1});}
+ let top=-1;for(let y=0;y<H*.35;y++){if(rows[y].n>W*.045&&rows.slice(y,Math.min(H,y+5)).filter(r=>r.n>W*.045).length>=4){top=y;break;}}
+ if(top<0)return done('no sustained upper silhouette');
+ const cap=rows.slice(top+Math.max(2,Math.round(H*.035)),Math.min(H,top+Math.round(H*.145))).filter(r=>r.span>W*.10&&r.span<W*.83&&r.n/r.span>.52);
+ if(cap.length<5)return done('no reliable hair cap');
+ const cx=median(cap.map(r=>(r.lo+r.hi)/2)),capW=median(cap.map(r=>r.span));
+ const left=[],right=[];for(let y=top+Math.round(H*.12);y<Math.min(H,top+H*.29);y++){let r=rows[y];if(r.n>W*.12&&r.lo>0&&r.hi<W-1){left.push(cx-r.lo);right.push(r.hi-cx);}}
+ const radius=Math.max(median(left),median(right),capW*.6);const width=radius*2;
+ if(width<W*.25||width>W*.92||cx-radius<0||cx+radius>=W||top+width*1.35>H*1.08)return done('not a supported close-up head');
+ // Light-normalized paired eye evidence: dark local horizontal bands under both brows.
+ const stride=W+1,I=new Float64Array((W+1)*(H+1)),J=new Float64Array(I.length);
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){let i=y*W+x,p=(y+1)*stride+x+1;I[p]=L[i]+I[p-1]+I[p-stride]-I[p-stride-1];J[p]=S[i]+J[p-1]+J[p-stride]-J[p-stride-1];}
+ const box=(a,x,y,rx,ry)=>{let l=clamp(Math.round(x-rx),0,W-1),r=clamp(Math.round(x+rx)+1,1,W),t=clamp(Math.round(y-ry),0,H-1),b=clamp(Math.round(y+ry)+1,1,H);return (a[b*stride+r]-a[t*stride+r]-a[b*stride+l]+a[t*stride+l])/Math.max(1,(r-l)*(b-t));};
+ const eye=(x,y)=>{let rx=Math.max(2,width*.052),ry=Math.max(1,width*.013),v=box(I,x,y,rx,ry),up=box(I,x,y-width*.065,rx,ry*1.5),dn=box(I,x,y+width*.07,rx,ry*1.7);return Math.max(0,Math.min(up-v,dn-v));};
+ let best=null;for(let y=Math.round(top+width*.46);y<Math.min(H-3,top+width*.98);y+=1)for(let shift=-.10;shift<=.141;shift+=.04)for(let sep=.17;sep<=.281;sep+=.035){
+  let x=cx+shift*width,l=x-sep*width,r=x+sep*width,e1=eye(l,y),e2=eye(r,y);if(Math.min(e1,e2)<5)continue;
+  const skin=box(J,x,y+width*.15,width*.31,width*.15),match=Math.min(e1,e2)/(Math.max(e1,e2)+1),score=(Math.min(e1,e2)+.32*(e1+e2))*Math.min(1,skin/.26)*(.65+.35*match)*Math.exp(-5*Math.max(0,(y-top)/width-.70)**2);
+  if(!best||score>best.score)best={x,y,l,r,e1,e2,skin,score};
+ }
+ if(!best||best.skin<.20||best.score<12)return done('paired eye/skin evidence insufficient');
+ // Hair cap and eye line establish a head envelope, not a crop. Estimate vertical extent from face proportions.
+ const hh=clamp((best.y-top)*2.12,width*1.28,width*1.78),cy=top+hh*.52,rx=radius*1.03,ry=hh*.50;
+ detail.geometry={top,cx,width,cy,hh,eye:best,analysisWidth:W,analysisHeight:H};
+ let total=0,lost=0,leftLoss=0,rightLoss=0,leftN=0,rightN=0,warm=0,bright=0,shadow=0;
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){let z=((x-cx)/(rx*.82))**2+((y-cy)/(ry*.88))**2;if(z>1)continue;let i=y*W+x;total++;lost+=1-A[i];warm+=S[i];if(x<cx){leftN++;leftLoss+=1-A[i];}else{rightN++;rightLoss+=1-A[i];}if(A[i]<.35){bright+=+(L[i]>195);shadow+=+(L[i]<83);}}
+ const loss=lost/Math.max(1,total),asym=Math.abs(leftLoss/Math.max(1,leftN)-rightLoss/Math.max(1,rightN));Object.assign(detail,{loss,asym,warm:warm/total,bright,shadow});
+ if(loss<.10||asym<.10||warm/total<.20||bright+shadow<lost*.27)return done('no large illumination-related facial dropout');
+ // Retain every existing foreground pixel. Recover only missing alpha inside the head envelope,
+ // supported either by the opposite half or by the interior facial geometry.
+ const mirrorSide=leftLoss/Math.max(1,leftN)<rightLoss/Math.max(1,rightN)?-1:1;
+ const boundL=new Float32Array(H),boundR=new Float32Array(H);
+ for(let y=0;y<H;y++){let d=(y-cy)/ry,half=rx*Math.sqrt(Math.max(0,1-d*d));let l=cx-half,r=cx+half;
+  if(half>radius*.40&&y<top+hh*.87){let edge=mirrorSide<0?rows[y].lo:rows[y].hi;let measured=mirrorSide<0?cx-edge:edge-cx;if(measured>half*.54&&measured<radius*1.17){let span=.78*measured+.22*half;l=cx-span;r=cx+span;}}
+  boundL[y]=l;boundR[y]=r;
+ }
+ // Smooth the recovered outline along y; feather a narrow exterior transition.
+ const smooth=(a,y)=>{let lo=Math.max(0,y-3),hi=Math.min(H-1,y+3),z=0,n=0;for(let t=lo;t<=hi;t++){let wt=4-Math.abs(t-y);z+=a[t]*wt;n+=wt;}return z/n;};
+ const LL=Float32Array.from(boundL,(_,y)=>smooth(boundL,y)),RR=Float32Array.from(boundR,(_,y)=>smooth(boundR,y));
+ // D21 edge support: choose the outer transition near the predicted missing-side
+ // contour, then interpolate through fully clipped rows rather than tracing noise.
+ const missing=-mirrorSide, bound=missing>0?RR:LL, observed=new Float32Array(H).fill(NaN), confidence=new Float32Array(H);
+ const y0=Math.max(2,Math.round(top+hh*.18)),y1=Math.min(H-3,Math.round(top+hh*.79));
+ const avg=(a,x,y)=>{let n=0,v=0;for(let dy=-2;dy<=2;dy++)for(let dx=-1;dx<=1;dx++){let X=x+dx,Y=y+dy;if(X<0||X>=W||Y<0||Y>=H)continue;v+=a[Y*W+X];n++;}return v/Math.max(1,n);};
+ for(let y=y0;y<=y1;y++){let prediction=bound[y],bestEdge=-1,bestScore=0;
+  let lo=clamp(Math.round(prediction-radius*.20),3,W-4),hi=clamp(Math.round(prediction+radius*.12),3,W-4);
+  for(let x=lo;x<=hi;x++){let inside=x-3*missing,outside=x+3*missing;if(inside<0||outside<0||inside>=W||outside>=W)continue;
+   let a=avg(L,inside,y),b=avg(L,outside,y),c=avg(C,inside,y),d=avg(C,outside,y),gradient=Math.abs(a-b)+.55*Math.abs(c-d);
+   let score=gradient-1.6*Math.abs(x-prediction);if(score>bestScore&&gradient>14&&A[y*W+outside]<.45){bestScore=score;bestEdge=x;}
+  }if(bestEdge>=0){observed[y]=bestEdge;confidence[y]=bestScore;}
+ }
+ const offsets=[];for(let y=y0;y<=y1;y++)if(Number.isFinite(observed[y])&&confidence[y]>6)offsets.push(observed[y]-bound[y]);
+ const delta=offsets.length>=Math.max(6,(y1-y0)*.20)?clamp(median(offsets),-radius*.105,radius*.055):0;
+ let refinedRows=0;for(let y=y0;y<=y1;y++){let t=Math.min(1,(y-y0+1)/15,(y1-y+1)/15);t=t*t*(3-2*t);bound[y]+=delta*t;if(delta)refinedRows++;}
+ detail.refinedRows=refinedRows;detail.edgeOffset=delta;
+
+ let changed=0,protectedPixels=0;
+ for(let y=0;y<h;y++){let v=clamp((y+.5)*H/h-.5,0,H-1),Y=Math.floor(v),Y2=Math.min(H-1,Y+1),f=v-Y,l=LL[Y]*(1-f)+LL[Y2]*f,r=RR[Y]*(1-f)+RR[Y2]*f;if(v<top+hh*.075||v>top+hh*.99||r-l<4)continue;for(let x=0;x<w;x++){let u=(x+.5)*W/w-.5;if(u<l||u>r||((u-cx)*mirrorSide>radius*.10))continue;let mirror=Math.round(2*cx-u),j=Y*W+clamp(mirror,0,W-1);if(Math.abs(u-cx)>radius*.35&&A[j]<.55)continue;let p=(y*w+x)*4+3,edge=Math.min(u-l,r-u),fade=clamp(edge/1.35),alpha=Math.round(src[p]*fade);protectedPixels++;if(alpha>out[p]){out[p]=alpha;changed++;}}}
+ // Fill only fully enclosed alpha holes on the face interior, not open background.
+ // The bounding box is in source resolution; preserve existing RGB exact.
+ const x0=clamp(Math.floor((cx-rx*.82)*w/W),0,w-1),x1=clamp(Math.ceil((cx+rx*.82)*w/W),0,w-1),y2=clamp(Math.floor((cy-ry*.86)*h/H),0,h-1),y3=clamp(Math.ceil((cy+ry*.86)*h/H),0,h-1),bw=x1-x0+1,bh=y3-y2+1;
+ let filled=0;if(bw*bh<=4000000){const seen=new Uint8Array(bw*bh),queue=new Int32Array(bw*bh);
+  const pos=i=>((y2+Math.floor(i/bw))*w+x0+i%bw)*4+3;
+  for(let i=0;i<seen.length;i++){if(seen[i]||out[pos(i)]>=245)continue;let head=0,tail=1,border=false,inside=true;seen[i]=1;queue[0]=i;
+   while(head<tail){let j=queue[head++],x=j%bw,y=j/bw|0;let u=(x+x0+.5)*W/w-.5,v=(y+y2+.5)*H/h-.5;border||=x===0||x===bw-1||y===0||y===bh-1;inside&&=((u-cx)/(rx*.80))**2+((v-cy)/(ry*.85))**2<1;
+    for(let k of [x?j-1:-1,x<bw-1?j+1:-1,j-bw,j+bw])if(k>=0&&k<seen.length&&!seen[k]&&out[pos(k)]<245){seen[k]=1;queue[tail++]=k;}}
+   if(!border&&inside&&tail<Math.max(16,bw*bh*.012))for(let k=0;k<tail;k++){let p=pos(queue[k]);if(out[p]<src[p]){out[p]=src[p];filled++;}}
+  }
+ }
+ detail.changed=changed+filled;detail.enclosedFill=filled;detail.protectedPixels=protectedPixels;return done(detail.changed?'geometric facial interior restored':'no missing interior');
+}
+
+function runD13(src,w,h,opts={}){
+ const t=Date.now();if(!Number.isInteger(w)||!Number.isInteger(h)||w<2||h<2||w*h>12000000||src.length!==w*h*4)throw Error('Размер вне диапазона 2 px – 12 MP');
+ const manual=Array.isArray(opts.points)&&opts.points.length>=3;let result,route='automatic-classic',fallback='',groupContours=[];
+ if(manual){result=d12(src,w,h,opts);route='manual-contour';}
+ else {result=flatBackdrop(src,w,h,opts);if(result)route=result.metrics.route;const contours=result?[]:autoContours(src,w,h);if(contours.length===2){groupContours=contours;try{result=d12(src,w,h,{...opts,points:contours[0],contours:contours.slice(1),band:.055,autoGroup:true,stage:5,hair:false,closedForm:true});route='automatic-group';}catch(e){fallback=String(e.message||e);}}
+  if(!result){result=d9(src,w,h,{...opts,portraitRefine:true,strandRefine:opts.hair!==false});result.metrics.chromaRemoved=chromaticCleanup(src,w,h,result.pixels,result.metrics.headRegion);}
+  if(route==='automatic-classic'||route==='automatic-uniform'||route==='existing-alpha'){
+   // Exact native-resolution brush correction in automatic classic route. No contour required.
+   const out=result.pixels;let corrected=0;for(const st of opts.strokes??[]){if(![1,-1].includes(st.kind))continue;const rr=Math.max(.75,st.radius*Math.min(w,h)),ps=st.points??[];for(let k=0;k<ps.length;k++){const a=ps[k-1]??ps[k],b=ps[k],ax=a[0]*w-.5,ay=a[1]*h-.5,bx=b[0]*w-.5,by=b[1]*h-.5,dx=bx-ax,dy=by-ay,d=dx*dx+dy*dy;for(let y=Math.max(0,Math.floor(Math.min(ay,by)-rr));y<=Math.min(h-1,Math.ceil(Math.max(ay,by)+rr));y++)for(let x=Math.max(0,Math.floor(Math.min(ax,bx)-rr));x<=Math.min(w-1,Math.ceil(Math.max(ax,bx)+rr));x++){const u=d?Math.max(0,Math.min(1,((x-ax)*dx+(y-ay)*dy)/d)):0;if((x-ax-u*dx)**2+(y-ay-u*dy)**2<=rr*rr){const i=(y*w+x)*4,v=st.kind===1?src[i+3]:0;if(out[i+3]!==v)corrected++;out[i+3]=v;if(st.kind===1)for(let c=0;c<3;c++)out[i+c]=src[i+c];}}}}
+   result.metrics.corrected=corrected;
+  }
+ }
+ // Refine only the connected chromatic floor fringe after graph cut; never re-optimize the object.
+ let floorRemoved=0;if(route==='automatic-group'&&!(opts.strokes?.length)){const out=result.pixels,n=w*h,ys=Math.floor(h*.67),samples=[];for(let y=Math.floor(h*.92);y<h;y+=2)for(let x=0;x<w;x+=2)if(x<w*.035||x>w*.965){let j=(y*w+x)*4,r=src[j],g=src[j+1],b=src[j+2];samples.push([r-g,b-g,(r+g+b)/3]);}const median=a=>a.sort((a,b)=>a-b)[a.length>>1]||0,[u,v,l]=[0,1,2].map(c=>median(samples.map(a=>a[c]))),m=Math.hypot(u,v),sat=m/Math.max(1,l);if(m>35&&sat>1){const candidate=new Uint8Array(n),queue=new Int32Array(n);let head=0,tail=0;for(let i=ys*w;i<n;i++){let j=i*4,r=src[j],g=src[j+1],b=src[j+2],x=r-g,y=b-g,z=Math.hypot(x,y),lum=(r+g+b)/3,cos=(u*x+v*y)/Math.max(1,m*z);if(z>12&&cos>.99&&z/Math.max(1,lum)>sat*.78&&lum<l*1.7)candidate[i]=1;}
+ const nb=(i,fn)=>{let x=i%w,y=(i/w)|0;if(x)fn(i-1);if(x<w-1)fn(i+1);if(y>ys)fn(i-w);if(y<h-1)fn(i+w);};for(let i=ys*w;i<n;i++)if(candidate[i]&&out[i*4+3]<8){candidate[i]=2;queue[tail++]=i;}while(head<tail){let i=queue[head++];nb(i,j=>{if(candidate[j]===1){candidate[j]=2;queue[tail++]=j;}});}for(let k=0;k<tail;k++){let j=queue[k]*4+3;if(out[j]){out[j]=0;floorRemoved++;}}}}
+ if(route==='automatic-group'&&!(opts.strokes?.length))result.metrics.texture=textureCleanup(src,w,h,result.pixels,groupContours,opts.d20===false?3:4);
+ if(route==='automatic-group'&&opts.region===true&&!(opts.strokes?.length)){try{result.metrics.region=regionRefine(src,w,h,result.pixels,groupContours);}catch(e){result.metrics.region={changed:0,reason:String(e.message||e)};}}
+ if(route==='automatic-classic'&&!(opts.strokes?.length)&&opts.d20!==false){try{const d20=d20Fusion(src,w,h,result.pixels,opts);result.pixels=d20.pixels;result.metrics.d20=d20.metrics;}catch(e){result.metrics.d20={selected:'D18',reason:String(e.message||e),changed:0};}}
+ if(route==='automatic-classic'&&!(opts.strokes?.length)&&opts.d20!==false){try{result.metrics.d21=humanGeometry21(src,w,h,result.pixels);}catch(e){result.metrics.d21={changed:0,reason:String(e.message||e)};}}
+ result.metrics.floorRemoved=floorRemoved;
+ result.metrics.chromaRemoved=result.metrics.chromaRemoved??0;
+ let opaque=0,soft=0,transparent=0;for(let i=3;i<result.pixels.length;i+=4){if(result.pixels[i]===0)transparent++;else if(result.pixels[i]===255)opaque++;else soft++;}
+ Object.assign(result.metrics,{opaque,soft,transparent,engine:'D21 Human Geometry',route,fallback,ms:Date.now()-t,userContours:manual?1+(opts.contours?.length||0):0,userStrokes:opts.strokes?.length||0});return result;
+}
+
+const $=id=>document.getElementById(id),source=$('source'),overlay=$('overlay'),target=$('result'),status=$('status');let points=[],contours=[],strokes=[],history=[],mode='automatic',active=null,worker=null,ready=false,rev=0,fileName='photo',finalPixels=null;
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+function modeTo(m){mode=m;for(const k of ['automatic','outline','add','keep','remove'])$(k).setAttribute('aria-pressed',String(m===k));}for(const k of ['automatic','outline','add','keep','remove'])$(k).onclick=()=>{if(k==='automatic'){snapshot();points=[];contours=[];strokes=[];modeTo(k);dirty();draw();if(ready&&!worker)$('run').click();}else modeTo(k);};
+function snapshot(){history.push({points:points.map(p=>p.slice()),contours:contours.map(c=>c.map(p=>p.slice())),band:$('band').value,strokes:strokes.map(s=>({kind:s.kind,radius:s.radius,points:s.points.map(p=>p.slice())}))});if(history.length>30)history.shift();}
+function state(){ $('run').disabled=!ready||!!worker;$('undo').disabled=!!worker||!history.length;$('clear').disabled=!!worker||!ready;$('save').disabled=!finalPixels||!!worker;for(const k of ['automatic','outline','add','keep','remove','band','brush','cf','lock','group','hair','region','d20','auto'])$(k).disabled=!!worker;}
+function dirty(){finalPixels=null;state();}
+function draw(){const g=overlay.getContext('2d'),w=overlay.width,h=overlay.height;g.clearRect(0,0,w,h);function path(ps,color,width,close){if(!ps.length)return;g.beginPath();g.moveTo(ps[0][0]*w,ps[0][1]*h);for(let p of ps.slice(1))g.lineTo(p[0]*w,p[1]*h);if(close&&ps.length>2)g.closePath();g.strokeStyle=color;g.lineWidth=width;g.lineCap='round';g.lineJoin='round';g.stroke();if(ps.length===1){g.beginPath();g.arc(ps[0][0]*w,ps[0][1]*h,width/2,0,Math.PI*2);g.fillStyle=color;g.fill();}}
+ for(const c of contours)path(c,'#43ee88',Math.max(3,Math.min(w,h)*.006),c!==active);path(points,'#43ee88',Math.max(3,Math.min(w,h)*.006),!active||mode!=='outline');for(const s of strokes)path(s.points,s.kind===1?'#43ee88aa':'#ff5555aa',2*s.radius*Math.min(w,h),false);}
+function pxy(e){const r=overlay.getBoundingClientRect();return [clamp((e.clientX-r.left)/r.width,0,1),clamp((e.clientY-r.top)/r.height,0,1)];}
+overlay.onpointerdown=e=>{if(!ready||worker||active||e.button!==0||mode==='automatic'||!$('advanced').open)return;if(mode==='add'&&points.length<3){status.textContent='Для дополнительного контура сначала создайте основной.';return;}e.preventDefault();snapshot();const p=pxy(e);if(mode==='outline'){points=[p];contours=[];strokes=[];active=points;}else if(mode==='add'){if(contours.length>=15){history.pop();return;}active=[p];contours.push(active);}else{const s={kind:mode==='keep'?1:-1,radius:Number($('brush').value)/100,points:[p]};strokes.push(s);active=s.points;}overlay.setPointerCapture(e.pointerId);dirty();draw();};
+overlay.onpointermove=e=>{if(!active||!overlay.hasPointerCapture(e.pointerId))return;const p=pxy(e),last=active[active.length-1];if(active.length<10000&&Math.hypot(p[0]-last[0],p[1]-last[1])>.0015){active.push(p);draw();}};
+function end(e){if(!active)return;if(mode==='add'){if(active.length<3)contours.pop();else if(contours.length===1&&Number($('band').value)>3.5){$('band').value='3.5';$('band').oninput();}}active=null;draw();state();status.textContent=mode==='outline'&&points.length<3?'Обведите объект одной линией.':'Разметка готова.';if((mode!=='outline'||points.length>=3)&&$('auto').checked&&e.type==='pointerup')$('run').click();}
+overlay.onpointerup=end;overlay.onpointercancel=end;overlay.onlostpointercapture=end;
+$('undo').onclick=()=>{if(!history.length||worker)return;const s=history.pop();points=s.points;contours=s.contours;strokes=s.strokes;$('band').value=s.band;$('band').oninput();dirty();draw();state();if(ready&&$('auto').checked)$('run').click();};$('clear').onclick=()=>{if(worker)return;snapshot();points=[];contours=[];strokes=[];modeTo('automatic');dirty();draw();state();if(ready&&$('auto').checked)$('run').click();};
+$('band').oninput=()=>{$('bandval').value=Number($('band').value).toFixed(1).replace('.',',')+'%';dirty();};$('brush').oninput=()=>{$('brushval').value=Number($('brush').value).toFixed(2).replace('.',',')+'%';};$('d20').onchange=$('region').onchange=$('cf').onchange=$('lock').onchange=$('group').onchange=$('hair').onchange=()=>{dirty();if($('auto').checked&&ready)$('run').click();};
+$('photo').onchange=async()=>{const token=++rev;worker?.terminate();worker=null;ready=false;active=null;points=[];contours=[];strokes=[];history=[];finalPixels=null;source.width=overlay.width=target.width=1;source.height=overlay.height=target.height=1;modeTo('automatic');state();$('stop').disabled=true;const f=$('photo').files[0];if(!f){status.dataset.state='idle';status.textContent='Выберите фото (до 12 МП).';return;}status.dataset.state='loading';status.textContent='Открытие файла…';try{const img=await createImageBitmap(f);if(token!==rev){img.close();return;}if(img.width<2||img.height<2||img.width*img.height>12000000){img.close();throw Error('Размер вне диапазона 2 px – 12 МП');}source.width=overlay.width=img.width;source.height=overlay.height=img.height;source.getContext('2d',{willReadFrequently:true}).drawImage(img,0,0);img.close();ready=true;fileName=f.name.replace(/\.[^.]+$/,'');status.dataset.state='idle';status.textContent=`${source.width} × ${source.height}. Автоматическая обработка…`;state();draw();$('run').click();}catch(e){if(token===rev){status.dataset.state='error';status.textContent='Ошибка: '+e.message;}}};
+$('run').onclick=()=>{if(!ready||worker)return;const token=++rev,w=source.width,h=source.height,input=source.getContext('2d').getImageData(0,0,w,h).data;finalPixels=null;status.dataset.state='running';status.textContent='Уточнение формы и прозрачности…';const url=URL.createObjectURL(new Blob([d9.toString()+'\n'+autoContours.toString()+'\n'+d12.toString()+'\n'+flatBackdrop.toString()+'\n'+chromaticCleanup.toString()+'\n'+textureCleanup.toString()+'\n'+regionRefine.toString()+'\n'+d20Fusion.toString()+'\n'+humanGeometry21.toString()+'\n'+'self.onmessage=({data})=>{try{const r=('+runD13.toString()+')(new Uint8ClampedArray(data.buffer),data.w,data.h,data.opts);self.postMessage(r,[r.pixels.buffer]);}catch(e){self.postMessage({error:e.message});}}'],{type:'text/javascript'}));function finish(error,data){if(token!==rev)return;worker?.terminate();worker=null;$('stop').disabled=true;if(error){status.dataset.state='error';status.textContent='Ошибка: '+error;state();return;}target.width=w;target.height=h;finalPixels=data.pixels;target.getContext('2d').putImageData(new ImageData(finalPixels,w,h),0,0);window.d12Metrics=data.metrics;status.dataset.state='done';status.textContent=`Готово · ${data.metrics.route==='manual-contour'?'ручной режим':data.metrics.route==='automatic-group'?'авто: группа':data.metrics.route==='automatic-uniform'?'авто: однородный фон':data.metrics.route==='existing-alpha'?'исходная прозрачность':'авто'} · ${data.metrics.ms} мс · ${data.metrics.cf.applied?'CF применён':('CF: '+data.metrics.cf.reason)} · ${data.metrics.ml.applied?'цвет уточнён':'RGB Lock'}${data.metrics.d20?(data.metrics.d20.selected==='D18'?' · D20: исходная маска сохранена':' · D20: уточнено '+data.metrics.d20.changed+' px'):''}`;if(data.metrics.d21?.changed)status.textContent+=' · Face Freeze: '+data.metrics.d21.changed+' px';state();}try{worker=new Worker(url);state();$('stop').disabled=false;worker.onmessage=({data})=>finish(data.error,data);worker.onerror=e=>finish(e.message||'Ошибка Worker');worker.postMessage({buffer:input.buffer,w,h,opts:{points,contours,strokes,band:Number($('band').value)/100,rgbLock:$('lock').checked,closedForm:$('cf').checked,group:$('group').checked,region:$('region').checked,d20:$('d20').checked,hair:$('hair').checked}},[input.buffer]);}catch(e){finish(e.message);}finally{URL.revokeObjectURL(url);}};
+$('stop').onclick=()=>{++rev;worker?.terminate();worker=null;$('stop').disabled=true;status.dataset.state='stopped';status.textContent='Остановлено';state();};
+$('save').onclick=()=>{if(!finalPixels)return;target.toBlob(blob=>{if(!blob)return;const a=document.createElement('a'),url=URL.createObjectURL(blob);a.href=url;a.download=fileName+'-D21.png';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);},'image/png');};state();
+
+</script></body></html>
+
