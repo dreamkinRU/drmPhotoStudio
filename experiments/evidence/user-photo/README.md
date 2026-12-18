@@ -74,3 +74,11 @@ full frame, for owner visual review.
   excluded from the candidate.
 - pub-johnsnow_test1-cf.jpg, pub-alex_lacamoire1-cf.jpg — public fixtures,
   D22 vs D22+CF zooms: improved or neutral, no regressions found.
+
+## D32 remaining-defect review zooms (owner feedback: "better, but not enough")
+
+- d32-zone-hair.jpg, d32-zone-beard.jpg, d32-zone-shoulders.jpg —
+  original / D32 on magenta / D32 on white, 2x zooms of the three
+  owner-identified defect zones, for owner marking of remaining defects.
+- D32 metrics on this fixture: hard alpha steps hair=1, beard=29,
+  shoulders=13; interior holes=0 in all zones.
