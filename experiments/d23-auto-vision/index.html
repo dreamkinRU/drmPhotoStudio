@@ -828,7 +828,7 @@ function steerableHairRecovery(src,w,h,out,anchors){
   for(let y=region.y0;y<=region.y1;y++)for(let x=region.x0;x<=region.x1;x++){
    const i=y*W+x;
    // Skip pixels that are already confidently foreground or background.
-   if(A[i]>.98||A[i]<.01)continue;
+   if(A[i]>.98)continue;
    const resp=response[i],lum=L[i],med=bgMedian[i],std=bgStd[i];
    // Strand evidence: strong filter response relative to local noise.
    const noiseFloor=std*.5+2;
@@ -859,11 +859,11 @@ function steerableHairRecovery(src,w,h,out,anchors){
  // Connectivity: keep only strands connected to existing foreground alpha.
  const visited=new Uint8Array(N),queue=new Int32Array(N);
  let head=0,tail=0;
- for(let i=0;i<N;i++)if(A[i]>.5&&strandMap[i]>0){visited[i]=1;queue[tail++]=i;}
+ for(let i=0;i<N;i++)if(A[i]>.3&&strandMap[i]>0){visited[i]=1;queue[tail++]=i;}
  // Also seed from pixels adjacent to confident foreground.
  for(let y=1;y<H-1;y++)for(let x=1;x<W-1;x++){
   const i=y*W+x;if(visited[i]||strandMap[i]<=0)continue;
-  if(A[i-W]>.7||A[i+W]>.7||A[i-1]>.7||A[i+1]>.7){visited[i]=1;queue[tail++]=i;}
+  if(A[i-W]>.5||A[i+W]>.5||A[i-1]>.5||A[i+1]>.5){visited[i]=1;queue[tail++]=i;}
  }
  while(head<tail){const i=queue[head++],x=i%W,y=(i/W)|0;
   for(const [dx,dy] of [[-1,0],[1,0],[0,-1],[0,1],[ -1,-1],[1,1],[-1,1],[1,-1]]){
@@ -914,7 +914,7 @@ function runD13(src,w,h,opts={}){
  if(route==='automatic-classic'&&!(opts.strokes?.length)&&opts.d20!==false){try{const d20=d20Fusion(src,w,h,result.pixels,opts);result.pixels=d20.pixels;result.metrics.d20=d20.metrics;}catch(e){result.metrics.d20={selected:'D18',reason:String(e.message||e),changed:0};}}
  if(route==='automatic-classic'&&!(opts.strokes?.length)&&opts.d20!==false){try{result.metrics.d22=humanGeometry22(src,w,h,result.pixels);}catch(e){result.metrics.d22={changed:0,reason:String(e.message||e)};}}
  if(route==='automatic-classic'&&!(opts.strokes?.length)&&opts.d20!==false&&opts.hair!==false){try{
-  const anchors=result.metrics.d20?.anchors||(result.metrics.headRegion?[{x:result.metrics.headRegion[0]*result.metrics.analysisWidth,y:result.metrics.headRegion[1]*result.metrics.analysisHeight,w:result.metrics.headRegion[2]*result.metrics.analysisWidth,h:result.metrics.headRegion[3]*result.metrics.analysisHeight}]:[{x:result.metrics.analysisWidth*.5,y:result.metrics.analysisHeight*.3,w:result.metrics.analysisWidth*.3,h:result.metrics.analysisHeight*.3}]);
+  const anchors=(result.metrics.d20?.anchors?.length?result.metrics.d20.anchors:null)||(result.metrics.headRegion?[{x:result.metrics.headRegion[0]*result.metrics.analysisWidth,y:result.metrics.headRegion[1]*result.metrics.analysisHeight,w:result.metrics.headRegion[2]*result.metrics.analysisWidth,h:result.metrics.headRegion[3]*result.metrics.analysisHeight}]:[{x:result.metrics.analysisWidth*.5,y:result.metrics.analysisHeight*.3,w:result.metrics.analysisWidth*.3,h:result.metrics.analysisHeight*.3}]);
   result.metrics.d23=steerableHairRecovery(src,w,h,result.pixels,anchors);
  }catch(e){result.metrics.d23={changed:0,reason:String(e.message||e)};}}
  result.metrics.floorRemoved=floorRemoved;
