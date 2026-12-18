@@ -1,3 +1,10 @@
+> **REJECTED by owner (visual acceptance).** D33's color-distance feather
+> ate the blown-out right rim of the face/hair/beard: 30 939 px cleared
+> inside the perceived head contour vs 18 540 in D32. The color-based
+> metrics in this file measured "wall-colored px", not the perceived
+> contour, and were misleading for this fixture. Superseded by D34
+> (owner-marked contour applied last). Kept for history; do not promote.
+
 # D33 Geometry Guards — backdrop-aware geometry recovery (owner review pending)
 
 Open `index.html` offline. D33 is D32 (CF matting on) with one change: the
