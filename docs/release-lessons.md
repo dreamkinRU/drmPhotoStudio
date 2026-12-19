@@ -36,6 +36,8 @@ approval.
 | L-22 | A frozen stable product has no executable freeze check. | A later experiment can alter stable files while claiming they are untouched. | Pin stable file SHA-256 values in clean-room CI and include those files in workflow path filters. |
 | L-23 | A new version name collides with an existing public route. | Publishing `v2` can overwrite the immutable legacy `/v2/` package. | Keep package, public path, and release version explicit; forbid route reuse and require owner approval before deployment. |
 | L-24 | `GITHUB_SHA` is treated as the tested PR head. | On `pull_request` it identifies the merge commit, so evidence can claim the wrong source identity. | Read `pull_request.head.sha` from the event payload, unit-test the fallback, and independently match artifact head SHA to the run/PR head. |
+| L-25 | A named crop misses the intended landmark. | The ref2 crown can disappear outside the old x=470 strip. | Verify central and edge coordinates against the source, retain the legacy crop, and report actual alpha counts for each zone. |
+| L-26 | Only PRs to main trigger offline CI. | An integration PR could lack independent browser evidence. | Test the integration target and path filters, then verify actual PR runs. |
 
 ## Before opening or updating a PR
 

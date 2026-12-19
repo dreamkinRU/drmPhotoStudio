@@ -67,7 +67,8 @@ test('Offline CI covers package, fixture, guides, tests, and frozen files', () =
   const workflow = read('.github/workflows/offline-v2.yml');
   for (const required of [
     'pull_request:',
-    'branches: [main]',
+    "branches: [main, 'alg/integration']",
+    'node --test algorithmic-v2/tests/*.test.mjs',
     'node --test tests/algorithmic-v2.test.mjs tests/release-lessons.test.mjs tests/stable-release.test.mjs',
     'node algorithmic-v2/browser.test.mjs',
     'path: algorithmic-v2-evidence',
@@ -75,6 +76,7 @@ test('Offline CI covers package, fixture, guides, tests, and frozen files', () =
   const pathFilters = workflow.split('\n').filter(line => line.trim().startsWith('paths:'));
   assert.ok(pathFilters.length >= 2);
   for (const file of [
+    'docs/algorithmic/**',
     'algorithmic-v2/**',
     '.github/workflows/offline-v2.yml',
     'tests/algorithmic-v2.test.mjs',

@@ -22,3 +22,7 @@ Read [docs/release-lessons.md](docs/release-lessons.md) before planning, editing
 - Record new omissions and preventive checks in `docs/release-lessons.md`; do not rely on memory or chat context.
 - Evidence must use `pull_request.head.sha` for PR runs, never the merge commit from `GITHUB_SHA`; independently match artifact head SHA to the run/PR head.
 - Green technical CI is not visual acceptance. Visual acceptance, merge target, public path, version, release type, tag, Pages deployment, and publication are PENDING until the owner explicitly approves each applicable gate.
+
+## Algorithmic v2 coordination
+
+Read [the handoff](docs/algorithmic/HANDOFF.md) and [ownership rules](docs/algorithmic/ARCHITECTURE.md) for work on `alg/integration` and its task branches. Keep baseline PR #17 separate. Technical checks cannot approve visual quality.

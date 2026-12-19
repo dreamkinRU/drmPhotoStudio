@@ -1,10 +1,10 @@
 name: Algorithmic v2 Offline
 on:
   push:
-    paths: ['algorithmic-v2/**', '.github/workflows/offline-v2.yml', 'tests/algorithmic-v2.test.mjs', 'tests/release-lessons.test.mjs', 'tests/stable-release.test.mjs', 'docs/release-lessons.md', 'AGENTS.md', 'index.html', 'README.md', 'docs/RELEASE_V052.md', '.github/workflows/pages.yml', '.github/workflows/inference.yml', '.github/workflows/release-v052.yml']
+    paths: ['docs/algorithmic/**', 'algorithmic-v2/**', '.github/workflows/offline-v2.yml', 'tests/algorithmic-v2.test.mjs', 'tests/release-lessons.test.mjs', 'tests/stable-release.test.mjs', 'docs/release-lessons.md', 'AGENTS.md', 'index.html', 'README.md', 'docs/RELEASE_V052.md', '.github/workflows/pages.yml', '.github/workflows/inference.yml', '.github/workflows/release-v052.yml']
   pull_request:
-    branches: [main]
-    paths: ['algorithmic-v2/**', '.github/workflows/offline-v2.yml', 'tests/algorithmic-v2.test.mjs', 'tests/release-lessons.test.mjs', 'tests/stable-release.test.mjs', 'docs/release-lessons.md', 'AGENTS.md', 'index.html', 'README.md', 'docs/RELEASE_V052.md', '.github/workflows/pages.yml', '.github/workflows/inference.yml', '.github/workflows/release-v052.yml']
+    branches: [main, 'alg/integration']
+    paths: ['docs/algorithmic/**', 'algorithmic-v2/**', '.github/workflows/offline-v2.yml', 'tests/algorithmic-v2.test.mjs', 'tests/release-lessons.test.mjs', 'tests/stable-release.test.mjs', 'docs/release-lessons.md', 'AGENTS.md', 'index.html', 'README.md', 'docs/RELEASE_V052.md', '.github/workflows/pages.yml', '.github/workflows/inference.yml', '.github/workflows/release-v052.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -18,6 +18,7 @@ jobs:
         with:
           node-version: '22'
       - run: node --test tests/algorithmic-v2.test.mjs tests/release-lessons.test.mjs tests/stable-release.test.mjs
+      - run: node --test algorithmic-v2/tests/*.test.mjs
   browser:
     needs: static
     runs-on: ubuntu-24.04
