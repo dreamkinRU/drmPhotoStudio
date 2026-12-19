@@ -4,6 +4,9 @@ Open `index.html` offline. The default route is the D34 baseline; D34 and the
 stable product files are unchanged. The prior-only crown rule is available only
 for diagnosis through `index.html?d35=1`. It is not approved for release.
 
+Before changing or releasing D35, apply the
+[release lessons and omission checklist](../../docs/release-lessons.md).
+
 ## Why the crown rule is disabled by default
 
 At `2a1a771`, the single-anchor rule had no lower Y bound and restored prior
