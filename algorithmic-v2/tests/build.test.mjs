@@ -23,6 +23,14 @@ test('build recreates the checked-in HTML and --check detects drift without rewr
   assert.equal(readFileSync(path, 'utf8'), 'stale');
 });
 
+test('standalone HTML includes the G3 resolution planner and five choices', () => {
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.ok(html.includes('id="resolution"'));
+  assert.ok(html.includes('function workingSize'));
+  assert.ok(html.includes('function preflight'));
+  for (const mp of resolutionMP) assert.ok(html.includes(`value="${mp}"`));
+});
+
 test('the working grid respects every pixel cap, aspect ratio and orientation', () => {
   assert.deepEqual(resolutionMP, [0.5, 1, 2, 4, 8]);
   for (const mp of resolutionMP) {
