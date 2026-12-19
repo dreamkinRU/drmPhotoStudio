@@ -1,3 +1,6 @@
+import {ref2ReviewZones} from './diagnostics/anatomy.mjs';
+import {strandCase, strandErrors} from './diagnostics/strands.mjs';
+import {reviewPage, qualityChecks} from './diagnostics/review.mjs';
 import {chromium} from 'playwright';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -14,7 +17,7 @@ const desktop = {width: 1360, height: 960};
 const mobile = {width: 390, height: 844};
 const ref2Zones = {
   'crown-notch': {x: 470, y: 110, w: 30, h: 200},
-  face: {x: 330, y: 170, w: 120, h: 110},
+  ...ref2ReviewZones,
   'background-fragment': {x: 560, y: 317, w: 80, h: 72},
 };
 const digest = bytes => createHash('sha256').update(bytes).digest('hex');
@@ -23,7 +26,9 @@ const report = {
   ...evidenceIdentity(process.env, event),
   sourceSha256: digest(await fs.readFile(path.join(root, 'algorithmic-v2/index.html'))),
   fixtureSha256: digest(await fs.readFile(fixture)),
+  checkoutSha: process.env.GITHUB_SHA || 'local',
   cases: [],
+  strands: [],
   externalRequests: [],
   pageErrors: [],
 };
@@ -196,6 +201,22 @@ async function runCase(name, input, options = {}) {
       canvasSha256,
       downloadSha256,
     };
+    if (name === 'ref2-sweater-desktop') {
+      report.quality = qualityChecks(row.zones);
+      for (const gradient of [false, true]) for (const light of [false, true]) {
+        const sample = strandCase({light, gradient});
+        const data = await page.evaluate(({rgba, width, height}) => {
+          const result = runD13(new Uint8ClampedArray(rgba), width, height,
+            {hair: true, closedForm: true, rgbLock: true, d20: true});
+          return {pixels: Array.from(result.pixels), route: result.metrics.route};
+        }, {rgba: Array.from(sample.rgba), width: sample.width, height: sample.height});
+        const errors = strandErrors(sample, Uint8ClampedArray.from(data.pixels));
+        report.strands.push({gradient, light, route: data.route, ...errors});
+      }
+      console.log('Quality measurements', report.quality, report.strands);
+      const source = (await fs.readFile(fixture)).toString('base64');
+      await fs.writeFile(path.join(out, 'review.html'), reviewPage(report, source, result.png));
+    }
     report.cases.push(row);
     console.log(name, {route: result.metrics.route, canvasSha256, downloadSha256, alpha: result.alpha});
     return {...row, png: result.png};
@@ -209,6 +230,8 @@ try {
   assert.equal(ref2Desktop.w, 704);
   assert.equal(ref2Desktop.h, 775);
   const ref2Mobile = await runCase('ref2-sweater-mobile', fixture, {viewport: mobile, mobile: true});
+  assert.deepEqual(ref2Mobile.zones, ref2Desktop.zones);
+  assert.equal(report.strands.length, 4);
   assert.equal(ref2Mobile.w, 704);
   assert.equal(ref2Mobile.h, 775);
   assert.equal(ref2Mobile.png, ref2Desktop.png, 'Ref2 canvas PNG changed between independent desktop and mobile runs');
