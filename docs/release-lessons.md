@@ -25,6 +25,7 @@ approval.
 | L-11 | The next version is inferred. | Release ordering or type is wrong. | Inspect latest releases and tags; require an explicit version and release type. |
 | L-12 | Merge, tag, and publish steps are implicit. | An accidental production release occurs. | Record the target and approved release process; stop before protected or public actions without approval. |
 | L-13 | Monitoring automation is not validated. | A shell or query error can hide completed CI or create an endless wait. | Use strict shell error handling, validate queries on sample data, and assert the exact head SHA plus final conclusion before reporting success. |
+| L-14 | Documentation guidance is verified only locally. | Future edits can break links, numbering, or CI coverage while CI stays green. | Run a dependency-free checklist test in CI and include the document, test, and linking READMEs in workflow path filters. |
 
 ## Before opening or updating a PR
 
@@ -38,6 +39,7 @@ approval.
 - [ ] Record visual acceptance separately from technical checks.
 - [ ] Record the merge target, version, and release type, or mark them `PENDING`.
 - [ ] Validate monitoring scripts and require the exact head SHA and final conclusion.
+- [ ] Keep the checklist test and its CI path filters green.
 
 ## PR gate record
 
