@@ -37,3 +37,221 @@ export function measureMask(data, width, height, format, roi = {x: 0, y: 0, w: w
   return {area, foreground, opaque, transparent, soft: area - transparent - opaque,
     nonzero: area - transparent, meanAlpha: alphaSum / area};
 }
+
+// G4-B isolated A/B (issue #41). Node-only helpers use lazy imports so this
+// module stays importable in a browser. Product sources on disk are never
+// modified: the single experimental change is applied to an in-memory copy
+// of the classic scripts, the same way the baseline was measured.
+export const g4Zones = {
+  shoulder: {x: 565, y: 320, w: 10, h: 16},
+  sleeve: {x: 680, y: 535, w: 14, h: 30},
+  crown: {x: 330, y: 70, w: 80, h: 30},
+  face: {x: 330, y: 170, w: 120, h: 110},
+};
+
+// Exactly one experimental change: enable the local-texture term of the
+// graph-cut data cost also for a single anchor (it is zero when anchors.length===1).
+export const g4Patch = {
+  find: 'c+=(anchors.length>1?.9:0)*(',
+  replace: 'c+=0.9*(',
+};
+
+const g4FixtureSha256 = '62f5792a116760d6b692ce1c011712793783e849047a86cc8550b0709b472353';
+const g4Sources = [
+  'segmentation/classic.js',
+  'segmentation/contours.js',
+  'segmentation/manual.js',
+  'background/cleanup.js',
+  'segmentation/fusion.js',
+  'anatomy/geometry.js',
+  'pipeline/run.js',
+];
+
+function g4ApplyPatch(source, patch) {
+  const first = source.indexOf(patch.find);
+  if (first < 0 || first !== source.lastIndexOf(patch.find)) {
+    throw new Error('G4 patch anchor must occur exactly once; the engine changed');
+  }
+  return source.slice(0, first) + patch.replace + source.slice(first + patch.find.length);
+}
+
+async function g4LoadEngine(patch) {
+  const [{readFile}, vm] = await Promise.all([import('node:fs/promises'), import('node:vm')]);
+  let js = '';
+  for (const file of g4Sources) {
+    js += await readFile(new URL('../src/' + file, import.meta.url), 'utf8') + '\n';
+  }
+  if (patch) js = g4ApplyPatch(js, patch);
+  const context = vm.createContext({performance: {now: () => Date.now()}});
+  new vm.Script(js, {filename: 'g4-inline.js'}).runInContext(context);
+  return context;
+}
+
+// Minimal codec for the approved fixture (RGB8, non-interlaced) and RGBA output.
+async function g4DecodePng(bytes) {
+  const zlib = await import('node:zlib');
+  let offset = 8, width, height;
+  const idat = [];
+  while (offset < bytes.length) {
+    const length = bytes.readUInt32BE(offset);
+    const type = bytes.subarray(offset + 4, offset + 8).toString('ascii');
+    if (type === 'IHDR') {
+      width = bytes.readUInt32BE(offset + 8);
+      height = bytes.readUInt32BE(offset + 12);
+      if (bytes[offset + 16] !== 8 || bytes[offset + 17] !== 2 || bytes[offset + 20] !== 0) {
+        throw new Error('Unsupported fixture PNG layout');
+      }
+    }
+    if (type === 'IDAT') idat.push(bytes.subarray(offset + 8, offset + 8 + length));
+    offset += 12 + length;
+    if (type === 'IEND') break;
+  }
+  const raw = zlib.inflateSync(Buffer.concat(idat));
+  const stride = width * 3;
+  const rgb = Buffer.alloc(height * stride);
+  const paeth = (a, b, c) => {
+    const p = a + b - c, pa = Math.abs(p - a), pb = Math.abs(p - b), pc = Math.abs(p - c);
+    return pa <= pb && pa <= pc ? a : pb <= pc ? b : c;
+  };
+  let position = 0;
+  for (let y = 0; y < height; y++) {
+    const filter = raw[position++];
+    for (let x = 0; x < stride; x++) {
+      const value = raw[position++];
+      const a = x >= 3 ? rgb[y * stride + x - 3] : 0;
+      const b = y > 0 ? rgb[(y - 1) * stride + x] : 0;
+      const c = y > 0 && x >= 3 ? rgb[(y - 1) * stride + x - 3] : 0;
+      let reconstructed;
+      if (filter === 0) reconstructed = value;
+      else if (filter === 1) reconstructed = value + a;
+      else if (filter === 2) reconstructed = value + b;
+      else if (filter === 3) reconstructed = value + ((a + b) >> 1);
+      else if (filter === 4) reconstructed = value + paeth(a, b, c);
+      else throw new Error('Unsupported PNG filter ' + filter);
+      rgb[y * stride + x] = reconstructed & 255;
+    }
+  }
+  const rgba = new Uint8ClampedArray(width * height * 4);
+  for (let i = 0; i < width * height; i++) {
+    rgba[i * 4] = rgb[i * 3];
+    rgba[i * 4 + 1] = rgb[i * 3 + 1];
+    rgba[i * 4 + 2] = rgb[i * 3 + 2];
+    rgba[i * 4 + 3] = 255;
+  }
+  return {width, height, rgba};
+}
+
+async function g4EncodePng(width, height, rgba) {
+  const zlib = await import('node:zlib');
+  const stride = width * 4;
+  const raw = Buffer.alloc(height * (stride + 1));
+  for (let y = 0; y < height; y++) {
+    raw[y * (stride + 1)] = 0;
+    Buffer.from(rgba.buffer, rgba.byteOffset + y * stride, stride)
+      .copy(raw, y * (stride + 1) + 1);
+  }
+  const table = [];
+  for (let n = 0; n < 256; n++) {
+    let c = n;
+    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+    table[n] = c >>> 0;
+  }
+  const chunk = (type, data) => {
+    const length = Buffer.alloc(4);
+    length.writeUInt32BE(data.length);
+    const body = Buffer.concat([Buffer.from(type, 'ascii'), data]);
+    let crc = 0xffffffff;
+    for (const byte of body) crc = table[(crc ^ byte) & 255] ^ (crc >>> 8);
+    const crcBuffer = Buffer.alloc(4);
+    crcBuffer.writeUInt32BE((crc ^ 0xffffffff) >>> 0);
+    return Buffer.concat([length, body, crcBuffer]);
+  };
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(width, 0);
+  ihdr.writeUInt32BE(height, 4);
+  ihdr[8] = 8;
+  ihdr[9] = 6;
+  return Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    chunk('IHDR', ihdr),
+    chunk('IDAT', zlib.deflateSync(raw, {level: 9})),
+    chunk('IEND', Buffer.alloc(0)),
+  ]);
+}
+
+function g4Composite(pixels, width, height, background) {
+  const out = new Uint8ClampedArray(width * height * 4);
+  for (let i = 0; i < width * height; i++) {
+    const alpha = pixels[i * 4 + 3] / 255;
+    for (let c = 0; c < 3; c++) {
+      out[i * 4 + c] = Math.round(pixels[i * 4 + c] * alpha + background * (1 - alpha));
+    }
+    out[i * 4 + 3] = 255;
+  }
+  return out;
+}
+
+// Runs the unchanged engine and the single-patch experiment on the approved
+// fixture and measures the G4 control zones. Optionally writes composite PNGs
+// on white, black and gray backgrounds into evidenceDir.
+export async function runG4Ab({evidenceDir = null} = {}) {
+  const [{readFile, mkdir, writeFile}, crypto] = await Promise.all([
+    import('node:fs/promises'), import('node:crypto'),
+  ]);
+  const sha256 = bytes => crypto.createHash('sha256').update(bytes).digest('hex');
+  const fixture = await readFile(new URL('../fixtures/ref2-sweater/original.png', import.meta.url));
+  const fixtureSha256 = sha256(fixture);
+  if (fixtureSha256 !== g4FixtureSha256) {
+    throw new Error('Unexpected fixture SHA-256: ' + fixtureSha256);
+  }
+  const {width, height, rgba} = await g4DecodePng(fixture);
+  const options = {hair: true, closedForm: true, rgbLock: true, d20: true};
+  const runs = {};
+  for (const [label, patch] of [['baseline', null], ['experiment', g4Patch]]) {
+    const context = await g4LoadEngine(patch);
+    const result = context.runD13(rgba, width, height, options);
+    const pixels = new Uint8ClampedArray(width * height * 4);
+    pixels.set(result.pixels);
+    const zones = {};
+    for (const [name, roi] of Object.entries(g4Zones)) {
+      zones[name] = measureMask(pixels, width, height, 'rgba', roi);
+    }
+    runs[label] = {pixels, zones};
+  }
+  let diffPixels = 0, diffMax = 0, diffSum = 0;
+  for (let i = 0; i < width * height; i++) {
+    const a = runs.baseline.pixels[i * 4 + 3];
+    const b = runs.experiment.pixels[i * 4 + 3];
+    if (a !== b) {
+      diffPixels++;
+      const d = Math.abs(a - b);
+      diffSum += d;
+      if (d > diffMax) diffMax = d;
+    }
+  }
+  const pngs = [];
+  if (evidenceDir) {
+    await mkdir(evidenceDir, {recursive: true});
+    for (const label of ['baseline', 'experiment']) {
+      for (const [name, background] of [['white', 255], ['black', 0], ['gray', 128]]) {
+        const file = `g4-${label}-${name}.png`;
+        const bytes = await g4EncodePng(width, height, g4Composite(runs[label].pixels, width, height, background));
+        await writeFile(`${evidenceDir}/${file}`, bytes);
+        pngs.push({file, sha256: sha256(bytes)});
+      }
+    }
+  }
+  const publicRun = label => ({
+    zones: runs[label].zones,
+    opaque: measureMask(runs[label].pixels, width, height, 'rgba').opaque,
+    soft: measureMask(runs[label].pixels, width, height, 'rgba').soft,
+    transparent: measureMask(runs[label].pixels, width, height, 'rgba').transparent,
+  });
+  return {
+    width, height, fixtureSha256, options,
+    baseline: publicRun('baseline'),
+    experiment: publicRun('experiment'),
+    diff: {pixels: diffPixels, maxAbs: diffMax, meanAbs: diffPixels ? diffSum / diffPixels : 0},
+    pngs,
+  };
+}
