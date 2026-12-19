@@ -41,3 +41,7 @@
 ## Проверка
 
 Из корня выполните `node --test algorithmic-v2/tests/anatomy.test.mjs` для проверки координат и `node algorithmic-v2/browser.test.mjs` для получения снимков и `report.json`. Сверяйте поля `foreground` и `transparent` в `cases[].zones` с PNG полного размера. Зафиксированные потери показывают исходное состояние. Их устранение требует отдельной проверки. Зоны одной фотографии не дают оценки точности на других людях.
+
+## G4-A step 1 · ref2MaskStats
+
+`ref2MaskStats(pixels, width, height)` возвращает metrics для `crown-core` и `face` через `measureMask`. Функция только читает RGBA-буфер и не меняет engine. Тест на synthetic buffer подтверждает `crown.foreground = 2400` и `face.foreground = 13200`.

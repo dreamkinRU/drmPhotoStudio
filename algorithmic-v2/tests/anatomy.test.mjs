@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {ref2ReviewZones as zones} from '../diagnostics/anatomy.mjs';
+import {ref2ReviewZones as zones, ref2MaskStats} from '../diagnostics/anatomy.mjs';
 
 test('review rectangles cover 15 distinct sites inside the native ref2 frame', () => {
   const png = readFileSync(new URL('../fixtures/ref2-sweater/original.png', import.meta.url));
@@ -29,4 +29,16 @@ test('compare the same crown, face and leakage samples across revisions', () => 
   assert.deepEqual(zones['background-beside-sleeve'], {x: 686, y: 535, w: 8, h: 30});
   const edge = zones['crown-edge'];
   assert.ok(edge.y < 55 && edge.y + edge.h > 55 && edge.x < 370 && edge.x + edge.w > 370);
+});
+
+test('ref2 mask stats counts crown and face', () => {
+  const pixels = new Uint8ClampedArray(704 * 775 * 4);
+  for (const zone of [zones['crown-core'], zones.face]) {
+    for (let y = zone.y; y < zone.y + zone.h; y++) {
+      for (let x = zone.x; x < zone.x + zone.w; x++) pixels[(y * 704 + x) * 4 + 3] = 255;
+    }
+  }
+  const result = ref2MaskStats(pixels, 704, 775);
+  assert.equal(result.crown.foreground, 2400);
+  assert.equal(result.face.foreground, 13200);
 });

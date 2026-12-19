@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {strandCase, strandErrors} from '../diagnostics/strands.mjs';
+import {strandCase, strandErrors, strandPixelErrors} from '../diagnostics/strands.mjs';
 
 test('subpixel crossing, opaque bundle and enclosed gap have reproducible coverage', () => {
   const sample = strandCase();
@@ -49,4 +49,10 @@ test('soft MAE counts only mixed pixels, missing region has no score', () => {
   const result = strandErrors({alpha, gap: new Uint8Array(3)}, output);
   assert.equal(result.softMAE, 128 / 255);
   assert.equal(result.gapMeanAlpha, null);
+});
+
+test('strand pixel errors count false and lost pixels', () => {
+  const reference = Uint8Array.of(0, 255, 255, 0);
+  const output = Uint8Array.of(255, 0, 128, 127);
+  assert.deepEqual(strandPixelErrors(reference, output), {falsePixels: 1, lostPixels: 1});
 });

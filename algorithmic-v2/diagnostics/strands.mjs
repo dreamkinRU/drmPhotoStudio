@@ -65,3 +65,13 @@ export function strandErrors({alpha, gap}, pixels) {
     gapMeanAlpha: holes ? leakage / holes : null,
   };
 }
+
+export function strandPixelErrors(referenceAlpha, outputAlpha) {
+  if (referenceAlpha.length !== outputAlpha.length) throw new TypeError('Alpha length mismatch');
+  let falsePixels = 0, lostPixels = 0;
+  for (let i = 0; i < referenceAlpha.length; i++) {
+    if (referenceAlpha[i] === 0 && outputAlpha[i] >= 128) falsePixels++;
+    if (referenceAlpha[i] >= 128 && outputAlpha[i] < 128) lostPixels++;
+  }
+  return {falsePixels, lostPixels};
+}
