@@ -24,6 +24,7 @@ approval.
 | L-10 | Base and head branch state is not checked. | The wrong branch is modified or unexpected commits are included. | Fetch and record base/head SHAs before commit and push; update only the targeted PR branch. |
 | L-11 | The next version is inferred. | Release ordering or type is wrong. | Inspect latest releases and tags; require an explicit version and release type. |
 | L-12 | Merge, tag, and publish steps are implicit. | An accidental production release occurs. | Record the target and approved release process; stop before protected or public actions without approval. |
+| L-13 | Monitoring automation is not validated. | A shell or query error can hide completed CI or create an endless wait. | Use strict shell error handling, validate queries on sample data, and assert the exact head SHA plus final conclusion before reporting success. |
 
 ## Before opening or updating a PR
 
@@ -36,6 +37,7 @@ approval.
 - [ ] Check titles, labels, metrics, filenames, protected zones, and workflow paths.
 - [ ] Record visual acceptance separately from technical checks.
 - [ ] Record the merge target, version, and release type, or mark them `PENDING`.
+- [ ] Validate monitoring scripts and require the exact head SHA and final conclusion.
 
 ## PR gate record
 
