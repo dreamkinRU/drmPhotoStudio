@@ -21,4 +21,14 @@
 | [ALG-015](https://github.com/dreamkinRU/drmPhotoStudio/issues/32) | W-04 | Описать бюджет памяти и проверки | 004 |
 | [ALG-016](https://github.com/dreamkinRU/drmPhotoStudio/issues/33) | W-04 | Подготовить выбор разрешения | 015 |
 
+## Вторая серия · ALG-017…021
+
+| Задача | Роль | Ожидаемый результат | Зависит от |
+|---|---|---|---|
+| [ALG-017](https://github.com/dreamkinRU/drmPhotoStudio/issues/39) | W-04 | G3: выбор рабочей сетки 0,5/1/2/4/8 МП и расчёт памяти | ALG-014…016, PR #38 |
+| [ALG-018](https://github.com/dreamkinRU/drmPhotoStudio/issues/40) | W-02 | G4-A: изолированный эксперимент с потерей макушки | ALG-008…010, PR #38 |
+| [ALG-019](https://github.com/dreamkinRU/drmPhotoStudio/issues/41) | W-01 | G4-B: эксперимент с утечкой фона над плечом | ALG-005…007, PR #38 |
+| [ALG-020](https://github.com/dreamkinRU/drmPhotoStudio/issues/42) | W-03 | G8: тёмные и светлые линии, ложные линии и потери | ALG-011…013, PR #38 |
+| [ALG-021](https://github.com/dreamkinRU/drmPhotoStudio/issues/44) | W-01 | Локализация глобального diff после PR #43 | ALG-019, PR #43 |
+
 [Открытые задания](https://github.com/dreamkinRU/drmPhotoStudio/issues?q=is%3Aissue+is%3Aopen+ALG+in%3Atitle) · [Проверки](https://github.com/dreamkinRU/drmPhotoStudio/actions/workflows/offline-v2.yml) · [Передача работы](HANDOFF.md)
