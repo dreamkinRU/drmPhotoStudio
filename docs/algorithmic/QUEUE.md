@@ -35,6 +35,12 @@ GitHub допускает нескольких assignees, поэтому пов�
 
 `open → in-progress → in-review → done`; `blocked` можно вернуть в `open` после снятия причины. Зависимость считается выполненной только при `status:done` или closed Issue.
 
+## Новый воркер
+
+1. Скопируйте [worker-template.md](workers/worker-template.md) в `docs/algorithmic/workers/<github-login>.md`.
+2. Укажите свой GitHub-логин и навыки из каталога.
+3. Откройте Draft PR с профилем. До его принятия захват задач недоступен; при необходимости опубликуйте `BLOCKED` с причиной `worker profile missing`.
+
 ## Миграция старых задач
 
 Старые `W-01…W-04` заменяются skills `segmentation`, `anatomy`, `strands`, `runtime`; `MANAGER` заменяется skill `manager`. Старые CLAIM и REPORT остаются историей. Issues с `in-progress` или `in-review` не доступны для нового захвата, пока менеджер не подтвердит или не вернёт их в `open`.
