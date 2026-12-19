@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {measureMask} from '../diagnostics/segmentation.mjs';
+import {measureMask, runG4Ab, g4RefinePatch} from '../diagnostics/segmentation.mjs';
 
 test('binary labels are not low-opacity alpha bytes', () => {
   const labels = Uint8Array.of(0, 1, 0, 1);
@@ -37,5 +37,31 @@ test('rejects invalid formats, sizes, labels and out-of-stage regions', () => {
   assert.throws(() => measureMask(new Float32Array(1), 1, 1, 'alpha'), TypeError);
   for (const w of [-1, 0, 0.5, 2]) {
     assert.throws(() => measureMask(data, 1, 1, 'alpha', {x: 0, y: 0, w, h: 1}), RangeError);
+  }
+});
+
+test('G4-B isolated A/B: one in-memory texture-term change removes the shoulder leak', {timeout: 300000}, async () => {
+  const ab = await runG4Ab();
+  assert.equal(ab.fixtureSha256, '62f5792a116760d6b692ce1c011712793783e849047a86cc8550b0709b472353');
+  assert.equal(ab.width, 704);
+  assert.equal(ab.height, 775);
+  assert.equal(ab.baseline.zones.shoulder.foreground, 159, 'documented baseline leak 159/160');
+  assert.ok(ab.experiment.zones.shoulder.foreground <= 8, 'G4 target <= 8/160');
+  assert.equal(ab.baseline.zones.crown.foreground, 0);
+  assert.equal(ab.baseline.zones.face.foreground, 13200);
+  for (const zone of ['sleeve', 'crown', 'face']) {
+    assert.equal(ab.experiment.zones[zone].foreground, ab.baseline.zones[zone].foreground,
+      `${zone} foreground must not regress`);
+  }
+});
+
+test('G4-B follow-up: low-texture gate localizes the global diff', {timeout: 300000}, async () => {
+  const ab = await runG4Ab({patch: g4RefinePatch, label: 'refine'});
+  assert.equal(ab.baseline.zones.shoulder.foreground, 159, 'documented baseline leak 159/160');
+  assert.ok(ab.experiment.zones.shoulder.foreground <= 8, 'G4 target <= 8/160');
+  assert.ok(ab.diff.pixels <= 25413, 'global diff must not exceed the G4-B experiment');
+  for (const zone of ['sleeve', 'crown', 'face', 'crown-edge', 'temple-left', 'temple-right', 'ear-left', 'ear-right']) {
+    assert.equal(ab.experiment.zones[zone].foreground, ab.baseline.zones[zone].foreground,
+      `${zone} foreground must not regress`);
   }
 });
