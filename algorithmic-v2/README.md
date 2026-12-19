@@ -35,7 +35,8 @@ Open `index.html` directly in a modern browser. No install, server, internet con
 From the repository root:
 
 ```bash
-node --test tests/algorithmic-v2.test.mjs tests/release-lessons.test.mjs tests/stable-release.test.mjs
+node algorithmic-v2/build/build.mjs --check
+node --test tests/algorithmic-v2.test.mjs tests/release-lessons.test.mjs tests/stable-release.test.mjs algorithmic-v2/tests/*.test.mjs
 npm install --no-save playwright@1.55.0
 npx playwright install --with-deps chromium
 node algorithmic-v2/browser.test.mjs
@@ -56,13 +57,13 @@ Playwright 1.55.0 / Chromium 140 passed all five browser cases with zero externa
 - At 390×844, the result was 370 px wide, from y=114 to y=549.28, entirely inside the first viewport. Controls started at y=565.28 and the original at y=1109.13; `scrollWidth=390`. Desktop controls remained left and original/result side-by-side.
 - Evidence identity tests prove that PR artifacts record `pull_request.head.sha`, not the merge commit exposed as `GITHUB_SHA`.
 
-Exact-head CI evidence is PENDING and must be linked separately from these local results.
+Baseline PR evidence is linked in [the reference measurements](../docs/algorithmic/BENCHMARKS.md). See the [combined review guide](../docs/algorithmic/REVIEW.md) for the modular build, extra diagnostics and offline comparison page.
 
 ## Gates
 
 Read and update [the release lessons and omission checklist](../docs/release-lessons.md) before every experiment or release PR.
 
-- Technical verification: local passed as documented above; exact-head CI PENDING.
+- Technical verification: local passed as documented above; see each PR for commit-specific CI.
 - Visual acceptance: PENDING; approver and evidence PENDING.
 - Merge target: PENDING.
 - Public path: PENDING; `/v2/` is forbidden because it is an immutable legacy package.
