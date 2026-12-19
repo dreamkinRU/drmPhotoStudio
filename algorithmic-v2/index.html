@@ -652,10 +652,27 @@ function humanGeometry22(src,w,h,out){
  }
  const cy=top+hh*.52,rx=radius*1.03,ry=hh*.50;detail.jawEvidence=jaw;
  detail.geometry={top,cx,width,cy,hh,eye:best,analysisWidth:W,analysisHeight:H};
+ let crownAdded=0,crownRows=0,crownTop=top,crownBottom=top;
+ const crownTexture=new Float32Array(N),crownLo=new Float32Array(H).fill(NaN),crownHi=new Float32Array(H).fill(NaN);
+ for(let y=1;y<H-1;y++)for(let x=1;x<W-1;x++){const i=y*W+x;crownTexture[i]=Math.abs(L[i]-L[i-1])+Math.abs(L[i]-L[i+1])+Math.abs(L[i]-L[i-W])+Math.abs(L[i]-L[i+W]);}
+ for(let y=Math.min(H-2,Math.max(2,Math.round(top+radius*.35)));y>=Math.max(1,Math.floor(top-radius*1.25));y--){
+  const ids=[];for(let x=Math.max(1,Math.floor(cx-radius));x<=Math.min(W-2,Math.ceil(cx+radius));x++){const i=y*W+x;if(crownTexture[i]>3&&L[i]<100&&CR[i]<60&&CB[i]>-25)ids.push(x);}
+  const center=ids.filter(x=>Math.abs(x-cx)<=Math.max(3,radius*.35)).length,lo=ids.length?ids[0]:-1,hi=ids.length?ids[ids.length-1]:-1,span=hi-lo+1;
+  if(ids.length<6||center<3||span<6||ids.length<span*.12)continue;
+  crownTop=Math.min(crownTop,y);crownBottom=Math.max(crownBottom,y);crownRows++;crownLo[y]=lo;crownHi[y]=hi;
+ }
+ if(crownRows>=4&&crownTop<top-2)for(let sy=Math.max(0,Math.floor(crownTop*h/H));sy<Math.min(h,Math.ceil(crownBottom*h/H));sy++){
+  const v=clamp((sy+.5)*H/h-.5,0,H-1),y0=Math.floor(v);let upper=y0,lower=Math.min(H-1,y0+1);
+  while(upper>=0&&!Number.isFinite(crownLo[upper]))upper--;while(lower<H&&!Number.isFinite(crownLo[lower]))lower++;
+  if(upper<0||lower>=H||lower-upper>3)continue;
+  const t=upper===lower?0:clamp((v-upper)/(lower-upper)),lo=crownLo[upper]*(1-t)+crownLo[lower]*t,hi=crownHi[upper]*(1-t)+crownHi[lower]*t;
+  for(let sx=0;sx<w;sx++){const u=(sx+.5)*W/w-.5;if(u<lo||u>hi)continue;const p=(sy*w+sx)*4,fade=clamp(.35+Math.min(u-lo,hi-u)/2),a=Math.round(src[p+3]*fade);if(a>out[p+3]){out[p+3]=a;crownAdded++;}}
+ }
+ detail.crown={top:crownTop,bottom:crownBottom,rows:crownRows,added:crownAdded};detail.changed=crownAdded;
  let total=0,lost=0,leftLoss=0,rightLoss=0,leftN=0,rightN=0,warm=0,bright=0,shadow=0;
  for(let y=0;y<H;y++)for(let x=0;x<W;x++){let z=((x-cx)/(rx*.82))**2+((y-cy)/(ry*.88))**2;if(z>1)continue;let i=y*W+x;total++;lost+=1-A[i];warm+=S[i];if(x<cx){leftN++;leftLoss+=1-A[i];}else{rightN++;rightLoss+=1-A[i];}if(A[i]<.35){bright+=+(L[i]>195);shadow+=+(L[i]<83);}}
  const loss=lost/Math.max(1,total),asym=Math.abs(leftLoss/Math.max(1,leftN)-rightLoss/Math.max(1,rightN));Object.assign(detail,{loss,asym,warm:warm/total,bright,shadow});
- if(loss<.10||asym<.10||warm/total<.20||bright+shadow<lost*.27)return done('no large illumination-related facial dropout');
+ if(loss<.10||asym<.10||warm/total<.20||bright+shadow<lost*.27)return done(crownAdded?'crown restored; facial dropout gate not met':'no large illumination-related facial dropout');
  // Retain every existing foreground pixel. Recover only missing alpha inside the head envelope,
  // supported either by the opposite half or by the interior facial geometry.
  const mirrorSide=leftLoss/Math.max(1,leftN)<rightLoss/Math.max(1,rightN)?-1:1;
@@ -747,7 +764,7 @@ function humanGeometry22(src,w,h,out){
    if(!border&&inside&&tail<Math.max(16,bw*bh*.012))for(let k=0;k<tail;k++){let p=pos(queue[k]);if(out[p]<src[p]){out[p]=src[p];filled++;}}
   }
  }
- detail.changed=changed+filled+shoulderAdded+shadowRemoved;detail.enclosedFill=filled;detail.protectedPixels=protectedPixels;return done(detail.changed?'geometric facial interior restored':'no missing interior');
+ detail.changed=changed+filled+shoulderAdded+shadowRemoved+crownAdded;detail.enclosedFill=filled;detail.protectedPixels=protectedPixels;return done(detail.changed?'geometric facial interior restored':'no missing interior');
 }
 
 function runD13(src,w,h,opts={}){
