@@ -4,6 +4,7 @@ import path from 'node:path';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {fileURLToPath, pathToFileURL} from 'node:url';
+import {evidenceIdentity} from './identity.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const pageUrl = pathToFileURL(path.join(root, 'algorithmic-v2/index.html')).href;
@@ -17,8 +18,9 @@ const ref2Zones = {
   'background-fragment': {x: 560, y: 317, w: 80, h: 72},
 };
 const digest = bytes => createHash('sha256').update(bytes).digest('hex');
+const event = process.env.GITHUB_EVENT_PATH ? JSON.parse(await fs.readFile(process.env.GITHUB_EVENT_PATH, 'utf8')) : {};
 const report = {
-  headSha: process.env.GITHUB_SHA || 'local',
+  ...evidenceIdentity(process.env, event),
   sourceSha256: digest(await fs.readFile(path.join(root, 'algorithmic-v2/index.html'))),
   fixtureSha256: digest(await fs.readFile(fixture)),
   cases: [],

@@ -35,6 +35,7 @@ approval.
 | L-21 | Experiment identity and layout are copied without review. | Stale titles/export names identify the wrong engine and mobile users scroll past controls before seeing the result. | Assert title, engine, export filename, desktop grid, and 390×844 result-first ordering in the browser harness. |
 | L-22 | A frozen stable product has no executable freeze check. | A later experiment can alter stable files while claiming they are untouched. | Pin stable file SHA-256 values in clean-room CI and include those files in workflow path filters. |
 | L-23 | A new version name collides with an existing public route. | Publishing `v2` can overwrite the immutable legacy `/v2/` package. | Keep package, public path, and release version explicit; forbid route reuse and require owner approval before deployment. |
+| L-24 | `GITHUB_SHA` is treated as the tested PR head. | On `pull_request` it identifies the merge commit, so evidence can claim the wrong source identity. | Read `pull_request.head.sha` from the event payload, unit-test the fallback, and independently match artifact head SHA to the run/PR head. |
 
 ## Before opening or updating a PR
 
@@ -57,6 +58,7 @@ approval.
 - [ ] Assert current title, engine, export name, desktop layout, and mobile result-first ordering.
 - [ ] Verify frozen stable file SHA-256 values and include them in CI path filters.
 - [ ] Keep package names, public routes, and release versions distinct; never reuse an immutable route.
+- [ ] Record the exact PR head SHA, not the merge commit, and independently match artifacts to the run head.
 
 ## PR gate record
 
@@ -87,6 +89,6 @@ as in [HAIR_FREEZE_V050.md](HAIR_FREEZE_V050.md). The v0.5.2 release adds mobile
 layout evidence and post-deployment link smoke tests. Current approval state
 belongs in the relevant PR and release, not in this reusable document.
 
-Algorithmic v2 applies L-17 through L-23 with [its working agreement](../AGENTS.md),
+Algorithmic v2 applies L-17 through L-24 with [its working agreement](../AGENTS.md),
 [package guide](../algorithmic-v2/README.md), pinned stable/fixture hashes, and a
 dedicated offline browser workflow. Its visual and release gates remain PENDING.

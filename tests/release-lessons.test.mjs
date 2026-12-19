@@ -10,7 +10,7 @@ const read = file => fs.readFileSync(path.join(root, file), 'utf8');
 test('release lesson IDs and gate fields stay complete', () => {
   const doc = read('docs/release-lessons.md');
   const ids = Array.from(doc.matchAll(/^\| (L-\d{2}) \|/gm), match => match[1]);
-  assert.ok(ids.length >= 23);
+  assert.ok(ids.length >= 24);
   assert.deepEqual(ids, ids.map((_, index) => `L-${String(index + 1).padStart(2, '0')}`));
   assert.equal(new Set(ids).size, ids.length);
   for (const section of [

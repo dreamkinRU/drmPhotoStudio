@@ -20,4 +20,5 @@ Read [docs/release-lessons.md](docs/release-lessons.md) before planning, editing
 
 - Run the dependency-free tests, syntax checks, and real offline Chromium harness before committing. Keep HTTP blocked and require deterministic canvas and downloaded PNG bytes.
 - Record new omissions and preventive checks in `docs/release-lessons.md`; do not rely on memory or chat context.
+- Evidence must use `pull_request.head.sha` for PR runs, never the merge commit from `GITHUB_SHA`; independently match artifact head SHA to the run/PR head.
 - Green technical CI is not visual acceptance. Visual acceptance, merge target, public path, version, release type, tag, Pages deployment, and publication are PENDING until the owner explicitly approves each applicable gate.

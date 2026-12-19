@@ -47,13 +47,14 @@ Evidence is written to `algorithmic-v2-evidence/` by default; set `ALGORITHMIC_V
 
 ### Local evidence
 
-Playwright 1.55.0 / Chromium 140 passed all five browser cases with zero external requests and zero page errors. The targeted dependency-free suite passed 13/13 tests, the full `node --test tests/*.test.mjs` suite passed 15/15, and independent `cmp` confirmed the ref2 downloads were identical.
+Playwright 1.55.0 / Chromium 140 passed all five browser cases with zero external requests and zero page errors. The targeted dependency-free suite passed 14/14 tests, the full `node --test tests/*.test.mjs` suite passed 16/16, and independent `cmp` confirmed the ref2 downloads were identical.
 
 - Ref2 desktop and mobile canvas/downloaded PNG SHA-256: `619315600ce536f2380aaeb1f78bd5629727ab9275285761fb45b3d7e02ee002` for all four files.
 - Ref2 alpha: 267,825 opaque, 19,851 soft, 257,924 transparent pixels; route `automatic-classic`.
 - Ref2 foreground counts remained at the D34 baseline: crown notch 903, face 13,200, background fragment 2,610. These measurements are regression evidence, not visual acceptance or a claim that the known defects are fixed.
 - Synthetic circle used `automatic-uniform` with transparent background and opaque center; synthetic transparent input preserved existing alpha; uniform input failed closed with `No reliable foreground: insufficient color separation` and no PNG export.
 - At 390×844, the result was 370 px wide, from y=114 to y=549.28, entirely inside the first viewport. Controls started at y=565.28 and the original at y=1109.13; `scrollWidth=390`. Desktop controls remained left and original/result side-by-side.
+- Evidence identity tests prove that PR artifacts record `pull_request.head.sha`, not the merge commit exposed as `GITHUB_SHA`.
 
 Exact-head CI evidence is PENDING and must be linked separately from these local results.
 

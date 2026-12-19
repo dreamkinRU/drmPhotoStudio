@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
+import {evidenceIdentity} from '../algorithmic-v2/identity.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = file => fs.readFileSync(path.join(root, file), 'utf8');
@@ -90,6 +91,23 @@ test('Offline CI covers package, fixture, guides, tests, and frozen files', () =
   ]) for (const line of pathFilters) assert.ok(line.includes(`'${file}'`), `${file} missing from workflow path filter`);
   assert.ok(!workflow.includes('actions/download-artifact'));
   assert.doesNotMatch(workflow, /onnx|tflite|birefnet|model-sha256|gh release|pages.yml@|actions\/deploy-pages/i);
+});
+
+test('Evidence identity uses the exact PR head instead of the merge commit', () => {
+  const pullRequest = evidenceIdentity({
+    GITHUB_SHA: '5c6b7e9e392f924e718f9c3aced4469444664ee4',
+    GITHUB_EVENT_NAME: 'pull_request',
+    GITHUB_RUN_ID: '50506887725',
+    GITHUB_RUN_ATTEMPT: '1',
+  }, {pull_request: {head: {sha: 'edd4ee5196ac6e392be9f103a0271d25bd088694'}}});
+  assert.deepEqual(pullRequest, {
+    headSha: 'edd4ee5196ac6e392be9f103a0271d25bd088694',
+    eventName: 'pull_request',
+    runId: '50506887725',
+    runAttempt: '1',
+  });
+  assert.equal(evidenceIdentity({GITHUB_SHA: 'edd4ee5196ac6e392be9f103a0271d25bd088694'}, {}).headSha, 'edd4ee5196ac6e392be9f103a0271d25bd088694');
+  assert.equal(evidenceIdentity({}, {}).headSha, 'local');
 });
 
 test('Pages cannot publish Algorithmic v2 implicitly', () => {
