@@ -93,11 +93,12 @@ jobs:
               fs.writeFileSync('evidence/progress.json',JSON.stringify(stages,null,2));
               if(!stages.hidden||!['Загрузка модели в память…','Подготовка фотографии…','Работа нейросети…','Формирование результата…','Коррекция оттенков волос…'].every(s=>stages.events.some(e=>e.status===s&&e.visible)))throw Error('Progress stages invariant failed');
               console.log(status);
-              await page.screenshot({path:'evidence/page.png',fullPage:true});
               if(status!=='Готово')throw Error(status);
-              const layout=await page.evaluate(()=>{const r=s=>document.querySelector(s).getBoundingClientRect();return {photoBottom:r('.views').bottom,optionsTop:r('.options').top,track:r('.track').width,fill:r('.track span').width,overlayHidden:document.querySelector('#overlay').hidden,state:document.querySelector('#activity').dataset.state};});
+              await page.evaluate(()=>scrollTo(0,0));
+              await page.screenshot({path:'evidence/page.png',fullPage:true});
+              const layout=await page.evaluate(()=>{const r=s=>document.querySelector(s).getBoundingClientRect();const block=s=>{const rect=document.querySelector(s).closest('.preview').getBoundingClientRect();return {top:rect.top,bottom:rect.bottom,width:rect.width}};const result=block('#result'),original=block('#original'),options=r('.options');return {resultTop:result.top,resultBottom:result.bottom,resultWidth:result.width,optionsTop:options.top,optionsBottom:options.bottom,originalTop:original.top,viewportWidth:innerWidth,viewportHeight:innerHeight,scrollWidth:document.documentElement.scrollWidth,resultVisible:result.top<innerHeight&&result.bottom>0,viewsDisplay:getComputedStyle(document.querySelector('.views')).display,track:r('.track').width,fill:r('.track span').width,overlayHidden:document.querySelector('#overlay').hidden,state:document.querySelector('#activity').dataset.state};});
               fs.writeFileSync('evidence/layout.json',JSON.stringify(layout,null,2));
-              if(layout.photoBottom>layout.optionsTop||Math.abs(layout.track-layout.fill)>1||!layout.overlayHidden||layout.state!=='done')throw Error('Final layout invariant failed');
+              if(layout.resultBottom>layout.optionsTop||layout.optionsBottom>layout.originalTop||layout.resultTop<0||layout.resultTop>layout.viewportHeight*.75||layout.resultWidth<layout.viewportWidth-40||layout.scrollWidth>layout.viewportWidth||!layout.resultVisible||layout.viewsDisplay!=='contents'||Math.abs(layout.track-layout.fill)>1||!layout.overlayHidden||layout.state!=='done')throw Error('Final layout invariant failed '+JSON.stringify(layout));
               const stats=await page.evaluate(()=>{
                 const c=document.querySelector('#result'),o=document.querySelector('#original');
                 const a=c.getContext('2d').getImageData(0,0,c.width,c.height).data,b=o.getContext('2d').getImageData(0,0,o.width,o.height).data;
