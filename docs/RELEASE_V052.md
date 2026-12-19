@@ -12,6 +12,7 @@
 - Mobile result is full-width and appears before background options and the secondary original view; desktop layout is unchanged.
 - Root navigation links to `/v2/` and `/v3/`; versioned pages link back to stable and each other.
 - Pages restores the immutable v3.0.0 and v0.6.1-rc.1 browser packages with SHA-256 and build-SHA verification.
+- Published model checksum manifests are normalized to package-relative paths and verified from each package root.
 - Post-deployment smoke tests require HTTP 200 for `/`, `/v2/`, and `/v3/` and verify both packaged build SHA values.
 - The living release checklist is enforced by dependency-free tests in Static CI and Pages.
 

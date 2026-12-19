@@ -55,6 +55,10 @@ jobs:
           unzip -q /tmp/drm-pages-packages/v3/drmPhotoStudio-v3.0.0-browser.zip -d site/v3
           test "$(cat site/v2/build-sha.txt)" = 'c7acaa3793b979d0288e8afd24f1375377bcf51c'
           test "$(cat site/v3/build-sha.txt)" = 'd33b2ea53547a04f8d5d2d4c33e8b199d518a91b'
+          for version in v2 v3; do
+            sed -i 's#  preview/#  #' "site/$version/model-sha256.txt"
+            (cd "site/$version" && sha256sum --check model-sha256.txt)
+          done
           python - <<'PY'
           from pathlib import Path
           import re

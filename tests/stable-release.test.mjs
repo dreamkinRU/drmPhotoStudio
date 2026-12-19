@@ -23,6 +23,8 @@ test('Pages restores immutable version packages and smoke-tests links', () => {
     'drmPhotoStudio-v3.0.0-browser.zip',
     'drmPhotoStudio-v0.6.1-rc.1-browser.zip',
     'sha256sum --check SHA256SUMS',
+    "sed -i 's#  preview/#  #'",
+    'sha256sum --check model-sha256.txt',
     'd33b2ea53547a04f8d5d2d4c33e8b199d518a91b',
     'c7acaa3793b979d0288e8afd24f1375377bcf51c',
     'path: site',

@@ -27,6 +27,7 @@ approval.
 | L-13 | Monitoring automation is not validated. | A shell or query error can hide completed CI or create an endless wait. | Use strict shell error handling, validate queries on sample data, and assert the exact head SHA plus final conclusion before reporting success. |
 | L-14 | Documentation guidance is verified only locally. | Future edits can break links, numbering, or CI coverage while CI stays green. | Run a dependency-free checklist test in CI and ensure workflow triggers cover the document, test, and linking READMEs. |
 | L-15 | Release links are not checked after deployment. | Release notes can point to 404 after a later Pages deployment removes versioned paths. | Include every versioned path in each Pages artifact and smoke-test all release links after deployment. |
+| L-16 | Checksum manifests retain build-time directories. | Published checksum verification fails or references files that do not exist. | Normalize manifests to published-relative paths and run `sha256sum --check` from each package root in CI. |
 
 ## Before opening or updating a PR
 
@@ -42,6 +43,7 @@ approval.
 - [ ] Validate monitoring scripts and require the exact head SHA and final conclusion.
 - [ ] Keep the checklist test and its CI trigger coverage green.
 - [ ] Smoke-test every release-notes link after Pages deployment.
+- [ ] Verify checksum manifests from each published package root.
 
 ## PR gate record
 
