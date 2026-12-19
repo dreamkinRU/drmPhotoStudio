@@ -20,7 +20,8 @@ const files = [
 const read = file => readFileSync(new URL('../src/' + file, import.meta.url), 'utf8');
 const parts = read('ui/shell.html').split('/* INLINE_APPLICATION */\n');
 if (parts.length !== 2) throw new Error('Expected one application marker in shell.html');
-const js = files.map(read).join('\n');
+const planning = read('runtime/planning.mjs').replace(/^export /gm, '');
+const js = [planning, ...files.map(read)].join('\n');
 if (/<\/script\b/i.test(js)) throw new Error('Unexpected script terminator');
 new Script(js, {filename: 'inline-app.js'});
 const html = Buffer.from(parts[0] + js + parts[1]);

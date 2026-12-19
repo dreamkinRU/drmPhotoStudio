@@ -1,4 +1,4 @@
-// G3 planning API. Deliberately excluded from the byte-preserving G1 build.
+// G3 planning API shared by the deterministic build and the browser planner.
 export const resolutionMP = Object.freeze([0.5, 1, 2, 4, 8]);
 export const budgetBytes = 500_000_000;
 
