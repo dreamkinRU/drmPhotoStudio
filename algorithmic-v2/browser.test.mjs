@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {fileURLToPath, pathToFileURL} from 'node:url';
 import {evidenceIdentity} from './identity.mjs';
+import {workingSize} from './src/runtime/planning.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const pageUrl = pathToFileURL(path.join(root, 'algorithmic-v2/index.html')).href;
@@ -80,6 +81,8 @@ async function runCase(name, input, options = {}) {
   try {
     await page.goto(pageUrl);
     assert.equal(await page.title(), 'drmPhotoStudio Algorithmic v2');
+    assert.equal(await page.locator('#resolution').inputValue(), '4');
+    assert.equal(await page.locator('#resolution option').count(), 5);
     await page.locator('#photo').setInputFiles(input);
     await page.waitForFunction(() => ['done', 'error'].includes(document.querySelector('#status').dataset.state), null, {timeout: 120000});
     const state = await page.locator('#status').getAttribute('data-state');
@@ -95,6 +98,10 @@ async function runCase(name, input, options = {}) {
       return row;
     }
     assert.equal(state, 'done', await page.locator('#status').textContent());
+    if (options.resolutionAfter) {
+      await page.locator('#resolution').selectOption(String(options.resolutionAfter));
+      await page.waitForFunction(() => document.querySelector('#status').dataset.state === 'done', null, {timeout: 120000});
+    }
     const zones = name.startsWith('ref2-sweater') ? ref2Zones : {};
     const result = await page.evaluate(zones => {
       const canvas = document.querySelector('#result');
@@ -237,6 +244,11 @@ try {
   assert.equal(ref2Mobile.png, ref2Desktop.png, 'Ref2 canvas PNG changed between independent desktop and mobile runs');
   assert.equal(ref2Mobile.downloadSha256, ref2Desktop.downloadSha256, 'Ref2 downloaded PNG changed between independent runs');
 
+  const resolution = await runCase('resolution-ref2', fixture, {resolutionAfter: 0.5});
+  const expectedResolution = workingSize(704, 775, 0.5);
+  assert.equal(resolution.w, expectedResolution.width);
+  assert.equal(resolution.h, expectedResolution.height);
+
   const circle = await runCase('synthetic-circle', await synthetic('synthetic-circle'));
   assert.equal(circle.w, 96);
   assert.equal(circle.h, 96);
@@ -256,7 +268,7 @@ try {
 
   assert.deepEqual(report.externalRequests, [], 'Algorithmic v2 attempted external HTTP requests');
   assert.deepEqual(report.pageErrors, [], 'Algorithmic v2 produced browser page errors');
-  assert.equal(report.cases.length, 5);
+  assert.equal(report.cases.length, 6);
   console.log('=== ALGORITHMIC V2 OFFLINE TESTS DONE ===');
 } finally {
   await fs.writeFile(path.join(out, 'report.json'), JSON.stringify(report, null, 2));
