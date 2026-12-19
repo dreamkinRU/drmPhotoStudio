@@ -1,0 +1,83 @@
+{
+  "candidate": "D9.6 experimental",
+  "baseline_commit": "caa1448acfa6a79aa4336bda11fa5faecda4d818",
+  "input_artifact": 17124938367,
+  "source_bytes": 26800,
+  "source_sha256": "6214f2af7f2c3b4ec8b6e93e1332f3b45d1914d7c962c53edb9641e72f85db1b",
+  "test_environment": "Local Node.js exact JavaScript function, decoded original JPEG RGBA; PNG encoded by Pillow. No new GitHub Actions run. Browser navigation blocked by administrator; no UI acceptance or browser network assertion for D9.6.",
+  "real_images": [
+    {
+      "name": "alex_lacamoire1",
+      "width": 1548,
+      "height": 1024,
+      "baseline_ms": 1982,
+      "candidate_ms": 2151,
+      "dehalo_ms": 2120,
+      "ridge_alpha_increased_pixels": 2887,
+      "alpha_changed": 19142,
+      "cross_up": 267,
+      "cross_down": 100,
+      "rgb_lock_diff_channels": 0,
+      "dehalo_rgb_changed_pixels": 20922,
+      "dehalo_opaque_changed": 0,
+      "dehalo_alpha_diff": 0
+    },
+    {
+      "name": "kit_with_rose",
+      "width": 501,
+      "height": 700,
+      "baseline_ms": 3130,
+      "candidate_ms": 3717,
+      "dehalo_ms": 4378,
+      "ridge_alpha_increased_pixels": 0,
+      "alpha_changed": 34132,
+      "cross_up": 17797,
+      "cross_down": 2262,
+      "rgb_lock_diff_channels": 0,
+      "dehalo_rgb_changed_pixels": 12335,
+      "dehalo_opaque_changed": 0,
+      "dehalo_alpha_diff": 0
+    },
+    {
+      "name": "obama1",
+      "width": 1480,
+      "height": 832,
+      "baseline_ms": 2135,
+      "candidate_ms": 2265,
+      "dehalo_ms": 2257,
+      "ridge_alpha_increased_pixels": 323,
+      "alpha_changed": 25875,
+      "cross_up": 1218,
+      "cross_down": 124,
+      "rgb_lock_diff_channels": 0,
+      "dehalo_rgb_changed_pixels": 27220,
+      "dehalo_opaque_changed": 0,
+      "dehalo_alpha_diff": 0
+    },
+    {
+      "name": "johnsnow_test1",
+      "width": 768,
+      "height": 1154,
+      "baseline_ms": 2492,
+      "candidate_ms": 2965,
+      "dehalo_ms": 2671,
+      "ridge_alpha_increased_pixels": 416,
+      "alpha_changed": 15516,
+      "cross_up": 791,
+      "cross_down": 387,
+      "rgb_lock_diff_channels": 0,
+      "dehalo_rgb_changed_pixels": 17958,
+      "dehalo_opaque_changed": 0,
+      "dehalo_alpha_diff": 0
+    }
+  ],
+  "synthetic": {
+    "linear_light_hair_mae_baseline": 0.07966986585147726,
+    "linear_light_hair_mae_candidate": 0.07341511913823133,
+    "linear_light_foreground_rgb_mae_baseline_dehalo": 62.88616257719913,
+    "linear_light_foreground_rgb_mae_candidate_dehalo": 57.62827574695376,
+    "linear_light_global_alpha_mae_baseline": 0.0035841790708249555,
+    "linear_light_global_alpha_mae_candidate": 0.003156580729445831
+  },
+  "visual_acceptance": "FAIL: group shoulder and patterned background residues; hair on complex backgrounds incomplete; some background fragments remain on single portrait. Candidate isolated from D9.3."
+}

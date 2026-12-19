@@ -1,0 +1,38 @@
+name: D29 Boundary Refinement Offline
+on:
+  push:
+    branches: [experiment/d9-zero-neural]
+    paths: ['experiments/d29-auto-vision/**', '.github/workflows/d29-offline.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 50073885433
+          name: d9-offline-evidence
+          path: d29-input
+      - run: |
+          npm install --no-save playwright@1.55.0
+          npx playwright install --with-deps chromium
+      - run: node experiments/d29-auto-vision/browser.test.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: d29-browser-evidence
+          path: d29-evidence
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: d29-standalone
+          path: experiments/d29-auto-vision/index.html

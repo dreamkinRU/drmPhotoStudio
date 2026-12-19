@@ -1,0 +1,42 @@
+name: D35 Safe Default Offline
+on:
+  push:
+    branches: [experiment/d9-zero-neural]
+    paths: ['experiments/d34-auto-vision/**', 'experiments/d35-auto-vision/**', 'experiments/evidence/user-photo/**', 'experiments/evidence/ref2-sweater/**', '.github/workflows/d35-offline.yml', 'docs/release-lessons.md', 'README.md', 'tests/release-lessons.test.mjs']
+  pull_request:
+    branches: [experiment/d9-zero-neural]
+    paths: ['experiments/d34-auto-vision/**', 'experiments/d35-auto-vision/**', 'experiments/evidence/user-photo/**', 'experiments/evidence/ref2-sweater/**', '.github/workflows/d35-offline.yml', 'docs/release-lessons.md', 'README.md', 'tests/release-lessons.test.mjs']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test tests/release-lessons.test.mjs
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 50073885433
+          name: d9-offline-evidence
+          path: d35-input
+      - run: |
+          npm install --no-save playwright@1.55.0
+          npx playwright install --with-deps chromium
+      - run: node experiments/d35-auto-vision/browser.test.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: d35-browser-evidence
+          path: d35-evidence
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: d35-standalone
+          path: experiments/d35-auto-vision/index.html
