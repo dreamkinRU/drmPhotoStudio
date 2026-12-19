@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {measureMask, runG4Ab} from '../diagnostics/segmentation.mjs';
+import {measureMask, runG4Ab, g4RefinePatch} from '../diagnostics/segmentation.mjs';
 
 test('binary labels are not low-opacity alpha bytes', () => {
   const labels = Uint8Array.of(0, 1, 0, 1);
@@ -50,6 +50,17 @@ test('G4-B isolated A/B: one in-memory texture-term change removes the shoulder 
   assert.equal(ab.baseline.zones.crown.foreground, 0);
   assert.equal(ab.baseline.zones.face.foreground, 13200);
   for (const zone of ['sleeve', 'crown', 'face']) {
+    assert.equal(ab.experiment.zones[zone].foreground, ab.baseline.zones[zone].foreground,
+      `${zone} foreground must not regress`);
+  }
+});
+
+test('G4-B follow-up: low-texture gate localizes the global diff', {timeout: 300000}, async () => {
+  const ab = await runG4Ab({patch: g4RefinePatch, label: 'refine'});
+  assert.equal(ab.baseline.zones.shoulder.foreground, 159, 'documented baseline leak 159/160');
+  assert.ok(ab.experiment.zones.shoulder.foreground <= 8, 'G4 target <= 8/160');
+  assert.ok(ab.diff.pixels <= 25413, 'global diff must not exceed the G4-B experiment');
+  for (const zone of ['sleeve', 'crown', 'face', 'crown-edge', 'temple-left', 'temple-right', 'ear-left', 'ear-right']) {
     assert.equal(ab.experiment.zones[zone].foreground, ab.baseline.zones[zone].foreground,
       `${zone} foreground must not regress`);
   }

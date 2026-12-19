@@ -56,6 +56,22 @@ export const g4Patch = {
   replace: 'c+=0.9*(',
 };
 
+// G4-B follow-up (issue #44): the same single change, restricted to
+// low-texture pixels (tex < 3) so textured hair regions keep the original cost.
+export const g4RefinePatch = {
+  find: g4Patch.find,
+  replace: 'c+=((anchors.length>1||tex[i]<3)?.9:0)*(',
+};
+
+// Hair-edge control zones for ref2-sweater at its native 704 × 775 only.
+export const g4HairZones = {
+  'crown-edge': {x: 310, y: 42, w: 120, h: 28},
+  'temple-left': {x: 276, y: 146, w: 20, h: 44},
+  'temple-right': {x: 444, y: 135, w: 20, h: 35},
+  'ear-left': {x: 271, y: 220, w: 12, h: 16},
+  'ear-right': {x: 466, y: 198, w: 10, h: 20},
+};
+
 const g4FixtureSha256 = '62f5792a116760d6b692ce1c011712793783e849047a86cc8550b0709b472353';
 const g4Sources = [
   'segmentation/classic.js',
@@ -191,10 +207,10 @@ function g4Composite(pixels, width, height, background) {
   return out;
 }
 
-// Runs the unchanged engine and the single-patch experiment on the approved
+// Runs the unchanged engine and one experimental patch on the approved
 // fixture and measures the G4 control zones. Optionally writes composite PNGs
 // on white, black and gray backgrounds into evidenceDir.
-export async function runG4Ab({evidenceDir = null} = {}) {
+export async function runG4Ab({evidenceDir = null, patch = g4Patch, label = 'experiment'} = {}) {
   const [{readFile, mkdir, writeFile}, crypto] = await Promise.all([
     import('node:fs/promises'), import('node:crypto'),
   ]);
@@ -207,21 +223,21 @@ export async function runG4Ab({evidenceDir = null} = {}) {
   const {width, height, rgba} = await g4DecodePng(fixture);
   const options = {hair: true, closedForm: true, rgbLock: true, d20: true};
   const runs = {};
-  for (const [label, patch] of [['baseline', null], ['experiment', g4Patch]]) {
-    const context = await g4LoadEngine(patch);
+  for (const [runLabel, activePatch] of [['baseline', null], [label, patch]]) {
+    const context = await g4LoadEngine(activePatch);
     const result = context.runD13(rgba, width, height, options);
     const pixels = new Uint8ClampedArray(width * height * 4);
     pixels.set(result.pixels);
     const zones = {};
-    for (const [name, roi] of Object.entries(g4Zones)) {
+    for (const [name, roi] of Object.entries({...g4Zones, ...g4HairZones})) {
       zones[name] = measureMask(pixels, width, height, 'rgba', roi);
     }
-    runs[label] = {pixels, zones};
+    runs[runLabel] = {pixels, zones};
   }
   let diffPixels = 0, diffMax = 0, diffSum = 0;
   for (let i = 0; i < width * height; i++) {
     const a = runs.baseline.pixels[i * 4 + 3];
-    const b = runs.experiment.pixels[i * 4 + 3];
+    const b = runs[label].pixels[i * 4 + 3];
     if (a !== b) {
       diffPixels++;
       const d = Math.abs(a - b);
@@ -232,25 +248,25 @@ export async function runG4Ab({evidenceDir = null} = {}) {
   const pngs = [];
   if (evidenceDir) {
     await mkdir(evidenceDir, {recursive: true});
-    for (const label of ['baseline', 'experiment']) {
+    for (const runLabel of ['baseline', label]) {
       for (const [name, background] of [['white', 255], ['black', 0], ['gray', 128]]) {
-        const file = `g4-${label}-${name}.png`;
-        const bytes = await g4EncodePng(width, height, g4Composite(runs[label].pixels, width, height, background));
+        const file = `g4-${runLabel}-${name}.png`;
+        const bytes = await g4EncodePng(width, height, g4Composite(runs[runLabel].pixels, width, height, background));
         await writeFile(`${evidenceDir}/${file}`, bytes);
         pngs.push({file, sha256: sha256(bytes)});
       }
     }
   }
-  const publicRun = label => ({
-    zones: runs[label].zones,
-    opaque: measureMask(runs[label].pixels, width, height, 'rgba').opaque,
-    soft: measureMask(runs[label].pixels, width, height, 'rgba').soft,
-    transparent: measureMask(runs[label].pixels, width, height, 'rgba').transparent,
+  const publicRun = runLabel => ({
+    zones: runs[runLabel].zones,
+    opaque: measureMask(runs[runLabel].pixels, width, height, 'rgba').opaque,
+    soft: measureMask(runs[runLabel].pixels, width, height, 'rgba').soft,
+    transparent: measureMask(runs[runLabel].pixels, width, height, 'rgba').transparent,
   });
   return {
-    width, height, fixtureSha256, options,
+    width, height, fixtureSha256, options, patch: label,
     baseline: publicRun('baseline'),
-    experiment: publicRun('experiment'),
+    experiment: publicRun(label),
     diff: {pixels: diffPixels, maxAbs: diffMax, meanAbs: diffPixels ? diffSum / diffPixels : 0},
     pngs,
   };
