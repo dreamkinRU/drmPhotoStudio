@@ -24,7 +24,7 @@
 - Root tests: 14/14 PASS.
 - Algorithmic package tests: 21/21 PASS.
 - `node algorithmic-v2/build/build.mjs --check`: PASS.
-- Offline Chromium and full CI: to be verified on the candidate PR.
+- Offline Chromium and full CI: PASS (see the candidate PR checks).
 - Device memory measurements: NOT RUN.
 
 ## Owner gates — PENDING
