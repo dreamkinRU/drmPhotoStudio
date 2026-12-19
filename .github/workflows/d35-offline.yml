@@ -1,8 +1,11 @@
-name: D35 Crown Prior Offline
+name: D35 Safe Default Offline
 on:
   push:
     branches: [experiment/d9-zero-neural]
-    paths: ['experiments/d34-auto-vision/**', 'experiments/d35-auto-vision/**', 'experiments/evidence/user-photo/**', 'experiments/evidence/ref2-sweater/**', '.github/workflows/d35-offline.yml']
+    paths: ['experiments/d34-auto-vision/**', 'experiments/d35-auto-vision/**', 'experiments/evidence/user-photo/**', 'experiments/evidence/ref2-sweater/**', '.github/workflows/d35-offline.yml', 'docs/release-lessons.md']
+  pull_request:
+    branches: [experiment/d9-zero-neural]
+    paths: ['experiments/d34-auto-vision/**', 'experiments/d35-auto-vision/**', 'experiments/evidence/user-photo/**', 'experiments/evidence/ref2-sweater/**', '.github/workflows/d35-offline.yml', 'docs/release-lessons.md']
   workflow_dispatch:
 permissions:
   contents: read
