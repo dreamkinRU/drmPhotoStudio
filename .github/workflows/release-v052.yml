@@ -1,0 +1,76 @@
+name: Publish drmPhotoStudio v0.5.2 after verified CI
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/release-v052.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: release-v052
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Confirm accepted source and required files
+        uses: actions/checkout@v4
+      - run: |
+          set -euo pipefail
+          test -s docs/RELEASE_V052.md
+          test -s docs/release-lessons.md
+          test -s index.html
+          node --check inference-worker.js
+          node --test tests/*.test.mjs
+      - name: Wait for exact-main-SHA product and Pages gates
+        shell: bash
+        run: |
+          set -euo pipefail
+          for workflow in pages.yml inference.yml matte-v3.yml mobile-model-benchmark.yml; do
+            ok=0
+            for attempt in $(seq 1 180); do
+              run_json="$(gh run list --workflow "$workflow" --commit "$GITHUB_SHA" --event push --limit 1 --json databaseId,status,conclusion,url)"
+              count="$(jq 'length' <<<"$run_json")"
+              if [ "$count" -gt 0 ]; then
+                status="$(jq -r '.[0].status' <<<"$run_json")"
+                conclusion="$(jq -r '.[0].conclusion // ""' <<<"$run_json")"
+                url="$(jq -r '.[0].url' <<<"$run_json")"
+                if [ "$status" = 'completed' ]; then
+                  if [ "$conclusion" != 'success' ]; then
+                    echo "FAIL: $workflow on $GITHUB_SHA: $conclusion ($url)"
+                    exit 1
+                  fi
+                  ok=1
+                  echo "PASS: $workflow at $GITHUB_SHA ($url)"
+                  break
+                fi
+              fi
+              sleep 10
+            done
+            test "$ok" = 1 || { echo "BLOCKED: no successful $workflow run on $GITHUB_SHA"; exit 1; }
+          done
+      - name: Create immutable release after gates
+        run: |
+          set -euo pipefail
+          cp docs/RELEASE_V052.md /tmp/release-v052.md
+          sed -i "s/COMMIT_SHA/$GITHUB_SHA/g" /tmp/release-v052.md
+          if gh release view v0.5.2 >/dev/null 2>&1; then
+            echo 'v0.5.2 release already exists; verify immutable target'
+          else
+            gh release create v0.5.2 --target "$GITHUB_SHA" --latest --title 'drmPhotoStudio v0.5.2 — Mobile result first' --notes-file /tmp/release-v052.md
+          fi
+          ref_json="$(gh api "repos/$GH_REPO/git/ref/tags/v0.5.2")"
+          object_sha="$(jq -r '.object.sha' <<<"$ref_json")"
+          object_type="$(jq -r '.object.type' <<<"$ref_json")"
+          if [ "$object_type" = 'tag' ]; then
+            target_sha="$(gh api "repos/$GH_REPO/git/tags/$object_sha" --jq .object.sha)"
+          else
+            target_sha="$object_sha"
+          fi
+          test "$target_sha" = "$GITHUB_SHA" || { echo "Tag target mismatch: $target_sha != $GITHUB_SHA"; exit 1; }
+          gh release view v0.5.2 --json tagName,isDraft,isPrerelease,targetCommitish,url
