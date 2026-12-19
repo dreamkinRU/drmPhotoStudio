@@ -1,3 +1,5 @@
+import {measureMask} from './segmentation.mjs';
+
 // Fixed review coordinates for ref2-sweater at its native 704 × 775 only.
 // Left and right refer to the displayed image. Never use as segmentation priors.
 export const ref2ReviewZones = {
@@ -17,3 +19,10 @@ export const ref2ReviewZones = {
   'fabric-edge':               {x: 91,  y: 495, w: 40,  h: 60},
   'shadow-on-person':          {x: 285, y: 207, w: 16,  h: 24},
 };
+
+export function ref2MaskStats(pixels, width, height) {
+  return {
+    crown: measureMask(pixels, width, height, 'rgba', ref2ReviewZones['crown-core']),
+    face: measureMask(pixels, width, height, 'rgba', ref2ReviewZones.face),
+  };
+}

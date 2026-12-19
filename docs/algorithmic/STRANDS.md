@@ -54,3 +54,7 @@ for (const gradient of [false,true]) for (const light of [false,true]) {
 }
 JS
 ```
+
+## G8 step 1 · strandPixelErrors
+
+`strandPixelErrors(referenceAlpha, outputAlpha)` считает `falsePixels` (reference 0, output α ≥ 128) и `lostPixels` (reference α ≥ 128, output < 128). Example: reference `[0, 255, 255, 0]`, output `[255, 0, 128, 127]` даёт `{falsePixels: 1, lostPixels: 1}`.
