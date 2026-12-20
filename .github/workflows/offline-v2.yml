@@ -11,7 +11,7 @@ permissions:
 jobs:
   static:
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -22,16 +22,22 @@ jobs:
   browser:
     needs: static
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.npm
+            ~/.cache/ms-playwright
+          key: offline-playwright-${{ runner.os }}-${{ runner.arch }}-1.55.0
       - run: |
-          npm install --no-save playwright@1.55.0
+          npm install --no-save --prefer-offline playwright@1.55.0
           npx playwright install --with-deps chromium
-      - run: node algorithmic-v2/browser.test.mjs
+      - run: timeout --kill-after=15s 4m node algorithmic-v2/browser.test.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:

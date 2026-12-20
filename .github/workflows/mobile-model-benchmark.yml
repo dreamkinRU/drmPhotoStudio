@@ -4,6 +4,16 @@ on:
     branches: [feature/hair-matting-v4-speed, release/v0.5.0-approved-hair, experiment/hair-after-v050, main]
   pull_request:
     branches: [main]
+    paths:
+      - 'index.html'
+      - '*.js'
+      - '*.mjs'
+      - 'tests/**'
+      - 'tools/**'
+      - 'preview/**'
+      - 'models/**'
+      - 'package*.json'
+      - '.github/workflows/mobile-model-benchmark.yml'
   workflow_dispatch:
 permissions:
   contents: read
