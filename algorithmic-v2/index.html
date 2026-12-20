@@ -1044,7 +1044,7 @@ function independentRGBHead(src,w,h,out){
    if(ds<28&&ds+12<db){skin[i]=1;if(out[p+3]>230&&Math.abs(X-cx)<fw*.23){skin[i]=2;q[b++]=i;}}
   }
   while(a<b){const i=q[a++],x=i%W,y=Math.floor(i/W);for(const j of [x?i-1:-1,x<W-1?i+1:-1,y?i-W:-1,y<H-1?i+W:-1])if(j>=0&&skin[j]===1){skin[j]=2;q[b++]=j;}}
-  let restored=0;for(let i=0;i<N;i++)if(skin[i]===2){const p=((y0+Math.floor(i/W))*w+x0+i%W)*4;if(out[p+3]<src[p+3]){out[p+3]=src[p+3];for(let c=0;c<3;c++)out[p+c]=src[p+c];restored++;}}
+  let restored=0;for(let i=0;i<N;i++)if(skin[i]===2){const p=((y0+Math.floor(i/W))*w+x0+i%W)*4;if(out[p+3]<128&&out[p+3]<src[p+3]){out[p+3]=src[p+3];for(let c=0;c<3;c++)out[p+c]=src[p+c];restored++;}}
   info.skinRestored=restored;
  }
  const trim=new Uint8Array(N);
