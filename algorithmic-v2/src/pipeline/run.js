@@ -14,15 +14,19 @@ function runD13(src,w,h,opts={}){
  const nb=(i,fn)=>{let x=i%w,y=(i/w)|0;if(x)fn(i-1);if(x<w-1)fn(i+1);if(y>ys)fn(i-w);if(y<h-1)fn(i+w);};for(let i=ys*w;i<n;i++)if(candidate[i]&&out[i*4+3]<8){candidate[i]=2;queue[tail++]=i;}while(head<tail){let i=queue[head++];nb(i,j=>{if(candidate[j]===1){candidate[j]=2;queue[tail++]=j;}});}for(let k=0;k<tail;k++){let j=queue[k]*4+3;if(out[j]){out[j]=0;floorRemoved++;}}}}
  if(route==='automatic-group'&&!(opts.strokes?.length))result.metrics.texture=textureCleanup(src,w,h,result.pixels,groupContours,opts.d20===false?3:4);
  if(route==='automatic-group'&&opts.region===true&&!(opts.strokes?.length)){try{result.metrics.region=regionRefine(src,w,h,result.pixels,groupContours);}catch(e){result.metrics.region={changed:0,reason:String(e.message||e)};}}
- if(route==='automatic-classic'&&opts.d20!==false){try{const d20=d20Fusion(src,w,h,result.pixels,opts);result.pixels=d20.pixels;result.metrics.d20=d20.metrics;}catch(e){result.metrics.d20={selected:'D18',reason:String(e.message||e),changed:0};}}
- if(route==='automatic-classic'&&opts.scheme!=='portrait'&&opts.d20!==false){try{result.metrics.d22=humanGeometry22(src,w,h,result.pixels);}catch(e){result.metrics.d22={changed:0,reason:String(e.message||e)};}}
- if(opts.scheme==='portrait'&&route==='automatic-classic'){
-  try{result.metrics.rgbHead=independentRGBHead(src,w,h,result.pixels);}
-  catch(e){result.metrics.rgbHead={added:0,removed:0,reason:String(e.message||e)};}
- }
- if(opts.shoulderClean===true){
-  try{result.metrics.shoulderClean=shoulderBackdropCleanup(src,w,h,result.pixels,result.metrics.rgbHead?.geometry);}
-  catch(e){result.metrics.shoulderClean={removed:0,reason:String(e.message||e)};}
+ const registry={
+ fusion:()=>{if(route!=='automatic-classic')return false;const d=d20Fusion(src,w,h,result.pixels,opts);result.pixels=d.pixels;result.metrics.d20=d.metrics;return true;},
+ anatomy:()=>{if(route!=='automatic-classic'||opts.scheme==='portrait')return false;result.metrics.d22=humanGeometry22(src,w,h,result.pixels);return true;},
+ head:()=>{if(route!=='automatic-classic')return false;result.metrics.rgbHead=independentRGBHead(src,w,h,result.pixels);return true;},
+ shoulder:()=>{result.metrics.shoulderClean=shoulderBackdropCleanup(src,w,h,result.pixels,result.metrics.rgbHead?.geometry);return true;}
+ };
+ const defaults=[...(opts.d20!==false?['fusion',...(opts.scheme!=='portrait'?['anatomy']:[])]:[]),...(opts.scheme==='portrait'?['head']:[]),...(opts.shoulderClean===true?['shoulder']:[])];
+ const chain=opts.chain??defaults;
+ if(!Array.isArray(chain)||new Set(chain).size!==chain.length||chain.some(k=>!Object.hasOwn(registry,k)))throw Error('Invalid algorithm chain');
+ result.metrics.chain=[];result.snapshots=[];
+ for(const id of chain){const started=Date.now();let state='skipped',reason='';try{state=registry[id]()?'executed':'skipped';}catch(e){state='error';reason=String(e.message||e);}
+ result.metrics.chain.push({id,state,reason,ms:Date.now()-started});
+ if(opts.inspect&&state==='executed'&&w*h<=2000000)result.snapshots.push({id,pixels:result.pixels.slice()});
  }
  // D34: owner contour marks are applied LAST, after every automatic stage,
  // on every route. Automatic recovery still runs everywhere else; the marks
