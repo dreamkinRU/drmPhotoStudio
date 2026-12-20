@@ -4,6 +4,8 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  schedule:
+    - cron: '17 * * * *'
   workflow_dispatch:
 permissions:
   contents: read
@@ -90,6 +92,17 @@ jobs:
                   assert resolved.exists(), f'{path}: broken link {target}'
               print(f'PASS links and build marker: {path}')
           PY
+      - name: Include tested Premium Preview
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          sha='df5e43b518521e9fdd5559bb09b9de8b7083a719'
+          mkdir -p site/preview
+          gh api "repos/$GITHUB_REPOSITORY/contents/algorithmic-v2/index.html?ref=$sha" -H 'Accept: application/vnd.github.raw+json' > site/preview/index.html
+          test -s site/preview/index.html
+          printf '%s' "$sha" > site/preview/build-sha.txt
       - uses: actions/upload-artifact@v4
         with:
           name: combined-pages-v0.5.2
@@ -133,4 +146,7 @@ jobs:
           grep -q 'href="./v3/"' /tmp/pages-root.html
           test "$(curl -fsS "$base/v2/build-sha.txt")" = 'c7acaa3793b979d0288e8afd24f1375377bcf51c'
           test "$(curl -fsS "$base/v3/build-sha.txt")" = 'd33b2ea53547a04f8d5d2d4c33e8b199d518a91b'
+          test "$(curl -fsS "$base/preview/build-sha.txt")" = 'df5e43b518521e9fdd5559bb09b9de8b7083a719'
+          curl -fsS "$base/preview/" -o /tmp/premium.html
+          grep -q '<html' /tmp/premium.html
           echo 'PASS release links and immutable build SHAs'
