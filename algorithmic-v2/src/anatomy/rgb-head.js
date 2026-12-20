@@ -149,10 +149,29 @@ function independentRGBHead(src,w,h,out){
  }
  info.bridgeAdded=bridged;
  // Remove only backdrop-supported boundary pixels outside the protected central face.
+ // Protect source-supported skin connected to the existing face, independently of hair color.
+ const skinSamples=[];
+ for(let Y=top+Math.round(fw*.18);Y<Math.min(y1,top+fw*.43);Y+=step)for(let X=Math.max(x0,Math.round(cx-fw*.23));X<Math.min(x1,cx+fw*.23);X+=step){
+  const p=(Y*w+X)*4,k=((Y-y0)*W+X-x0)*3;
+  if(out[p+3]>230&&src[p]>src[p+2]+12&&src[p]>src[p+1]+4)skinSamples.push([feat[k],feat[k+1],feat[k+2]]);
+ }
+ const skin=new Uint8Array(N);
+ if(skinSamples.length>=12){
+  const model=clusters(skinSamples,5),q=new Int32Array(N);let a=0,b=0;
+  const distance=(k,C)=>Math.sqrt(Math.min(...C.map(c=>(feat[k]-c[0])**2+(feat[k+1]-c[1])**2+(feat[k+2]-c[2])**2)));
+  for(let i=0;i<N;i++){const X=x0+i%W,Y=y0+Math.floor(i/W),p=(Y*w+X)*4;
+   if(Y<top-fw*.10||Y>top+fw*.52||Math.abs(X-cx)>fw*.59||background[i]||!src[p+3])continue;
+   const ds=distance(i*3,model),db=distance(i*3,BG);
+   if(ds<28&&ds+12<db){skin[i]=1;if(out[p+3]>230&&Math.abs(X-cx)<fw*.23){skin[i]=2;q[b++]=i;}}
+  }
+  while(a<b){const i=q[a++],x=i%W,y=Math.floor(i/W);for(const j of [x?i-1:-1,x<W-1?i+1:-1,y?i-W:-1,y<H-1?i+W:-1])if(j>=0&&skin[j]===1){skin[j]=2;q[b++]=j;}}
+  let restored=0;for(let i=0;i<N;i++)if(skin[i]===2){const p=((y0+Math.floor(i/W))*w+x0+i%W)*4;if(out[p+3]<src[p+3]){out[p+3]=src[p+3];for(let c=0;c<3;c++)out[p+c]=src[p+c];restored++;}}
+  info.skinRestored=restored;
+ }
  const trim=new Uint8Array(N);
  for(let y=1;y<H-1;y++)for(let x=1;x<W-1;x++){
   const i=y*W+x,X=x+x0,Y=y+y0,p=(Y*w+X)*4;
-  if(Y>=top || Math.abs(X-cx)<fw*.32 || score[i]>-8 || seen[i] || !out[p+3])continue;
+  if(Y>=top || Math.abs(X-cx)<fw*.32 || score[i]>-8 || seen[i] || skin[i]===2 || !out[p+3])continue;
   let exterior=0;for(const j of [i-1,i+1,i-W,i+W]){
    const q=((y0+Math.floor(j/W))*w+x0+j%W)*4;
    if(out[q+3]<32)exterior++;
