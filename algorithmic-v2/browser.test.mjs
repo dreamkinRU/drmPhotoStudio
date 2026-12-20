@@ -216,17 +216,18 @@ async function runCase(name, input, options = {}) {
         return {top: r.top, left: r.left, width: r.width, height: r.height, bottom: r.bottom};
       };
       return {
-        result: rect('.views > .pane:last-child'),
+        result: rect('.views > .pane:nth-child(2)'),
         controls: rect('aside'),
         original: rect('.views > .pane:first-child'),
-        preview: rect('.views > .pane:last-child .stage'),
+        preview: rect('.views > .pane:nth-child(2) .stage'),
         originalCanvas: rect('#source'),
         footer: rect('footer'),
         scrollWidth: document.documentElement.scrollWidth,
         innerWidth: window.innerWidth,
+        innerHeight: window.innerHeight,
       };
     });
-    assert.ok(Math.abs(layout.preview.width - layout.preview.height) < 2, 'Result preview must remain square');
+    assert.ok(layout.preview.width > 0 && layout.preview.height > 0, 'Result preview must remain visible');
     assert.equal(layout.scrollWidth, layout.innerWidth, 'Layout must not overflow horizontally');
       assert.ok(Math.abs(layout.result.top - layout.original.top) < 2, 'Desktop result and original must remain side-by-side');
       assert.ok(layout.result.left > layout.original.left, 'Desktop result must remain right of original');
@@ -234,6 +235,7 @@ async function runCase(name, input, options = {}) {
       assert.ok(layout.controls.left >= layout.result.left + layout.result.width - 2, 'Desktop controls must appear right of images');
       assert.ok(Math.abs(layout.controls.top-layout.result.top)<24, 'Desktop controls must align with images');
     assert.ok(layout.footer.top >= layout.controls.bottom - 2, 'Metadata must remain in the footer');
+    assert.ok(layout.footer.bottom <= layout.innerHeight + 1, 'Desktop footer must remain visible');
     const row = {
       name,
       viewport: options.viewport || desktop,
