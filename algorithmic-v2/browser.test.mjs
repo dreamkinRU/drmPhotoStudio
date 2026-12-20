@@ -82,6 +82,7 @@ async function runCase(name, input, options = {}) {
     await page.goto(pageUrl);
     assert.equal(await page.locator('#scheme option').count(), 5, 'Five selectable processing schemes required');
     if (options.scheme) await page.locator('#scheme').selectOption(options.scheme);
+    if (options.shoulderClean) await page.locator('#shoulder-clean').check();
     assert.equal(await page.title(), 'drmPhotoStudio Algorithmic v2');
     assert.equal(await page.locator('#resolution').inputValue(), '4');
     assert.equal(await page.locator('#resolution option').count(), 5);
@@ -252,6 +253,11 @@ try {
   assert.deepEqual(portrait.zones.face, ref2Desktop.zones.face, 'Portrait mode must freeze the face alpha');
   assert.deepEqual(portrait.zones['background-above-shoulder'], ref2Desktop.zones['background-above-shoulder'], 'Portrait mode must not change shoulder background');
   assert.ok(portrait.metrics.crown?.added > 0, 'Portrait mode must produce a real alpha change');
+  const portraitClean = await runCase('ref2-sweater-portrait-clean', fixture, {scheme: 'portrait', shoulderClean: true});
+  assert.ok(portraitClean.zones['crown-core'].foreground >= 2280, 'Hair recovery must survive shoulder cleanup');
+  assert.ok(portraitClean.zones['background-above-shoulder'].foreground <= 8, 'Explicit shoulder cleanup must remove connected background');
+  assert.deepEqual(portraitClean.zones.face, ref2Desktop.zones.face, 'Shoulder cleanup must preserve face alpha');
+  assert.ok(portraitClean.metrics.shoulderClean?.removed > 0, 'Opt-in shoulder cleanup must produce real alpha changes');
   assert.equal(report.strands.length, 4);
   assert.equal(ref2Mobile.w, 704);
   assert.equal(ref2Mobile.h, 775);
@@ -288,7 +294,7 @@ try {
 
   assert.deepEqual(report.externalRequests, [], 'Algorithmic v2 attempted external HTTP requests');
   assert.deepEqual(report.pageErrors, [], 'Algorithmic v2 produced browser page errors');
-  assert.equal(report.cases.length, 10);
+  assert.equal(report.cases.length, 11);
   console.log('=== ALGORITHMIC V2 OFFLINE TESTS DONE ===');
 } finally {
   await fs.writeFile(path.join(out, 'report.json'), JSON.stringify(report, null, 2));

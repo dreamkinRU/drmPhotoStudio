@@ -40,7 +40,7 @@ footer{max-width:1500px;margin:0 auto;padding:10px 20px 22px;display:flex;justif
 /* Variant 2 preview frame: crop only the visual preview; exported PNG remains full-size. */
 .stage.result{aspect-ratio:1/1;position:relative;overflow:hidden}
 .stage.result #result{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-</style></head><body><header><div class="brand"><h1>drmPhotoStudio</h1><small>Algorithmic v2 · локальная обработка изображений</small></div><div class="header-actions"><small>Offline · Zero Neural · один HTML</small><button id="reset" type="button">Сбросить</button></div></header><main><aside><div class="section-label"><h2>Управление обработкой</h2><small>Все схемы работают локально</small></div><label>1. Выберите фотографию<input id="photo" type="file" accept="image/*"></label><label>Рабочее разрешение<select id="resolution"><option value="0.5">0,5 МП</option><option value="1">1 МП</option><option value="2">2 МП</option><option value="4" selected>4 МП · по умолчанию</option><option value="8">8 МП</option></select></label><p class="hint">После выбора фото фон удаляется автоматически. Ручная разметка не требуется.</p><h2 class="algorithm-title">Алгоритмические схемы</h2><label class="scheme-field">Выберите схему обработки<select id="scheme"><option value="smart" selected>Автоматический выбор (исходная схема)</option><option value="classic">Classic · сегментация объекта</option><option value="uniform">Uniform · однородный фон</option><option value="group">Group · несколько объектов</option><option value="portrait">Portrait Hair · восстановление макушки (эксперимент)</option></select></label><details id="advanced"><summary>Дополнительные инструменты</summary><p class="hint">Обводка переключает обработку в ручной режим. Кисти могут исправить автоматический результат без обводки.</p><div class="tools"><button id="automatic" aria-pressed="true">Автоматически</button><button id="outline" aria-pressed="false">Обводка</button><button id="add" aria-pressed="false">+ Контур</button><button id="keep" aria-pressed="false">+ Объект</button><button id="remove" aria-pressed="false">− Фон</button><button id="undo">Отменить</button><button id="clear">Очистить</button></div><div class="legend"><span style="--c:#44ee88">Обводка / объект</span><span style="--c:#ff5555">Фон</span></div><label>Допуск контура <output id="bandval">6,5%</output><input id="band" type="range" min="2" max="12" step="0.5" value="6.5"></label><label>Размер кисти <output id="brushval">1,00%</output><input id="brush" type="range" min="0.15" max="6" step="0.05" value="1"></label></details><div class="controls" id="algorithm-controls"><label><input id="d20" type="checkbox" checked> Анатомия лица, плечи и тени</label><label><input id="region" type="checkbox"> Региональное автоуточнение группы (эксперимент, медленнее)</label><label><input id="group" type="checkbox"> Группа / расширять красный мазок</label><label><input id="hair" type="checkbox" checked> Расширенное уточнение волос</label><label><input id="auto" type="checkbox" checked> Автообработка после мазка</label><label><input id="cf" type="checkbox" checked> CF-маттинг краёв + мазки контура применяются последними</label><label><input id="lock" type="checkbox" checked> Сохранить исходный RGB</label><p class="hint">Автоматическое уточнение границ. RGB сохраняется; восстановление цвета можно включить снятием флажка.</p></div><button id="run" class="primary" disabled>Удалить фон повторно</button><button id="stop" class="secondary" disabled>Остановить</button><button id="save" class="secondary save" disabled>Сохранить PNG</button><p class="status" id="status" role="status">Выберите фото (0,5–8 МП) — обработка начнётся автоматически.</p><p class="hint">Если результат требует уточнения, откройте дополнительные инструменты. Это экспериментальная математическая обработка, без нейросетей.</p></aside><section class="views"><div class="pane"><h2>Оригинал</h2><div class="stage"><canvas id="source" width="1" height="1"></canvas><canvas id="overlay" width="1" height="1"></canvas></div></div><div class="pane"><h2>Результат · PNG</h2><div class="stage result"><canvas id="result" width="1" height="1"></canvas></div></div></section></main><footer id="build-meta"><span>drmPhotoStudio · Algorithmic v2 · Draft preview</span><span id="image-meta">Нет фотографии</span><span>Локальный PNG · без загрузки фотографий · RGB Preserve</span></footer><script>
+</style></head><body><header><div class="brand"><h1>drmPhotoStudio</h1><small>Algorithmic v2 · локальная обработка изображений</small></div><div class="header-actions"><small>Offline · Zero Neural · один HTML</small><button id="reset" type="button">Сбросить</button></div></header><main><aside><div class="section-label"><h2>Управление обработкой</h2><small>Все схемы работают локально</small></div><label>1. Выберите фотографию<input id="photo" type="file" accept="image/*"></label><label>Рабочее разрешение<select id="resolution"><option value="0.5">0,5 МП</option><option value="1">1 МП</option><option value="2">2 МП</option><option value="4" selected>4 МП · по умолчанию</option><option value="8">8 МП</option></select></label><p class="hint">После выбора фото фон удаляется автоматически. Ручная разметка не требуется.</p><h2 class="algorithm-title">Алгоритмические схемы</h2><label class="scheme-field">Выберите схему обработки<select id="scheme"><option value="smart" selected>Автоматический выбор (исходная схема)</option><option value="classic">Classic · сегментация объекта</option><option value="uniform">Uniform · однородный фон</option><option value="group">Group · несколько объектов</option><option value="portrait">Portrait Hair · восстановление макушки (эксперимент)</option></select></label><details id="advanced"><summary>Дополнительные инструменты</summary><p class="hint">Обводка переключает обработку в ручной режим. Кисти могут исправить автоматический результат без обводки.</p><div class="tools"><button id="automatic" aria-pressed="true">Автоматически</button><button id="outline" aria-pressed="false">Обводка</button><button id="add" aria-pressed="false">+ Контур</button><button id="keep" aria-pressed="false">+ Объект</button><button id="remove" aria-pressed="false">− Фон</button><button id="undo">Отменить</button><button id="clear">Очистить</button></div><div class="legend"><span style="--c:#44ee88">Обводка / объект</span><span style="--c:#ff5555">Фон</span></div><label>Допуск контура <output id="bandval">6,5%</output><input id="band" type="range" min="2" max="12" step="0.5" value="6.5"></label><label>Размер кисти <output id="brushval">1,00%</output><input id="brush" type="range" min="0.15" max="6" step="0.05" value="1"></label></details><div class="controls" id="algorithm-controls"><label><input id="d20" type="checkbox" checked> Анатомия лица, плечи и тени</label><label><input id="region" type="checkbox"> Региональное автоуточнение группы (эксперимент, медленнее)</label><label><input id="shoulder-clean" type="checkbox"> Очистка остаточного фона у плеч (эксперимент, вручную)</label><label><input id="group" type="checkbox"> Группа / расширять красный мазок</label><label><input id="hair" type="checkbox" checked> Расширенное уточнение волос</label><label><input id="auto" type="checkbox" checked> Автообработка после мазка</label><label><input id="cf" type="checkbox" checked> CF-маттинг краёв + мазки контура применяются последними</label><label><input id="lock" type="checkbox" checked> Сохранить исходный RGB</label><p class="hint">Автоматическое уточнение границ. RGB сохраняется; восстановление цвета можно включить снятием флажка.</p></div><button id="run" class="primary" disabled>Удалить фон повторно</button><button id="stop" class="secondary" disabled>Остановить</button><button id="save" class="secondary save" disabled>Сохранить PNG</button><p class="status" id="status" role="status">Выберите фото (0,5–8 МП) — обработка начнётся автоматически.</p><p class="hint">Если результат требует уточнения, откройте дополнительные инструменты. Это экспериментальная математическая обработка, без нейросетей.</p></aside><section class="views"><div class="pane"><h2>Оригинал</h2><div class="stage"><canvas id="source" width="1" height="1"></canvas><canvas id="overlay" width="1" height="1"></canvas></div></div><div class="pane"><h2>Результат · PNG</h2><div class="stage result"><canvas id="result" width="1" height="1"></canvas></div></div></section></main><footer id="build-meta"><span>drmPhotoStudio · Algorithmic v2 · Draft preview</span><span id="image-meta">Нет фотографии</span><span>Локальный PNG · без загрузки фотографий · RGB Preserve</span></footer><script>
 
 // G3 planning API shared by the deterministic build and the browser planner.
 const resolutionMP = Object.freeze([0.5, 1, 2, 4, 8]);
@@ -877,6 +877,104 @@ function recoverPortraitCrown(src,w,h,out){
  info.added=count;return finish(count?'restored':'no qualifying hair region');
 }
 
+/* Optional local shoulder/background cleanup. Image-derived geometry and color
+ * exemplars only; no model, hardcoded fixture pixels or network. Disabled by
+ * default. Changes alpha only and operates outside the head/face region. */
+function shoulderBackdropCleanup(src,w,h,out,headReference){
+ const info={removed:0,components:0,reason:'',ms:0},t=Date.now();
+ const done=(reason)=>{info.reason=reason;info.ms=Date.now()-t;return info;};
+ if(w<160||h<160||w*h>12000000||src.length!==w*h*4||out.length!==src.length)return done('unsupported image');
+ const clamp=(v,l,r)=>Math.max(l,Math.min(r,v));
+ const median=v=>{if(!v.length)return 0;v.sort((a,b)=>a-b);return v[v.length>>1]};
+ const rows=[];
+ for(let y=0;y<Math.min(h,Math.round(h*.46));y++){
+  let first=w,last=-1,n=0;
+  for(let x=0;x<w;x++)if(out[(y*w+x)*4+3]>127){if(first===w)first=x;last=x;n++;}
+  rows.push({n,first,last,span:last>=first?last-first:0});
+ }
+ let y0=-1;
+ for(let y=0;y<Math.min(Math.floor(h*.33),rows.length-5);y++){
+  if(rows.slice(y,y+5).every(r=>r.n>w*.065)){y0=y;break;}
+ }
+ if(y0<0)return done('no sustained silhouette');
+ const candidates=rows.slice(y0+Math.floor(h*.07),Math.min(rows.length,y0+Math.floor(h*.19)))
+   .filter(r=>r.n>w*.12&&r.span>w*.16&&r.span<w*.47&&r.first>0&&r.last<w-1);
+ if(candidates.length<8)return done('unsupported head geometry');
+ const fw=median(candidates.map(r=>r.span));
+ const cx=median(candidates.map(r=>(r.first+r.last)/2));
+ if(!Number.isFinite(fw)||fw<42||fw>w*.47||y0<fw*.3){
+  if(!headReference||!Number.isFinite(headReference.x)||!Number.isFinite(headReference.y)||!Number.isFinite(headReference.width))return done('unreliable head width');
+ }
+ const headY=headReference&&Number.isFinite(headReference.y)?headReference.y:y0;
+ const headW=headReference&&Number.isFinite(headReference.width)?headReference.width:fw;
+ const headX=headReference&&Number.isFinite(headReference.x)?headReference.x:cx;
+ const minY=clamp(Math.floor(headY+headW*.99),0,h-2),maxY=clamp(Math.floor(headY+headW*2.03),minY+1,h);
+ const rgbDist=(r,g,b,c)=>Math.hypot(r-c[0],g-c[1],b-c[2]);
+ for(const side of [-1,1]){
+  const left=side<0?clamp(Math.floor(headX-headW*1.65),0,w):clamp(Math.floor(headX+headW*.76),0,w);
+  const right=side<0?clamp(Math.floor(headX-headW*.76),0,w):clamp(Math.floor(headX+headW*1.65),0,w);
+  const ww=right-left,hh=maxY-minY;if(ww<10||hh<10||ww*hh>4500000)continue;
+  const tops=new Int32Array(ww),smooth=new Int32Array(ww);
+  for(let x=0;x<ww;x++){
+   let y=minY;for(;y<maxY;y++)if(out[(y*w+x+left)*4+3]>127)break;
+   tops[x]=y;
+  }
+  const radius=Math.max(2,Math.floor(headW*.18));
+  for(let x=0;x<ww;x++){
+   const values=[];for(let i=Math.max(0,x-radius);i<=Math.min(ww-1,x+radius);i++)values.push(tops[i]);
+   smooth[x]=median(values);
+  }
+  const seed=new Uint8Array(ww*hh),candidate=new Uint8Array(ww*hh);
+  for(let x=0;x<ww;x++){
+   const med=smooth[x],top=tops[x];
+   if(top<med-5){
+    const bg=[],fg=[];
+    for(const dx of [-3,0,3]){
+     const X=clamp(left+x+dx,0,w-1);
+     for(let Y=Math.max(minY,med-44);Y<Math.max(minY,med-10);Y+=4){
+      const p=(Y*w+X)*4;if(out[p+3]<8)bg.push([src[p],src[p+1],src[p+2]]);
+     }
+     for(let Y=Math.min(h-1,med+8);Y<Math.min(h-1,med+55);Y+=4){
+      const p=(Y*w+X)*4;if(out[p+3]>230)fg.push([src[p],src[p+1],src[p+2]]);
+     }
+    }
+    if(bg.length>=4&&fg.length>=4){
+     const bc=[0,1,2].map(c=>median(bg.map(v=>v[c]))),fc=[0,1,2].map(c=>median(fg.map(v=>v[c])));
+     const fLum=(fc[0]+fc[1]+fc[2])/3,bLum=(bc[0]+bc[1]+bc[2])/3;
+     if(fLum-bLum>=35){
+      for(let y=top;y<Math.min(maxY,med-2);y++){
+       const i=(y-minY)*ww+x,j=(y*w+left+x)*4;
+       if(out[j+3]===0)continue;
+       const r=src[j],g=src[j+1],b=src[j+2],distanceB=rgbDist(r,g,b,bc),distanceF=rgbDist(r,g,b,fc);
+       if(distanceB<distanceF*.85&&(r+g+b)/3<fLum*.82)seed[i]=1;
+      }
+     }
+    }
+   }
+   for(let y=minY;y<Math.min(maxY,med-2);y++){
+    const j=(y*w+left+x)*4;if(out[j+3]>0)candidate[(y-minY)*ww+x]=1;
+   }
+  }
+  const queue=new Int32Array(ww*hh),areaLimit=headW*headW*.2;
+  for(let i=0;i<candidate.length;i++){
+   if(candidate[i]!==1)continue;
+   let head=0,tail=1,hits=0;queue[0]=i;candidate[i]=2;
+   while(head<tail){const k=queue[head++];hits+=seed[k];const x=k%ww;
+    const visit=j=>{if(candidate[j]===1){candidate[j]=2;queue[tail++]=j;}};
+    if(x>0)visit(k-1);if(x+1<ww)visit(k+1);if(k>=ww)visit(k-ww);if(k+ww<candidate.length)visit(k+ww);
+   }
+   if(hits>=2&&tail<areaLimit&&hits/tail>.15){
+    for(let n=0;n<tail;n++){
+     const k=queue[n],x=k%ww,y=(k/ww)|0,p=((minY+y)*w+left+x)*4;
+     if(out[p+3]!==0){out[p+3]=0;info.removed++;}
+    }
+    info.components++;
+   }
+  }
+ }
+ return done(info.removed?'cleaned':'no supported background component');
+}
+
 function runD13(src,w,h,opts={}){
  const t=Date.now();if(!Number.isInteger(w)||!Number.isInteger(h)||w<2||h<2||w*h>12000000||src.length!==w*h*4)throw Error('Размер вне диапазона 2 px – 12 MP');
  const manual=Array.isArray(opts.points)&&opts.points.length>=3;let result,route='automatic-classic',fallback='',groupContours=[];
@@ -899,6 +997,10 @@ function runD13(src,w,h,opts={}){
   try{result.metrics.crown=recoverPortraitCrown(src,w,h,result.pixels);}
   catch(e){result.metrics.crown={added:0,reason:String(e.message||e)};}
  }
+ if(opts.shoulderClean===true){
+  try{result.metrics.shoulderClean=shoulderBackdropCleanup(src,w,h,result.pixels,result.metrics.crown?.geometry);}
+  catch(e){result.metrics.shoulderClean={removed:0,reason:String(e.message||e)};}
+ }
  // D34: owner contour marks are applied LAST, after every automatic stage,
  // on every route. Automatic recovery still runs everywhere else; the marks
  // always win. kind=1 keeps native alpha+RGB, kind=-1 clears.
@@ -914,7 +1016,7 @@ const $=id=>document.getElementById(id),source=$('source'),overlay=$('overlay'),
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 function modeTo(m){mode=m;for(const k of ['automatic','outline','add','keep','remove'])$(k).setAttribute('aria-pressed',String(m===k));}for(const k of ['automatic','outline','add','keep','remove'])$(k).onclick=()=>{if(k==='automatic'){snapshot();points=[];contours=[];strokes=[];modeTo(k);dirty();draw();if(ready&&!worker)$('run').click();}else modeTo(k);};
 function snapshot(){history.push({points:points.map(p=>p.slice()),contours:contours.map(c=>c.map(p=>p.slice())),band:$('band').value,strokes:strokes.map(s=>({kind:s.kind,radius:s.radius,points:s.points.map(p=>p.slice())}))});if(history.length>30)history.shift();}
-function state(){ $('run').disabled=!ready||!!worker;$('undo').disabled=!!worker||!history.length;$('clear').disabled=!!worker||!ready;$('save').disabled=!finalPixels||!!worker;$('resolution').disabled=!!worker;$('scheme').disabled=!!worker;$('reset').disabled=!!worker;for(const k of ['automatic','outline','add','keep','remove','band','brush','cf','lock','group','hair','region','d20','auto'])$(k).disabled=!!worker;}
+function state(){ $('run').disabled=!ready||!!worker;$('undo').disabled=!!worker||!history.length;$('clear').disabled=!!worker||!ready;$('save').disabled=!finalPixels||!!worker;$('resolution').disabled=!!worker;$('scheme').disabled=!!worker;$('reset').disabled=!!worker;for(const k of ['automatic','outline','add','keep','remove','band','brush','cf','lock','group','hair','region','d20','shoulder-clean','auto'])$(k).disabled=!!worker;}
 function dirty(){finalPixels=null;state();}
 function draw(){const g=overlay.getContext('2d'),w=overlay.width,h=overlay.height;g.clearRect(0,0,w,h);function path(ps,color,width,close){if(!ps.length)return;g.beginPath();g.moveTo(ps[0][0]*w,ps[0][1]*h);for(let p of ps.slice(1))g.lineTo(p[0]*w,p[1]*h);if(close&&ps.length>2)g.closePath();g.strokeStyle=color;g.lineWidth=width;g.lineCap='round';g.lineJoin='round';g.stroke();if(ps.length===1){g.beginPath();g.arc(ps[0][0]*w,ps[0][1]*h,width/2,0,Math.PI*2);g.fillStyle=color;g.fill();}}
  for(const c of contours)path(c,'#43ee88',Math.max(3,Math.min(w,h)*.006),c!==active);path(points,'#43ee88',Math.max(3,Math.min(w,h)*.006),!active||mode!=='outline');for(const s of strokes)path(s.points,s.kind===1?'#43ee88aa':'#ff5555aa',2*s.radius*Math.min(w,h),false);}
@@ -924,7 +1026,7 @@ overlay.onpointermove=e=>{if(!active||!overlay.hasPointerCapture(e.pointerId))re
 function end(e){if(!active)return;if(mode==='add'){if(active.length<3)contours.pop();else if(contours.length===1&&Number($('band').value)>3.5){$('band').value='3.5';$('band').oninput();}}active=null;draw();state();status.textContent=mode==='outline'&&points.length<3?'Обведите объект одной линией.':'Разметка готова.';if((mode!=='outline'||points.length>=3)&&$('auto').checked&&e.type==='pointerup')$('run').click();}
 overlay.onpointerup=end;overlay.onpointercancel=end;overlay.onlostpointercapture=end;
 $('undo').onclick=()=>{if(!history.length||worker)return;const s=history.pop();points=s.points;contours=s.contours;strokes=s.strokes;$('band').value=s.band;$('band').oninput();dirty();draw();state();if(ready&&$('auto').checked)$('run').click();};$('clear').onclick=()=>{if(worker)return;snapshot();points=[];contours=[];strokes=[];modeTo('automatic');dirty();draw();state();if(ready&&$('auto').checked)$('run').click();};
-$('band').oninput=()=>{$('bandval').value=Number($('band').value).toFixed(1).replace('.',',')+'%';dirty();};$('brush').oninput=()=>{$('brushval').value=Number($('brush').value).toFixed(2).replace('.',',')+'%';};$('d20').onchange=$('region').onchange=$('cf').onchange=$('lock').onchange=$('group').onchange=$('hair').onchange=()=>{dirty();if($('auto').checked&&ready)$('run').click();};
+$('band').oninput=()=>{$('bandval').value=Number($('band').value).toFixed(1).replace('.',',')+'%';dirty();};$('brush').oninput=()=>{$('brushval').value=Number($('brush').value).toFixed(2).replace('.',',')+'%';};$('d20').onchange=$('shoulder-clean').onchange=$('region').onchange=$('cf').onchange=$('lock').onchange=$('group').onchange=$('hair').onchange=()=>{dirty();if($('auto').checked&&ready)$('run').click();};
 let g3CurrentFile=null,g3SourceWidth=0,g3SourceHeight=0;
 async function g3Metadata(file){
  const url=URL.createObjectURL(file);
@@ -960,12 +1062,12 @@ async function g3Load(file){
 }
 $('photo').onchange=()=>g3Load($('photo').files[0]);
 $('resolution').onchange=()=>{if(g3CurrentFile)g3Load(g3CurrentFile);};
-const workerScript=[d9,autoContours,d12,flatBackdrop,chromaticCleanup,textureCleanup,regionRefine,d20Fusion,humanGeometry22,recoverPortraitCrown,runD13].map(fn=>fn.toString()).join("\n")+"\nself.onmessage=({data})=>{try{const r=runD13(new Uint8ClampedArray(data.buffer),data.w,data.h,data.opts);self.postMessage(r,[r.pixels.buffer]);}catch(e){self.postMessage({error:e.message});}}";
-$('run').onclick=()=>{if(!ready||worker)return;const token=++rev,w=source.width,h=source.height,input=source.getContext('2d').getImageData(0,0,w,h).data;finalPixels=null;status.dataset.state='running';status.textContent='Уточнение формы и прозрачности…';const url=URL.createObjectURL(new Blob([workerScript],{type:'text/javascript'}));function finish(error,data){if(token!==rev)return;worker?.terminate();worker=null;$('stop').disabled=true;if(error){status.dataset.state='error';status.textContent='Ошибка: '+error;state();return;}target.width=w;target.height=h;finalPixels=data.pixels;target.getContext('2d').putImageData(new ImageData(finalPixels,w,h),0,0);window.algorithmicV2Metrics=data.metrics;status.dataset.state='done';status.textContent=`Готово · ${data.metrics.route==='manual-contour'?'ручной режим':data.metrics.route==='automatic-group'?'авто: группа':data.metrics.route==='automatic-uniform'?'авто: однородный фон':data.metrics.route==='existing-alpha'?'исходная прозрачность':'авто'} · ${data.metrics.ms} мс · ${data.metrics.cf.applied?'CF применён':('CF: '+data.metrics.cf.reason)} · ${data.metrics.ml.applied?'цвет уточнён':'RGB Lock'}${data.metrics.d20?(data.metrics.d20.selected==='D18'?' · исходная маска сохранена':' · уточнено '+data.metrics.d20.changed+' px'):''}`;if(data.metrics.d22?.changed)status.textContent+=' · анатомия: '+data.metrics.d22.changed+' px';if(data.metrics.crown)status.textContent+=data.metrics.crown.added?' · макушка +'+data.metrics.crown.added+' px':' · макушка: '+data.metrics.crown.reason;if(data.metrics.fallback)status.textContent+=' · резервная схема Classic';state();}try{worker=new Worker(url);state();$('stop').disabled=false;worker.onmessage=({data})=>finish(data.error,data);worker.onerror=e=>finish(e.message||'Ошибка Worker');worker.postMessage({buffer:input.buffer,w,h,opts:{scheme:$('scheme').value,points,contours,strokes,band:Number($('band').value)/100,rgbLock:$('lock').checked,closedForm:$('cf').checked,group:$('group').checked,region:$('region').checked,d20:$('d20').checked,hair:$('hair').checked}},[input.buffer]);}catch(e){finish(e.message);}finally{URL.revokeObjectURL(url);}};
+const workerScript=[d9,autoContours,d12,flatBackdrop,chromaticCleanup,textureCleanup,regionRefine,d20Fusion,humanGeometry22,recoverPortraitCrown,shoulderBackdropCleanup,runD13].map(fn=>fn.toString()).join("\n")+"\nself.onmessage=({data})=>{try{const r=runD13(new Uint8ClampedArray(data.buffer),data.w,data.h,data.opts);self.postMessage(r,[r.pixels.buffer]);}catch(e){self.postMessage({error:e.message});}}";
+$('run').onclick=()=>{if(!ready||worker)return;const token=++rev,w=source.width,h=source.height,input=source.getContext('2d').getImageData(0,0,w,h).data;finalPixels=null;status.dataset.state='running';status.textContent='Уточнение формы и прозрачности…';const url=URL.createObjectURL(new Blob([workerScript],{type:'text/javascript'}));function finish(error,data){if(token!==rev)return;worker?.terminate();worker=null;$('stop').disabled=true;if(error){status.dataset.state='error';status.textContent='Ошибка: '+error;state();return;}target.width=w;target.height=h;finalPixels=data.pixels;target.getContext('2d').putImageData(new ImageData(finalPixels,w,h),0,0);window.algorithmicV2Metrics=data.metrics;status.dataset.state='done';status.textContent=`Готово · ${data.metrics.route==='manual-contour'?'ручной режим':data.metrics.route==='automatic-group'?'авто: группа':data.metrics.route==='automatic-uniform'?'авто: однородный фон':data.metrics.route==='existing-alpha'?'исходная прозрачность':'авто'} · ${data.metrics.ms} мс · ${data.metrics.cf.applied?'CF применён':('CF: '+data.metrics.cf.reason)} · ${data.metrics.ml.applied?'цвет уточнён':'RGB Lock'}${data.metrics.d20?(data.metrics.d20.selected==='D18'?' · исходная маска сохранена':' · уточнено '+data.metrics.d20.changed+' px'):''}`;if(data.metrics.d22?.changed)status.textContent+=' · анатомия: '+data.metrics.d22.changed+' px';if(data.metrics.crown)status.textContent+=data.metrics.crown.added?' · макушка +'+data.metrics.crown.added+' px':' · макушка: '+data.metrics.crown.reason;if(data.metrics.shoulderClean)status.textContent+=data.metrics.shoulderClean.removed?' · фон плеча −'+data.metrics.shoulderClean.removed+' px':' · плечи: '+data.metrics.shoulderClean.reason;if(data.metrics.fallback)status.textContent+=' · резервная схема Classic';state();}try{worker=new Worker(url);state();$('stop').disabled=false;worker.onmessage=({data})=>finish(data.error,data);worker.onerror=e=>finish(e.message||'Ошибка Worker');worker.postMessage({buffer:input.buffer,w,h,opts:{scheme:$('scheme').value,points,contours,strokes,band:Number($('band').value)/100,rgbLock:$('lock').checked,closedForm:$('cf').checked,group:$('group').checked,region:$('region').checked,shoulderClean:$('shoulder-clean').checked,d20:$('d20').checked,hair:$('hair').checked}},[input.buffer]);}catch(e){finish(e.message);}finally{URL.revokeObjectURL(url);}};
 $('stop').onclick=()=>{++rev;worker?.terminate();worker=null;$('stop').disabled=true;status.dataset.state='stopped';status.textContent='Остановлено';state();};
 $('save').onclick=()=>{if(!finalPixels)return;target.toBlob(blob=>{if(!blob)return;const a=document.createElement('a'),url=URL.createObjectURL(blob);a.href=url;a.download=fileName+'-algorithmic-v2.png';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);},'image/png');};state();
 
 $('scheme').onchange=()=>{dirty();if(ready&&!worker)$('run').click();};
-$('reset').onclick=()=>{if(worker)return;$('scheme').value='smart';$('resolution').value='4';$('d20').checked=$('cf').checked=$('lock').checked=$('hair').checked=$('auto').checked=true;$('region').checked=$('group').checked=false;$('band').value='6.5';$('brush').value='1';$('band').oninput();$('brush').oninput();if(g3CurrentFile)g3Load(g3CurrentFile);else{points=[];contours=[];strokes=[];history=[];modeTo('automatic');dirty();draw();state();}};
+$('reset').onclick=()=>{if(worker)return;$('scheme').value='smart';$('resolution').value='4';$('d20').checked=$('cf').checked=$('lock').checked=$('hair').checked=$('auto').checked=true;$('region').checked=$('group').checked=$('shoulder-clean').checked=false;$('band').value='6.5';$('brush').value='1';$('band').oninput();$('brush').oninput();if(g3CurrentFile)g3Load(g3CurrentFile);else{points=[];contours=[];strokes=[];history=[];modeTo('automatic');dirty();draw();state();}};
 
 </script></body></html>

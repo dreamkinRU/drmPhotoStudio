@@ -15,6 +15,7 @@ const files = [
   'segmentation/fusion.js',
   'anatomy/geometry.js',
   'anatomy/crown.js',
+  'anatomy/shoulders.js',
   'pipeline/run.js',
   'editor/app.js',
 ];

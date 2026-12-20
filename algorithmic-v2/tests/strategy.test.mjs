@@ -11,6 +11,7 @@ test('manual scheme selector runs standalone classic, uniform and group routes',
   d12:src=>fake(src,'manual-contour'),chromaticCleanup:()=>0,textureCleanup:()=>({changed:0}),
   regionRefine:()=>({changed:0}),d20Fusion:()=>{throw Error('disabled')},humanGeometry22:()=>{throw Error('disabled')},
   recoverPortraitCrown:()=>({added:16,reason:'restored'}),
+  shoulderBackdropCleanup:()=>({removed:4,reason:'cleaned'}),
  };
  const runner=runInNewContext(source+'\nrunD13',context);
  const image=new Uint8ClampedArray(4*4*4);for(let i=3;i<image.length;i+=4)image[i]=255;
@@ -18,6 +19,8 @@ test('manual scheme selector runs standalone classic, uniform and group routes',
   const result=runner(image,4,4,{scheme,d20:false,region:false,strokes:[]});
   assert.equal(result.metrics.route,route,scheme);assert.equal(result.metrics.scheme,scheme);
  }
+ const cleaned=runner(image,4,4,{scheme:'portrait',shoulderClean:true,d20:false,region:false,strokes:[]});
+ assert.equal(cleaned.metrics.shoulderClean.removed,4);
  assert.ok(called.includes('automatic-classic'));assert.ok(called.includes('manual-contour'));
 });
 test('single-file build includes the manual scheme selector',()=>{

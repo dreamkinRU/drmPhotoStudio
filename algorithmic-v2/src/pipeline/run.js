@@ -20,6 +20,10 @@ function runD13(src,w,h,opts={}){
   try{result.metrics.crown=recoverPortraitCrown(src,w,h,result.pixels);}
   catch(e){result.metrics.crown={added:0,reason:String(e.message||e)};}
  }
+ if(opts.shoulderClean===true){
+  try{result.metrics.shoulderClean=shoulderBackdropCleanup(src,w,h,result.pixels,result.metrics.crown?.geometry);}
+  catch(e){result.metrics.shoulderClean={removed:0,reason:String(e.message||e)};}
+ }
  // D34: owner contour marks are applied LAST, after every automatic stage,
  // on every route. Automatic recovery still runs everywhere else; the marks
  // always win. kind=1 keeps native alpha+RGB, kind=-1 clears.
