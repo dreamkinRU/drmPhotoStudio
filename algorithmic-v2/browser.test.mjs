@@ -80,6 +80,8 @@ async function runCase(name, input, options = {}) {
   });
   try {
     await page.goto(pageUrl);
+    assert.equal(await page.locator('#scheme option').count(), 4, 'Four selectable processing schemes required');
+    if (options.scheme) await page.locator('#scheme').selectOption(options.scheme);
     assert.equal(await page.title(), 'drmPhotoStudio Algorithmic v2');
     assert.equal(await page.locator('#resolution').inputValue(), '4');
     assert.equal(await page.locator('#resolution option').count(), 5);
@@ -153,6 +155,7 @@ async function runCase(name, input, options = {}) {
     }, zones);
     assert.equal(result.state, 'done', result.status);
     assert.equal(result.metrics.engine, 'Algorithmic v2');
+    assert.equal(result.metrics.scheme, options.scheme || 'smart', 'Selected algorithm scheme must reach the worker');
     assert.ok(result.w > 1 && result.h > 1);
     const canvasBytes = Buffer.from(result.png.split(',')[1], 'base64');
     const canvasSha256 = digest(canvasBytes);
@@ -178,21 +181,27 @@ async function runCase(name, input, options = {}) {
         result: rect('.views > .pane:last-child'),
         controls: rect('aside'),
         original: rect('.views > .pane:first-child'),
+        preview: rect('.views > .pane:last-child .stage'),
+        originalCanvas: rect('#source'),
+        footer: rect('footer'),
         scrollWidth: document.documentElement.scrollWidth,
         innerWidth: window.innerWidth,
       };
     });
+    assert.ok(Math.abs(layout.preview.width - layout.preview.height) < 2, 'Result preview must remain square');
+    assert.equal(layout.scrollWidth, layout.innerWidth, 'Layout must not overflow horizontally');
     if (options.mobile) {
-      assert.ok(layout.result.top < layout.controls.top, 'Mobile result must appear before controls');
-      assert.ok(layout.controls.top < layout.original.top, 'Mobile original must appear after controls');
-      assert.equal(layout.scrollWidth, 390, 'Mobile layout must not overflow horizontally');
+      assert.ok(layout.result.top < layout.original.top, 'Mobile result must appear before original');
+      assert.ok(layout.original.bottom <= layout.controls.top + 2, 'Mobile controls must follow both photo cards');
       assert.ok(layout.result.width >= 360, `Mobile result is not full-width: ${layout.result.width}`);
       assert.ok(layout.result.top >= 0 && layout.result.bottom <= 844, `Mobile result must fit the first viewport: ${JSON.stringify(layout.result)}`);
     } else {
       assert.ok(Math.abs(layout.result.top - layout.original.top) < 2, 'Desktop result and original must remain side-by-side');
       assert.ok(layout.result.left > layout.original.left, 'Desktop result must remain right of original');
-      assert.ok(layout.controls.left < layout.original.left, 'Desktop controls must remain left of views');
+      assert.ok(Math.abs(layout.result.width - layout.original.width) < 2, 'Photo cards must have equal width');
+      assert.ok(layout.controls.top >= Math.max(layout.result.bottom, layout.original.bottom) - 2, 'Variant 2 controls must appear below images');
     }
+    assert.ok(layout.footer.top >= layout.controls.bottom - 2, 'Metadata must remain in the footer');
     const row = {
       name,
       viewport: options.viewport || desktop,
@@ -249,12 +258,18 @@ try {
   assert.equal(resolution.w, expectedResolution.width);
   assert.equal(resolution.h, expectedResolution.height);
 
-  const circle = await runCase('synthetic-circle', await synthetic('synthetic-circle'));
+  const circleInput = await synthetic('synthetic-circle');
+  const circle = await runCase('synthetic-circle', circleInput);
   assert.equal(circle.w, 96);
   assert.equal(circle.h, 96);
   assert.equal(circle.metrics.route, 'automatic-uniform');
   assert.equal(circle.samples.topLeft, 0, 'Synthetic circle background must be transparent');
   assert.equal(circle.samples.center, 255, 'Synthetic circle foreground must be opaque');
+
+  for (const scheme of ['classic', 'uniform', 'group']) {
+    const selection = await runCase(`scheme-${scheme}-circle`, circleInput, {scheme});
+    assert.equal(selection.metrics.scheme, scheme, 'Explicit scheme must not be silently replaced');
+  }
 
   const uniform = await runCase('synthetic-uniform', await synthetic('synthetic-uniform'), {expectError: true});
   assert.equal(uniform.state, 'error');
@@ -268,7 +283,7 @@ try {
 
   assert.deepEqual(report.externalRequests, [], 'Algorithmic v2 attempted external HTTP requests');
   assert.deepEqual(report.pageErrors, [], 'Algorithmic v2 produced browser page errors');
-  assert.equal(report.cases.length, 6);
+  assert.equal(report.cases.length, 9);
   console.log('=== ALGORITHMIC V2 OFFLINE TESTS DONE ===');
 } finally {
   await fs.writeFile(path.join(out, 'report.json'), JSON.stringify(report, null, 2));

@@ -33,7 +33,7 @@ async function g3Decode(file,size){
 async function g3Load(file){
  const token=++rev;worker?.terminate();worker=null;ready=false;active=null;points=[];contours=[];strokes=[];history=[];finalPixels=null;
  source.width=overlay.width=target.width=1;source.height=overlay.height=target.height=1;modeTo('automatic');state();$('stop').disabled=true;g3CurrentFile=file||null;
- if(!file){g3SourceWidth=g3SourceHeight=0;status.dataset.state='idle';status.textContent='Выберите фото (0,5–8 МП).';return;}
+ if(!file){g3SourceWidth=g3SourceHeight=0;$('image-meta').textContent='Нет фотографии';status.dataset.state='idle';status.textContent='Выберите фото (0,5–8 МП).';return;}
  status.dataset.state='loading';status.textContent='Чтение размеров и проверка бюджета…';
  try{
   const meta=await g3Metadata(file);if(token!==rev)return;
@@ -43,7 +43,7 @@ async function g3Load(file){
   if(!plan.fits)throw Error(`Расчётный пик ${Math.ceil(plan.peakBytes/1e6)} МБ превышает 500 МБ. Выберите меньшее разрешение.`);
   const bitmap=await g3Decode(file,size);
   try{if(token!==rev)return;source.width=overlay.width=size.width;source.height=overlay.height=size.height;source.getContext('2d',{willReadFrequently:true}).drawImage(bitmap,0,0,size.width,size.height);}finally{if(bitmap.close)bitmap.close();}
-  ready=true;fileName=file.name.replace(/\.[^.]+$/,'');status.dataset.state='idle';status.textContent=`${size.width} × ${size.height} · ${mp} МП · расчётный пик ${Math.ceil(plan.peakBytes/1e6)} МБ. Автоматическая обработка…`;state();draw();$('run').click();
+  ready=true;fileName=file.name.replace(/\.[^.]+$/,'');$('image-meta').textContent=`${fileName} · ${meta.width} × ${meta.height} · рабочий ${size.width} × ${size.height}`;status.dataset.state='idle';status.textContent=`${size.width} × ${size.height} · ${mp} МП · расчётный пик ${Math.ceil(plan.peakBytes/1e6)} МБ. Автоматическая обработка…`;state();draw();$('run').click();
  }catch(e){if(token===rev){ready=false;status.dataset.state='error';status.textContent='Ошибка: '+e.message;state();}}
 }
 $('photo').onchange=()=>g3Load($('photo').files[0]);
