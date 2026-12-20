@@ -1246,5 +1246,4 @@ $('save').onclick=()=>{if(!finalPixels)return;target.toBlob(blob=>{if(!blob)retu
 $('scheme').onchange=()=>{dirty();if(ready&&!worker)$('run').click();};
 $('reset').onclick=()=>{if(worker)return;$('scheme').value='smart';$('resolution').value='4';$('d20').checked=$('cf').checked=$('lock').checked=$('hair').checked=$('auto').checked=true;$('region').checked=$('group').checked=$('shoulder-clean').checked=false;$('band').value='6.5';$('brush').value='1';$('band').oninput();$('brush').oninput();if(g3CurrentFile)g3Load(g3CurrentFile);else{points=[];contours=[];strokes=[];history=[];modeTo('automatic');dirty();draw();state();}};
 
-
 </script></body></html>
