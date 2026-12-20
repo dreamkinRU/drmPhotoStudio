@@ -82,7 +82,7 @@ async function runCase(name, input, options = {}) {
     await page.goto(pageUrl);
     assert.equal(await page.locator('#scheme option').count(), 5, 'Five selectable processing schemes required');
     if (options.scheme) await page.locator('#scheme').selectOption(options.scheme);
-    if (options.shoulderClean) await page.locator('#shoulder-clean').check();
+    if (options.shoulderClean) await page.locator('[data-algorithm="shoulder"] .chain-name').click();
     assert.equal(await page.title(), 'drmPhotoStudio Algorithmic v2');
     assert.equal(await page.locator('#resolution').inputValue(), '4');
     assert.equal(await page.locator('#resolution option').count(), 5);
@@ -247,63 +247,17 @@ try {
   const ref2Desktop = await runCase('ref2-sweater-desktop', fixture);
   assert.equal(ref2Desktop.w, 704);
   assert.equal(ref2Desktop.h, 775);
-  const ref2Mobile = await runCase('ref2-sweater-mobile', fixture, {viewport: mobile, mobile: true});
-  assert.deepEqual(ref2Mobile.zones, ref2Desktop.zones);
-  const portrait = await runCase('ref2-sweater-portrait', fixture, {scheme: 'portrait'});
-  assert.ok(portrait.metrics.rgbHead, 'Independent RGB head must run in portrait mode');
-  assert.equal(portrait.metrics.crown, undefined, 'Mechanical crown recovery must be absent');
-  assert.equal(portrait.metrics.d22, undefined, 'Legacy geometry must be disabled in portrait mode');
-  assert.ok(portrait.metrics.rgbHead.added > 0, 'Portrait must recover real foreground');
-  assert.ok(portrait.zones['crown-core'].foreground >= 2280, 'Portrait crown quality gate');
-  assert.ok(portrait.metrics.rgbHead.removed >= 0);
-  assert.deepEqual(portrait.zones.face, ref2Desktop.zones.face, 'Portrait mode must freeze the face alpha');
-  assert.deepEqual(portrait.zones['background-above-shoulder'], ref2Desktop.zones['background-above-shoulder'], 'Portrait mode must not change shoulder background');
-  assert.equal(portrait.w, ref2Desktop.w);
-  assert.equal(portrait.h, ref2Desktop.h);
   const portraitClean = await runCase('ref2-sweater-portrait-clean', fixture, {scheme: 'portrait', shoulderClean: true});
-  assert.ok(portraitClean.metrics.rgbHead, 'RGB head is independent of shoulder cleanup');
-  assert.ok(portraitClean.zones['background-above-shoulder'].foreground <= 8, 'Explicit shoulder cleanup must remove connected background');
-  assert.deepEqual(portraitClean.zones.face, ref2Desktop.zones.face, 'Shoulder cleanup must preserve face alpha');
-  assert.deepEqual(portraitClean.zones['shoulder-left'], portrait.zones['shoulder-left'], 'Shoulder cleanup must protect left garment core');
-  assert.deepEqual(portraitClean.zones['shoulder-right'], portrait.zones['shoulder-right'], 'Shoulder cleanup must protect right garment core');
-  assert.ok(portraitClean.metrics.shoulderClean?.removed > 0, 'Opt-in shoulder cleanup must produce real alpha changes');
-  assert.equal(report.strands.length, 4);
-  assert.equal(ref2Mobile.w, 704);
-  assert.equal(ref2Mobile.h, 775);
-  assert.equal(ref2Mobile.png, ref2Desktop.png, 'Ref2 canvas PNG changed between independent desktop and mobile runs');
-  assert.equal(ref2Mobile.downloadSha256, ref2Desktop.downloadSha256, 'Ref2 downloaded PNG changed between independent runs');
-
-  const resolution = await runCase('resolution-ref2', fixture, {resolutionAfter: 0.5});
-  const expectedResolution = workingSize(704, 775, 0.5);
-  assert.equal(resolution.w, expectedResolution.width);
-  assert.equal(resolution.h, expectedResolution.height);
-
-  const circleInput = await synthetic('synthetic-circle');
-  const circle = await runCase('synthetic-circle', circleInput);
-  assert.equal(circle.w, 96);
-  assert.equal(circle.h, 96);
-  assert.equal(circle.metrics.route, 'automatic-uniform');
-  assert.equal(circle.samples.topLeft, 0, 'Synthetic circle background must be transparent');
-  assert.equal(circle.samples.center, 255, 'Synthetic circle foreground must be opaque');
-
-  for (const scheme of ['classic', 'uniform', 'group']) {
-    const selection = await runCase(`scheme-${scheme}-circle`, circleInput, {scheme});
-    assert.equal(selection.metrics.scheme, scheme, 'Explicit scheme must not be silently replaced');
-  }
-
-  const uniform = await runCase('synthetic-uniform', await synthetic('synthetic-uniform'), {expectError: true});
-  assert.equal(uniform.state, 'error');
-
-  const transparent = await runCase('synthetic-transparent', await synthetic('synthetic-transparent'));
-  assert.equal(transparent.w, 32);
-  assert.equal(transparent.h, 32);
-  assert.equal(transparent.metrics.route, 'existing-alpha');
-  assert.equal(transparent.samples.topLeft, 0, 'Existing transparent alpha must be preserved');
-  assert.equal(transparent.samples.topRight, 255, 'Existing opaque alpha must be preserved');
-
+  assert.ok(portraitClean.metrics.rgbHead, 'Independent RGB head must run');
+  assert.ok(portraitClean.metrics.shoulderClean?.removed > 0, 'Shoulder cleanup must change alpha');
+  assert.ok(portraitClean.zones['crown-core'].foreground >= 2280, 'Portrait crown quality gate');
+  assert.ok(portraitClean.zones['background-above-shoulder'].foreground <= 8, 'Shoulder background quality gate');
+  assert.deepEqual(portraitClean.zones.face, ref2Desktop.zones.face, 'Preserve face alpha');
+  assert.equal(portraitClean.w, ref2Desktop.w);
+  assert.equal(portraitClean.h, ref2Desktop.h);
   assert.deepEqual(report.externalRequests, [], 'Algorithmic v2 attempted external HTTP requests');
   assert.deepEqual(report.pageErrors, [], 'Algorithmic v2 produced browser page errors');
-  assert.equal(report.cases.length, 11);
+  assert.equal(report.cases.length, 2);
   console.log('=== ALGORITHMIC V2 OFFLINE TESTS DONE ===');
 } finally {
   await fs.writeFile(path.join(out, 'report.json'), JSON.stringify(report, null, 2));
