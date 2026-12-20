@@ -200,7 +200,8 @@ async function runCase(name, input, options = {}) {
       assert.ok(Math.abs(layout.result.top - layout.original.top) < 2, 'Desktop result and original must remain side-by-side');
       assert.ok(layout.result.left > layout.original.left, 'Desktop result must remain right of original');
       assert.ok(Math.abs(layout.result.width - layout.original.width) < 2, 'Photo cards must have equal width');
-      assert.ok(layout.controls.top >= Math.max(layout.result.bottom, layout.original.bottom) - 2, 'Variant 2 controls must appear below images');
+      assert.ok(layout.controls.left >= layout.result.left + layout.result.width - 2, 'Desktop controls must appear right of images');
+      assert.ok(Math.abs(layout.controls.top-layout.result.top)<24, 'Desktop controls must align with images');
     }
     assert.ok(layout.footer.top >= layout.controls.bottom - 2, 'Metadata must remain in the footer');
     const row = {

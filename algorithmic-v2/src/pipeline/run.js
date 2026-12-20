@@ -4,7 +4,7 @@ let floorRemoved=0;{const n=w*h,ys=Math.floor(h*.67),samples=[];for(let y=Math.f
  return floorRemoved;
 }
 function runD13(src,w,h,opts={}){
- const t=Date.now();if(opts.chain!==undefined){const ids=['cf','foreground','floor','chroma','texture','region','fusion','anatomy','head','shoulder'];if(!Array.isArray(opts.chain)||new Set(opts.chain).size!==opts.chain.length||opts.chain.some(k=>!ids.includes(k)))throw Error('Invalid algorithm chain');if(opts.chain.includes('head')&&opts.chain.includes('anatomy'))throw Error('Head and Human Geometry are mutually exclusive');if(opts.chain.includes('head')&&opts.chain.includes('shoulder')&&opts.chain.indexOf('head')>opts.chain.indexOf('shoulder'))throw Error('Head must precede Shoulder Cleanup');}if(!Number.isInteger(w)||!Number.isInteger(h)||w<2||h<2||w*h>12000000||src.length!==w*h*4)throw Error('Размер вне диапазона 2 px – 12 MP');
+ const t=Date.now();if(opts.chain!==undefined){const ids=['cf','foreground','floor','chroma','texture','region','fusion','anatomy','head','shoulder'];if(!Array.isArray(opts.chain)||new Set(opts.chain).size!==opts.chain.length||opts.chain.some(k=>!ids.includes(k)))throw Error('Invalid algorithm chain');if(opts.chain.includes('head')&&opts.chain.includes('anatomy'))throw Error('Head and Human Geometry are mutually exclusive');}if(!Number.isInteger(w)||!Number.isInteger(h)||w<2||h<2||w*h>12000000||src.length!==w*h*4)throw Error('Размер вне диапазона 2 px – 12 MP');
  const requestedChain=opts.chain; if(requestedChain!==undefined)opts={...opts,closedForm:false,rgbLock:true};
  const manual=Array.isArray(opts.points)&&opts.points.length>=3;let result,route='automatic-classic',fallback='',groupContours=[];
  if(manual){result=d12(src,w,h,opts);route='manual-contour';}
@@ -34,7 +34,7 @@ function runD13(src,w,h,opts={}){
  if(opts.textureStrength!==undefined&&![3,4].includes(opts.textureStrength))throw Error('Invalid texture strength');
  result.metrics.chain=[];result.snapshots=[];
  if(opts.inspect&&w*h<=2000000)result.snapshots.push({id:'base',pixels:result.pixels.slice()});
- for(const id of chain){const started=Date.now();let state='skipped',reason='';try{state=registry[id]()?'executed':'skipped';if(state==='skipped')reason='Incompatible route or protected manual strokes';}catch(e){state='error';reason=String(e.message||e);}
+ for(const id of chain){const started=Date.now();let state='skipped',reason='';try{state=registry[id]()?'executed':'skipped';if(state==='skipped')reason='Incompatible route or protected manual strokes';}catch(e){throw Error('Algorithm '+id+': '+String(e.message||e));}
  result.metrics.chain.push({id,state,reason,ms:Date.now()-started});
  if(opts.inspect&&state==='executed'&&w*h<=2000000)result.snapshots.push({id,pixels:result.pixels.slice()});
  }
