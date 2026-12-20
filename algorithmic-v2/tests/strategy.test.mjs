@@ -10,7 +10,7 @@ test('manual scheme selector runs standalone classic, uniform and group routes',
   autoContours:()=>[[[0,0],[1,0],[1,1]],[[0,0],[1,0],[1,1]]],
   d12:src=>fake(src,'manual-contour'),chromaticCleanup:()=>0,textureCleanup:()=>({changed:0}),
   regionRefine:()=>({changed:0}),d20Fusion:()=>{throw Error('disabled')},humanGeometry22:()=>{throw Error('disabled')},
-  recoverPortraitCrown:()=>({added:16,reason:'restored'}),
+  independentRGBHead:()=>({added:0,removed:0,reason:'test stub'}),
   shoulderBackdropCleanup:()=>({removed:4,reason:'cleaned'}),
  };
  const runner=runInNewContext(source+'\nrunD13',context);
@@ -20,6 +20,9 @@ test('manual scheme selector runs standalone classic, uniform and group routes',
   assert.equal(result.metrics.route,route,scheme);assert.equal(result.metrics.scheme,scheme);
  }
  const cleaned=runner(image,4,4,{scheme:'portrait',shoulderClean:true,d20:false,region:false,strokes:[]});
+ assert.ok(cleaned.metrics.rgbHead);
+ assert.equal(cleaned.metrics.d22,undefined);
+ assert.equal(cleaned.metrics.crown,undefined);
  assert.equal(cleaned.metrics.shoulderClean.removed,4);
  assert.ok(called.includes('automatic-classic'));assert.ok(called.includes('manual-contour'));
 });

@@ -15,13 +15,13 @@ function runD13(src,w,h,opts={}){
  if(route==='automatic-group'&&!(opts.strokes?.length))result.metrics.texture=textureCleanup(src,w,h,result.pixels,groupContours,opts.d20===false?3:4);
  if(route==='automatic-group'&&opts.region===true&&!(opts.strokes?.length)){try{result.metrics.region=regionRefine(src,w,h,result.pixels,groupContours);}catch(e){result.metrics.region={changed:0,reason:String(e.message||e)};}}
  if(route==='automatic-classic'&&opts.d20!==false){try{const d20=d20Fusion(src,w,h,result.pixels,opts);result.pixels=d20.pixels;result.metrics.d20=d20.metrics;}catch(e){result.metrics.d20={selected:'D18',reason:String(e.message||e),changed:0};}}
- if(route==='automatic-classic'&&opts.d20!==false){try{result.metrics.d22=humanGeometry22(src,w,h,result.pixels);}catch(e){result.metrics.d22={changed:0,reason:String(e.message||e)};}}
+ if(route==='automatic-classic'&&opts.scheme!=='portrait'&&opts.d20!==false){try{result.metrics.d22=humanGeometry22(src,w,h,result.pixels);}catch(e){result.metrics.d22={changed:0,reason:String(e.message||e)};}}
  if(opts.scheme==='portrait'&&route==='automatic-classic'){
-  try{result.metrics.crown=recoverPortraitCrown(src,w,h,result.pixels);}
-  catch(e){result.metrics.crown={added:0,reason:String(e.message||e)};}
+  try{result.metrics.rgbHead=independentRGBHead(src,w,h,result.pixels);}
+  catch(e){result.metrics.rgbHead={added:0,removed:0,reason:String(e.message||e)};}
  }
  if(opts.shoulderClean===true){
-  try{result.metrics.shoulderClean=shoulderBackdropCleanup(src,w,h,result.pixels,result.metrics.crown?.geometry);}
+  try{result.metrics.shoulderClean=shoulderBackdropCleanup(src,w,h,result.pixels,undefined);}
   catch(e){result.metrics.shoulderClean={removed:0,reason:String(e.message||e)};}
  }
  // D34: owner contour marks are applied LAST, after every automatic stage,
