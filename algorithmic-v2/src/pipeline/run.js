@@ -21,7 +21,7 @@ function runD13(src,w,h,opts={}){
   catch(e){result.metrics.rgbHead={added:0,removed:0,reason:String(e.message||e)};}
  }
  if(opts.shoulderClean===true){
-  try{result.metrics.shoulderClean=shoulderBackdropCleanup(src,w,h,result.pixels,undefined);}
+  try{result.metrics.shoulderClean=shoulderBackdropCleanup(src,w,h,result.pixels,result.metrics.rgbHead?.geometry);}
   catch(e){result.metrics.shoulderClean={removed:0,reason:String(e.message||e)};}
  }
  // D34: owner contour marks are applied LAST, after every automatic stage,
