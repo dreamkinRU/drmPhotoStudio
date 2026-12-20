@@ -1,0 +1,51 @@
+name: Premium Offline
+on:
+  push:
+    paths: ['docs/algorithmic/**', 'premium/**', '.github/workflows/premium.yml', 'tests/algorithmic-v2.test.mjs', 'tests/release-lessons.test.mjs', 'tests/stable-release.test.mjs', 'docs/release-lessons.md', 'AGENTS.md', 'index.html', 'README.md', 'docs/RELEASE_V052.md', '.github/workflows/pages.yml', '.github/workflows/inference.yml', '.github/workflows/release-v052.yml']
+  pull_request:
+    branches: [main, 'alg/integration']
+    paths: ['docs/algorithmic/**', 'premium/**', '.github/workflows/premium.yml', 'tests/algorithmic-v2.test.mjs', 'tests/release-lessons.test.mjs', 'tests/stable-release.test.mjs', 'docs/release-lessons.md', 'AGENTS.md', 'index.html', 'README.md', 'docs/RELEASE_V052.md', '.github/workflows/pages.yml', '.github/workflows/inference.yml', '.github/workflows/release-v052.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  static:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node premium/build/build.mjs --check
+      - run: node --test premium/tests/*.test.mjs
+  browser:
+    needs: static
+    runs-on: windows-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/AppData/Local/npm-cache
+            ~/AppData/Local/ms-playwright
+          key: offline-playwright-${{ runner.os }}-${{ runner.arch }}-1.55.0
+      - run: |
+          npm install --no-save --prefer-offline playwright@1.55.0
+          npx playwright install chromium
+      - run: node premium/browser.test.mjs
+        timeout-minutes: 4
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: premium-evidence
+          path: premium-evidence
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: premium-standalone
+          path: premium/index.html

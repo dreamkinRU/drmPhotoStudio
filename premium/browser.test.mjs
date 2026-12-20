@@ -11,9 +11,9 @@ import {evidenceIdentity} from './identity.mjs';
 import {workingSize} from './src/runtime/planning.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const pageUrl = pathToFileURL(path.join(root, 'algorithmic-v2/index.html')).href;
-const fixture = path.join(root, 'algorithmic-v2/fixtures/ref2-sweater/original.png');
-const out = process.env.ALGORITHMIC_V2_EVIDENCE_DIR ? path.resolve(process.env.ALGORITHMIC_V2_EVIDENCE_DIR) : path.join(root, 'algorithmic-v2-evidence');
+const pageUrl = pathToFileURL(path.join(root, 'premium/index.html')).href;
+const fixture = path.join(root, 'premium/fixtures/ref2-sweater/original.png');
+const out = process.env.ALGORITHMIC_V2_EVIDENCE_DIR ? path.resolve(process.env.ALGORITHMIC_V2_EVIDENCE_DIR) : path.join(root, 'premium-evidence');
 const desktop = {width: 1360, height: 960};
 
 const ref2Zones = {
@@ -25,7 +25,7 @@ const digest = bytes => createHash('sha256').update(bytes).digest('hex');
 const event = process.env.GITHUB_EVENT_PATH ? JSON.parse(await fs.readFile(process.env.GITHUB_EVENT_PATH, 'utf8')) : {};
 const report = {
   ...evidenceIdentity(process.env, event),
-  sourceSha256: digest(await fs.readFile(path.join(root, 'algorithmic-v2/index.html'))),
+  sourceSha256: digest(await fs.readFile(path.join(root, 'premium/index.html'))),
   fixtureSha256: digest(await fs.readFile(fixture)),
   checkoutSha: process.env.GITHUB_SHA || 'local',
   cases: [],
@@ -80,6 +80,9 @@ async function runCase(name, input, options = {}) {
   });
   try {
     await page.goto(pageUrl);
+    assert.ok(await page.locator('#run svg').count(), 'Embedded run icon required');
+    assert.equal(await page.locator('script[src]').count(), 0);
+    assert.equal(await page.locator('#run-secondary').isDisabled(), await page.locator('#run').isDisabled());
     assert.equal(await page.locator('#scheme option').count(), 5, 'Five selectable processing schemes required');
     if (options.scheme) await page.locator('#scheme').selectOption(options.scheme);
     if (options.shoulderClean) await page.locator('[data-algorithm="shoulder"] .chain-name').click();
@@ -135,7 +138,7 @@ async function runCase(name, input, options = {}) {
       report.desktopInteraction.queue=queue;
       await page.locator('#chain-reset').click();
       assert.deepEqual(await activeOrder(),report.desktopInteraction.original);
-      await page.locator('#run').click();
+      await page.locator('#run-secondary').click();
       await page.waitForFunction(()=>document.querySelector('#status').dataset.state==='done',null,{timeout:120000});
     }
     if (options.resolutionAfter) {
@@ -293,7 +296,7 @@ try {
   console.log('=== ALGORITHMIC V2 OFFLINE TESTS DONE ===');
 } finally {
   await fs.writeFile(path.join(out, 'report.json'), JSON.stringify(report, null, 2));
-  await fs.writeFile(path.join(out, 'source-sha256.txt'), `${report.sourceSha256}  algorithmic-v2/index.html\n${report.fixtureSha256}  algorithmic-v2/fixtures/ref2-sweater/original.png\n`);
+  await fs.writeFile(path.join(out, 'source-sha256.txt'), `${report.sourceSha256}  premium/index.html\n${report.fixtureSha256}  premium/fixtures/ref2-sweater/original.png\n`);
   await fs.writeFile(path.join(out, 'head-sha.txt'), `${report.headSha}\n`);
   await browser.close();
 }

@@ -3,7 +3,7 @@ import {Script} from 'node:vm';
 
 const flags = process.argv.slice(2);
 if (flags.length > 1 || (flags.length && flags[0] !== '--check')) {
-  throw new Error('Usage: node algorithmic-v2/build/build.mjs [--check]');
+  throw new Error('Usage: node premium/build/build.mjs [--check]');
 }
 
 // Keep classic script scope: the existing worker serializes functions with toString().
@@ -31,7 +31,7 @@ const html = Buffer.from(parts[0] + js + parts[1]);
 const target = new URL('../index.html', import.meta.url);
 if (flags[0] === '--check') {
   if (!html.equals(readFileSync(target))) {
-    throw new Error('Stale index.html. Run node algorithmic-v2/build/build.mjs');
+    throw new Error('Stale index.html. Run node premium/build/build.mjs');
   }
 } else {
   writeFileSync(target, html);
