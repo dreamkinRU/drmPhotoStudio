@@ -95,7 +95,7 @@ function shoulderBackdropCleanup(src,w,h,out,headReference){
    const distance=(r,g,b,c)=>Math.hypot(r-c[0],g-c[1],b-c[2]);
    for(let x=edge;side<0?x<inner:x>inner;x-=side){
     const p=(y*w+x)*4,r=src[p],g=src[p+1],b=src[p+2],bDist=distance(r,g,b,bc),fDist=distance(r,g,b,fc);
-    if(bDist>52||bDist+18>fDist||(r+g+b)/3>fLum*.77)break;
+    if(bDist+18>fDist||(r+g+b)/3>fLum*.77)break;
     if(out[p+3]){out[p+3]=0;info.removed++;sleeveRemoved++;}
    }
   }

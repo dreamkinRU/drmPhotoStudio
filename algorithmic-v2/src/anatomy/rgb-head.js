@@ -148,5 +148,20 @@ function independentRGBHead(src,w,h,out){
   }
  }
  info.bridgeAdded=bridged;
+ // Remove only backdrop-supported boundary pixels outside the protected central face.
+ const trim=new Uint8Array(N);
+ for(let y=1;y<H-1;y++)for(let x=1;x<W-1;x++){
+  const i=y*W+x,X=x+x0,Y=y+y0,p=(Y*w+X)*4;
+  if(Y>=top || Math.abs(X-cx)<fw*.32 || score[i]>-8 || seen[i] || !out[p+3])continue;
+  let exterior=0;for(const j of [i-1,i+1,i-W,i+W]){
+   const q=((y0+Math.floor(j/W))*w+x0+j%W)*4;
+   if(out[q+3]<32)exterior++;
+  }
+  if(exterior)trim[i]=1;
+ }
+ for(let i=0;i<N;i++)if(trim[i]){
+  const p=((y0+Math.floor(i/W))*w+x0+i%W)*4+3;
+  out[p]=Math.round(out[p]*.25);info.removed++;
+ }
  return done(info.added?'RGB-connected original hair restored':'no validated RGB change');
 }
