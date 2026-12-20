@@ -221,7 +221,8 @@ export async function runG4Ab({evidenceDir = null, patch = g4Patch, label = 'exp
     throw new Error('Unexpected fixture SHA-256: ' + fixtureSha256);
   }
   const {width, height, rgba} = await g4DecodePng(fixture);
-  const options = {hair: true, closedForm: true, rgbLock: true, d20: true};
+  // Keep the historical G4 A/B experiment isolated from newer automatic head stages.
+  const options = {scheme: 'classic', hair: true, closedForm: true, rgbLock: true, d20: true};
   const runs = {};
   for (const [runLabel, activePatch] of [['baseline', null], [label, patch]]) {
     const context = await g4LoadEngine(activePatch);
