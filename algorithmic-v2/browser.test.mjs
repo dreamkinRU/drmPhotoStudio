@@ -263,6 +263,8 @@ try {
   assert.ok(portraitClean.metrics.rgbHead, 'RGB head is independent of shoulder cleanup');
   assert.ok(portraitClean.zones['background-above-shoulder'].foreground <= 8, 'Explicit shoulder cleanup must remove connected background');
   assert.deepEqual(portraitClean.zones.face, ref2Desktop.zones.face, 'Shoulder cleanup must preserve face alpha');
+  assert.deepEqual(portraitClean.zones['shoulder-left'], portrait.zones['shoulder-left'], 'Shoulder cleanup must protect left garment core');
+  assert.deepEqual(portraitClean.zones['shoulder-right'], portrait.zones['shoulder-right'], 'Shoulder cleanup must protect right garment core');
   assert.ok(portraitClean.metrics.shoulderClean?.removed > 0, 'Opt-in shoulder cleanup must produce real alpha changes');
   assert.equal(report.strands.length, 4);
   assert.equal(ref2Mobile.w, 704);
