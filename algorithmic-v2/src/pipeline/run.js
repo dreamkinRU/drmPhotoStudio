@@ -4,7 +4,8 @@ let floorRemoved=0;{const n=w*h,ys=Math.floor(h*.67),samples=[];for(let y=Math.f
  return floorRemoved;
 }
 function runD13(src,w,h,opts={}){
- const t=Date.now();if(opts.chain!==undefined){const ids=['floor','chroma','texture','region','fusion','anatomy','head','shoulder'];if(!Array.isArray(opts.chain)||new Set(opts.chain).size!==opts.chain.length||opts.chain.some(k=>!ids.includes(k)))throw Error('Invalid algorithm chain');if(opts.chain.includes('head')&&opts.chain.includes('anatomy'))throw Error('Head and Human Geometry are mutually exclusive');if(opts.chain.includes('head')&&opts.chain.includes('shoulder')&&opts.chain.indexOf('head')>opts.chain.indexOf('shoulder'))throw Error('Head must precede Shoulder Cleanup');}if(!Number.isInteger(w)||!Number.isInteger(h)||w<2||h<2||w*h>12000000||src.length!==w*h*4)throw Error('Размер вне диапазона 2 px – 12 MP');
+ const t=Date.now();if(opts.chain!==undefined){const ids=['cf','foreground','floor','chroma','texture','region','fusion','anatomy','head','shoulder'];if(!Array.isArray(opts.chain)||new Set(opts.chain).size!==opts.chain.length||opts.chain.some(k=>!ids.includes(k)))throw Error('Invalid algorithm chain');if(opts.chain.includes('head')&&opts.chain.includes('anatomy'))throw Error('Head and Human Geometry are mutually exclusive');if(opts.chain.includes('head')&&opts.chain.includes('shoulder')&&opts.chain.indexOf('head')>opts.chain.indexOf('shoulder'))throw Error('Head must precede Shoulder Cleanup');}if(!Number.isInteger(w)||!Number.isInteger(h)||w<2||h<2||w*h>12000000||src.length!==w*h*4)throw Error('Размер вне диапазона 2 px – 12 MP');
+ const requestedChain=opts.chain; if(requestedChain!==undefined)opts={...opts,closedForm:false,rgbLock:true};
  const manual=Array.isArray(opts.points)&&opts.points.length>=3;let result,route='automatic-classic',fallback='',groupContours=[];
  if(manual){result=d12(src,w,h,opts);route='manual-contour';}
  else if(opts.scheme==='classic'){result=d9(src,w,h,{...opts,portraitRefine:opts.portraitRefine!==false,strandRefine:opts.hair!==false&&opts.strandRefine!==false});}
@@ -16,6 +17,8 @@ function runD13(src,w,h,opts={}){
 }
  // Refine only the connected chromatic floor fringe after graph cut; never re-optimize the object.
  const registry={
+ cf:()=>{result.metrics.cf=algorithmicClosedForm(src,w,h,result.pixels,Math.max(1,Math.min(12,opts.cfRadius??4)));return result.metrics.cf.applied;},
+ foreground:()=>{const before=result.pixels.slice();result.metrics.ml=algorithmicForegroundRecovery(src,w,h,result.pixels);const strength=Math.max(0,Math.min(1,opts.rgbStrength??1));for(let i=0;i<before.length;i++)if(i%4!==3)result.pixels[i]=Math.round(before[i]+strength*(result.pixels[i]-before[i]));return result.metrics.ml.applied;},
  floor:()=>{if(route!=='automatic-group'||opts.strokes?.length)return false;result.metrics.floorRemoved=floorCleanup(src,w,h,result.pixels);return true;},
  chroma:()=>{if(route!=='automatic-classic')return false;result.metrics.chromaRemoved=chromaticCleanup(src,w,h,result.pixels,result.metrics.headRegion);return true;},
  texture:()=>{if(route!=='automatic-group'||opts.strokes?.length)return false;result.metrics.texture=textureCleanup(src,w,h,result.pixels,groupContours,opts.textureStrength??(opts.d20===false?3:4));return true;},
