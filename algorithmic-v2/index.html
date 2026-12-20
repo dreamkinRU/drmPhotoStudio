@@ -83,6 +83,7 @@ function preflight(width, height, mp = 4) {
 }
 
 function algorithmicClosedForm(src,w,h,out,radius){
+ const linear=new Float32Array(256);for(let i=0;i<256;i++){let a=i/255;linear[i]=a<=.04045?a/12.92:((a+.055)/1.055)**2.4;}
  const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
   const n=w*h, base=new Float32Array(n), dist=new Uint8Array(n).fill(255), id=new Int32Array(n).fill(-1),q=new Int32Array(n);let head=0,tail=0;
   for(let i=0;i<n;i++)base[i]=out[i*4+3]/255;
