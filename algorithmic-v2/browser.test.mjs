@@ -252,7 +252,8 @@ try {
   assert.ok(portrait.metrics.rgbHead, 'Independent RGB head must run in portrait mode');
   assert.equal(portrait.metrics.crown, undefined, 'Mechanical crown recovery must be absent');
   assert.equal(portrait.metrics.d22, undefined, 'Legacy geometry must be disabled in portrait mode');
-  assert.ok(portrait.metrics.rgbHead.added >= 0);
+  assert.ok(portrait.metrics.rgbHead.added > 0, 'Portrait must recover real foreground');
+  assert.ok(portrait.zones['crown-core'].foreground >= 2280, 'Portrait crown quality gate');
   assert.ok(portrait.metrics.rgbHead.removed >= 0);
   assert.deepEqual(portrait.zones.face, ref2Desktop.zones.face, 'Portrait mode must freeze the face alpha');
   assert.deepEqual(portrait.zones['background-above-shoulder'], ref2Desktop.zones['background-above-shoulder'], 'Portrait mode must not change shoulder background');

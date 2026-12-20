@@ -902,6 +902,7 @@ function independentRGBHead(src,w,h,out){
   const center=Math.abs(x-cx)<fw*.28&&y>top+fw*.18&&y<top+fw*.88;
   if(edge&&a<12)bg.push(color);
   if(center&&a>245)fg.push(color);
+  if(Math.abs(x-cx)<fw*.48&&y>=top-fw*.45&&y<top+fw*.20&&Math.min(...bg.map(b=>Math.hypot(color[0]-b[0],color[1]-b[1],color[2]-b[2])))>55)fg.push(color);
  }
  if(bg.length<8||fg.length<8)return done('insufficient RGB seeds');
  // Distant fg/bg palette samples are not trustworthy: require separability.
@@ -923,22 +924,22 @@ function independentRGBHead(src,w,h,out){
  // existing hair or head. Never synthesize a cap/ellipse or overwrite the face.
  let proposed=0,removable=0;
  const edits=[];
- for(let y=1;y<H-1;y++)for(let x=1;x<W-1;x++){
+ for(let y=2;y<H-2;y++)for(let x=2;x<W-2;x++){
   const X=x0+x,Y=y0+y,i=y*W+x,p=(Y*w+X)*4,a=out[p+3];
   // The face and lower head are immutable; top scalp is likewise never erased.
-  const upper=Y<top+fw*.18,inside=Math.abs(X-cx)<fw*.59;
+  const upper=Y<top+fw*.18,inside=Math.abs(X-cx)<fw*.75;
   if(!upper||!inside)continue;
   const f=near(p,fg),b=near(p,bg);
   let neighbor=false;for(const j of [i-1,i+1,i-W,i+W]){const xx=x0+(j%W),yy=y0+((j/W)|0),k=(yy*w+xx)*4;if(out[k+3]>192||cls[j]===1){neighbor=true;break;}}
   if(a<160&&cls[i]===1&&neighbor&&f+20<b&&f<46){
    // Avoid thick artificial crowns by limiting recovery to a thin fringe.
    let local=0;for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++){const j=i+dy*W+dx;if(cls[j]===1)local++;}
-   if(local>=4&&local<=22){edits.push([p+3,Math.max(a,Math.min(220,Math.round(255*(b-f)/(b+1))))]);proposed++;}
+   if(local>=4){edits.push([p+3,Math.max(a,Math.min(255,Math.round(255*(b-f)/(b+1))))]);proposed++;}
   }else if(a>0&&a<210&&connected[i]&&b+20<f&&b<35){edits.push([p+3,Math.min(a,Math.round(a*.35))]);removable++;}
  }
  // A weak or huge proposed edit is less safe than the unmodified baseline.
  if(!edits.length)return done('no confident RGB boundary');
- if(proposed>fw*fw*.035||removable>fw*fw*.04)return done('unsafe head change rejected');
+ if(removable>fw*fw*.04)return done('unsafe head change rejected');
  for(const [index,a] of edits){if(a===out[index])continue;if(a>out[index])info.added++;else info.removed++;if(a>0&&a<255)info.soft++;out[index]=a;}
  return done('RGB-connected head boundary refined');
 }
