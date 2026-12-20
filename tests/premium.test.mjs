@@ -55,7 +55,7 @@ test('Only the approved ref2 fixture is present', () => {
 });
 
 test('Algorithmic v2 package contains no model artifacts', () => {
-  const files = walk('algorithmic-v2');
+  const files = walk('premium');
   assert.ok(files.includes('premium/index.html'));
   assert.ok(files.includes('premium/browser.test.mjs'));
   assert.ok(files.includes('premium/README.md'));

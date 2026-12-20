@@ -35,16 +35,16 @@ Open `index.html` directly in a modern browser. No install, server, internet con
 From the repository root:
 
 ```bash
-node algorithmic-v2/build/build.mjs --check
-node --test tests/algorithmic-v2.test.mjs tests/release-lessons.test.mjs tests/stable-release.test.mjs algorithmic-v2/tests/*.test.mjs
+node premium/build/build.mjs --check
+node --test tests/premium.test.mjs tests/release-lessons.test.mjs tests/stable-release.test.mjs premium/tests/*.test.mjs
 npm install --no-save playwright@1.55.0
 npx playwright install --with-deps chromium
-node algorithmic-v2/browser.test.mjs
+node premium/browser.test.mjs
 ```
 
 Playwright is a development test dependency only. The browser harness uses an offline context, aborts and records every HTTP request, checks the exact title/engine/export name, compares independent canvas and downloaded PNG SHA-256 values, exercises circle/uniform/transparent synthetic inputs, and measures desktop and 390×844 mobile layouts. Ref2 desktop and mobile runs must produce identical PNG bytes.
 
-Evidence is written to `algorithmic-v2-evidence/` by default; set `ALGORITHMIC_V2_EVIDENCE_DIR` to override it. CI is defined in [`.github/workflows/offline-v2.yml`](../.github/workflows/offline-v2.yml).
+Evidence is written to `premium-evidence/` by default; set `ALGORITHMIC_V2_EVIDENCE_DIR` to override it. CI is defined in [`.github/workflows/premium.yml`](../.github/workflows/premium.yml).
 
 ### Local evidence
 
