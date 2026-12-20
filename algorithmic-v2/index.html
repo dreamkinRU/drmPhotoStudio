@@ -1106,6 +1106,33 @@ function shoulderBackdropCleanup(src,w,h,out,headReference){
   }
   info.removed+=removed;if(removed)info.components++;
  }
+ // Below the shoulder, follow source-RGB exterior evidence from the frame
+ // toward the sleeve. Stop before source-supported garment; dark garments
+ // or low contrast fail closed. No absolute background palette or RGB edits.
+ let sleeveRemoved=0;
+ for(const side of [-1,1]){
+  const edge=side<0?0:w-1,inner=clamp(Math.round(cx+side*fw*.62),0,w-1);
+  if(edge===inner)continue;
+  for(let y=clamp(Math.floor(top+fw*1.65),1,h);y<h;y++){
+   const medianColor=x=>{
+    const v=[[],[],[]];
+    for(let Y=Math.max(0,y-3);Y<=Math.min(h-1,y+3);Y++){
+     const p=(Y*w+x)*4;for(let c=0;c<3;c++)v[c].push(src[p+c]);
+    }
+    return v.map(median);
+   };
+   const bc=medianColor(edge),fc=medianColor(inner);
+   const mean=v=>(v[0]+v[1]+v[2])/3,bLum=mean(bc),fLum=mean(fc);
+   if(fLum-bLum<65||fLum<130)continue;
+   const distance=(r,g,b,c)=>Math.hypot(r-c[0],g-c[1],b-c[2]);
+   for(let x=edge;side<0?x<inner:x>inner;x-=side){
+    const p=(y*w+x)*4,r=src[p],g=src[p+1],b=src[p+2],bDist=distance(r,g,b,bc),fDist=distance(r,g,b,fc);
+    if(bDist>52||bDist+18>fDist||(r+g+b)/3>fLum*.77)break;
+    if(out[p+3]){out[p+3]=0;info.removed++;sleeveRemoved++;}
+   }
+  }
+ }
+ info.sleeveRemoved=sleeveRemoved;
  return done(info.removed?'RGB-connected exterior background removed':'no confident exterior background');
 }
 
