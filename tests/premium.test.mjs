@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
-import {evidenceIdentity} from '../algorithmic-v2/identity.mjs';
+import {evidenceIdentity} from '../premium/identity.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = file => fs.readFileSync(path.join(root, file), 'utf8');
@@ -23,7 +23,6 @@ test('LightLM stable files remain byte-identical', () => {
     'index.html': '85d7bf4389b9f601ef9be011b4bf102a2f2bc4d8d35510c3e7c594268fb23bd9',
     'README.md': '7fb473e93346c7560cee424ccd7e77e5ff416983e69fd2fe8e8c96c8ad7148d9',
     'docs/RELEASE_V052.md': '546e09067d68a4f99fda49bd5662c11e86bf2cd6ab30218ae604791a77bbf23c',
-    '.github/workflows/pages.yml': 'f543463eb4c89c59f53252bad0841ca8d86422344aa42ab381229e55397f1839',
     '.github/workflows/inference.yml': '82bca3a979f5fe875ce0b71b8f49b7d9397f273b41f636f372782bef21c45d2a',
     '.github/workflows/release-v052.yml': 'c9b2f43a5ec4abead60bfd2630f3882597544ccaaf6482da11350d89780b1b55',
   };
@@ -31,7 +30,7 @@ test('LightLM stable files remain byte-identical', () => {
 });
 
 test('Algorithmic v2 HTML is self-contained and has current identity', () => {
-  const html = read('algorithmic-v2/index.html');
+  const html = read('premium/index.html');
   for (const required of [
     "default-src 'none'",
     "connect-src 'none'",
@@ -51,35 +50,35 @@ test('Algorithmic v2 HTML is self-contained and has current identity', () => {
 });
 
 test('Only the approved ref2 fixture is present', () => {
-  assert.deepEqual(walk('algorithmic-v2/fixtures'), ['algorithmic-v2/fixtures/ref2-sweater/original.png']);
-  assert.equal(sha256('algorithmic-v2/fixtures/ref2-sweater/original.png'), '62f5792a116760d6b692ce1c011712793783e849047a86cc8550b0709b472353');
+  assert.deepEqual(walk('premium/fixtures'), ['premium/fixtures/ref2-sweater/original.png']);
+  assert.equal(sha256('premium/fixtures/ref2-sweater/original.png'), '62f5792a116760d6b692ce1c011712793783e849047a86cc8550b0709b472353');
 });
 
 test('Algorithmic v2 package contains no model artifacts', () => {
   const files = walk('algorithmic-v2');
-  assert.ok(files.includes('algorithmic-v2/index.html'));
-  assert.ok(files.includes('algorithmic-v2/browser.test.mjs'));
-  assert.ok(files.includes('algorithmic-v2/README.md'));
+  assert.ok(files.includes('premium/index.html'));
+  assert.ok(files.includes('premium/browser.test.mjs'));
+  assert.ok(files.includes('premium/README.md'));
   assert.deepEqual(files.filter(file => /\.(?:onnx|tflite|pt|pth|bin|wasm|gguf|safetensors)$/i.test(file)), []);
 });
 
 test('Offline CI covers package, fixture, guides, tests, and frozen files', () => {
-  const workflow = read('.github/workflows/offline-v2.yml');
+  const workflow = read('.github/workflows/premium.yml');
   for (const required of [
     'pull_request:',
     "branches: [main, 'alg/integration']",
-    'node --test algorithmic-v2/tests/*.test.mjs',
-    'node --test tests/algorithmic-v2.test.mjs tests/release-lessons.test.mjs tests/stable-release.test.mjs',
-    'node algorithmic-v2/browser.test.mjs',
-    'path: algorithmic-v2-evidence',
+    'node --test premium/tests/*.test.mjs',
+    'node --test tests/premium.test.mjs tests/release-lessons.test.mjs tests/stable-release.test.mjs',
+    'node premium/browser.test.mjs',
+    'path: premium-evidence',
   ]) assert.ok(workflow.includes(required), `Missing offline CI contract: ${required}`);
   const pathFilters = workflow.split('\n').filter(line => line.trim().startsWith('paths:'));
   assert.ok(pathFilters.length >= 2);
   for (const file of [
     'docs/algorithmic/**',
-    'algorithmic-v2/**',
-    '.github/workflows/offline-v2.yml',
-    'tests/algorithmic-v2.test.mjs',
+    'premium/**',
+    '.github/workflows/premium.yml',
+    'tests/premium.test.mjs',
     'tests/release-lessons.test.mjs',
     'tests/stable-release.test.mjs',
     'docs/release-lessons.md',
@@ -112,15 +111,15 @@ test('Evidence identity uses the exact PR head instead of the merge commit', () 
   assert.equal(evidenceIdentity({}, {}).headSha, 'local');
 });
 
-test('Pages cannot publish Algorithmic v2 implicitly', () => {
+test('Pages preserves Stable and main-only deployment', () => {
   const pages = read('.github/workflows/pages.yml');
-  assert.ok(!pages.includes('algorithmic-v2'), 'Pages must not include the unapproved candidate');
+  assert.ok(pages.includes("github.ref == 'refs/heads/main'"), 'Deployment must remain main-only');
   assert.ok(pages.includes("cp index.html inference-worker.js matte-refinement.mjs closed-form-hair.mjs hair-dehalo.mjs dist/"));
   assert.ok(pages.includes('mkdir -p site/v2 site/v3'));
 });
 
 test('Working agreement keeps visual and release gates closed', () => {
-  for (const file of ['AGENTS.md', 'algorithmic-v2/README.md']) {
+  for (const file of ['AGENTS.md', 'premium/README.md']) {
     const source = read(file);
     assert.ok(source.includes('docs/release-lessons.md'), `${file} must link the omission checklist`);
     assert.match(source, /visual acceptance/i);

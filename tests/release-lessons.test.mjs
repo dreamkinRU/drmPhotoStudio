@@ -28,7 +28,7 @@ test('release lesson IDs and gate fields stay complete', () => {
 });
 
 test('release checklist Markdown links resolve', () => {
-  for (const file of ['README.md', 'AGENTS.md', 'algorithmic-v2/README.md', 'docs/release-lessons.md', 'docs/RELEASE_V052.md']) {
+  for (const file of ['README.md', 'AGENTS.md', 'premium/README.md', 'docs/release-lessons.md', 'docs/RELEASE_V052.md']) {
     const source = read(file);
     for (const match of source.matchAll(/\[[^\]]+\]\(([^)]+)\)/g)) {
       const target = match[1];

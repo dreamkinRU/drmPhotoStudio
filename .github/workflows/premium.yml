@@ -1,10 +1,10 @@
 name: Premium Offline
 on:
   push:
-    paths: ['docs/algorithmic/**', 'premium/**', '.github/workflows/premium.yml', 'tests/algorithmic-v2.test.mjs', 'tests/release-lessons.test.mjs', 'tests/stable-release.test.mjs', 'docs/release-lessons.md', 'AGENTS.md', 'index.html', 'README.md', 'docs/RELEASE_V052.md', '.github/workflows/pages.yml', '.github/workflows/inference.yml', '.github/workflows/release-v052.yml']
+    paths: ['docs/algorithmic/**', 'premium/**', '.github/workflows/premium.yml', 'tests/premium.test.mjs', 'tests/release-lessons.test.mjs', 'tests/stable-release.test.mjs', 'docs/release-lessons.md', 'AGENTS.md', 'index.html', 'README.md', 'docs/RELEASE_V052.md', '.github/workflows/pages.yml', '.github/workflows/inference.yml', '.github/workflows/release-v052.yml']
   pull_request:
     branches: [main, 'alg/integration']
-    paths: ['docs/algorithmic/**', 'premium/**', '.github/workflows/premium.yml', 'tests/algorithmic-v2.test.mjs', 'tests/release-lessons.test.mjs', 'tests/stable-release.test.mjs', 'docs/release-lessons.md', 'AGENTS.md', 'index.html', 'README.md', 'docs/RELEASE_V052.md', '.github/workflows/pages.yml', '.github/workflows/inference.yml', '.github/workflows/release-v052.yml']
+    paths: ['docs/algorithmic/**', 'premium/**', '.github/workflows/premium.yml', 'tests/premium.test.mjs', 'tests/release-lessons.test.mjs', 'tests/stable-release.test.mjs', 'docs/release-lessons.md', 'AGENTS.md', 'index.html', 'README.md', 'docs/RELEASE_V052.md', '.github/workflows/pages.yml', '.github/workflows/inference.yml', '.github/workflows/release-v052.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -17,6 +17,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - run: node --test tests/premium.test.mjs tests/release-lessons.test.mjs tests/stable-release.test.mjs
       - run: node premium/build/build.mjs --check
       - run: node --test premium/tests/*.test.mjs
   browser:
