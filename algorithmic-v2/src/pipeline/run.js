@@ -34,7 +34,7 @@ function runD13(src,w,h,opts={}){
  if(opts.textureStrength!==undefined&&![3,4].includes(opts.textureStrength))throw Error('Invalid texture strength');
  result.metrics.chain=[];result.snapshots=[];
  if(opts.inspect&&w*h<=2000000)result.snapshots.push({id:'base',pixels:result.pixels.slice()});
- for(const id of chain){const started=Date.now();let state='skipped',reason='';try{state=registry[id]()?'executed':'skipped';if(state==='skipped')reason='Incompatible route or protected manual strokes';}catch(e){throw Error('Algorithm '+id+': '+String(e.message||e));}
+ for(const id of chain){const started=Date.now();let state='skipped',reason='';try{const strength=Math.max(0,Math.min(100,Number(opts.chainStrengths?.[id]??100)))/100;const before=strength<1?result.pixels.slice():null;state=registry[id]()?'executed':'skipped';if(before&&state==='executed'){for(let i=0;i<before.length;i++)result.pixels[i]=Math.round(before[i]+strength*(result.pixels[i]-before[i]));}if(state==='skipped')reason='Incompatible route or protected manual strokes';}catch(e){throw Error('Algorithm '+id+': '+String(e.message||e));}
  result.metrics.chain.push({id,state,reason,ms:Date.now()-started});
  if(opts.inspect&&state==='executed'&&w*h<=2000000)result.snapshots.push({id,pixels:result.pixels.slice()});
  }
