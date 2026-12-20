@@ -1,0 +1,12 @@
+function autoContours(src,w,h,stage=5){
+ const s=Math.min(1,420/Math.max(w,h)),W=Math.max(2,Math.round(w*s)),H=Math.max(2,Math.round(h*s)),N=W*H,rgb=new Float32Array(N*3),warm=new Uint8Array(N),tmp=new Uint8Array(N),clean=new Uint8Array(N),seen=new Uint8Array(N),q=new Int32Array(N),anchors=[];
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){let k=(y*W+x)*3,n=0;for(let j=Math.floor(y*h/H);j<Math.floor((y+1)*h/H);j++)for(let i=Math.floor(x*w/W);i<Math.floor((x+1)*w/W);i++){let p=(j*w+i)*4;for(let c=0;c<3;c++)rgb[k+c]+=src[p+c];n++;}for(let c=0;c<3;c++)rgb[k+c]/=n;let r=rgb[k],g=rgb[k+1],b=rgb[k+2];warm[y*W+x]=+(y<H*.43&&r>55&&r>g+7&&g>b-3&&r-b>12&&r-b<125&&r<250);}
+ function morph(a,b,dilate,r){for(let y=0;y<H;y++)for(let x=0;x<W;x++){let v=dilate?0:1;for(let dy=-r;dy<=r&&v!==+dilate;dy++)for(let dx=-r;dx<=r;dx++){let X=x+dx,Y=y+dy;if(X<0||Y<0||X>=W||Y>=H)continue;if(a[Y*W+X]===+dilate){v=+dilate;break;}}b[y*W+x]=v;}}
+ morph(warm,tmp,true,2);morph(tmp,clean,false,2);morph(clean,tmp,false,1);morph(tmp,clean,true,1);
+ function nb(i,fn){let x=i%W,y=(i/W)|0;if(x)fn(i-1);if(x<W-1)fn(i+1);if(y)fn(i-W);if(y<H-1)fn(i+W);}
+ for(let i=0;i<N;i++)if(clean[i]&&!seen[i]){let h=0,t=1,x0=W,y0=H,x1=0,y1=0,sx=0;q[0]=i;seen[i]=1;while(h<t){let j=q[h++],x=j%W,y=(j/W)|0;x0=Math.min(x0,x);y0=Math.min(y0,y);x1=Math.max(x1,x);y1=Math.max(y1,y);sx+=x;nb(j,k=>{if(clean[k]&&!seen[k]){seen[k]=1;q[t++]=k;}});}let ww=x1-x0+1,hh=y1-y0+1;if(t>N*.008&&y0<H*.3&&x0>2&&x1<W-3&&ww>W*.07&&hh>H*.06&&ww/hh>.35&&ww/hh<2&&ww<W*.5&&hh<H*.43)anchors.push({x:sx/t,y:y0,w:ww,h:hh});}
+ anchors.sort((a,b)=>a.x-b.x);if(anchors.length!==2)return [];
+ const clamp=(v,l,h)=>Math.max(l,Math.min(h,v)),sep=anchors[1].x-anchors[0].x;if(sep<W*.15)return [];
+ // Derive two geometry priors from warm connected components. No manual photo coordinates.
+ return anchors.map((a,i)=>{const dir=i?1:-1,headW=Math.min(a.w*.62,sep*.42),top=a.y-a.h*.11,shoulder=a.y+a.h*.92,bodyX=a.x+dir*sep*.10,bodyW=sep*(stage>=5?clamp(.60+.5*((anchors[1-i].w-a.w)/sep),.50,.73):.60),mid=(anchors[0].x+anchors[1].x)/2;let pts=[[a.x-headW*.45,top],[a.x+headW*.45,top],[a.x+headW,top+a.h*.24],[a.x+headW,shoulder-a.h*.12],[bodyX+bodyW,shoulder+a.h*.12],[bodyX+bodyW,H*.78],[bodyX+bodyW*.72,H],[bodyX-bodyW*.72,H],[bodyX-bodyW,H*.78],[bodyX-bodyW,shoulder+a.h*.12],[a.x-headW,shoulder-a.h*.12],[a.x-headW,top+a.h*.24]];return pts.map(([x,y])=>[clamp(x/W,0,1),clamp(y/H,0,1)]);});
+}

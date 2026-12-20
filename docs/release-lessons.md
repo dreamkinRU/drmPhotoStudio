@@ -28,6 +28,16 @@ approval.
 | L-14 | Documentation guidance is verified only locally. | Future edits can break links, numbering, or CI coverage while CI stays green. | Run a dependency-free checklist test in CI and ensure workflow triggers cover the document, test, and linking READMEs. |
 | L-15 | Release links are not checked after deployment. | Release notes can point to 404 after a later Pages deployment removes versioned paths. | Include every versioned path in each Pages artifact and smoke-test all release links after deployment. |
 | L-16 | Checksum manifests retain build-time directories. | Published checksum verification fails or references files that do not exist. | Normalize manifests to published-relative paths and run `sha256sum --check` from each package root in CI. |
+| L-17 | A manual release edit is assumed to be correct. | A typo, wrong tag, or wrong target can publish under a misleading identity. | Read back the release name, tag, target commit, draft/prerelease state, and URL after every manual edit. |
+| L-18 | A clean-room branch imports old experiment wholesale. | Rejected diagnostics, archived tracks, and model files can be resurrected accidentally. | Allowlist the baseline and new package files; statically reject excluded experiments and model artifacts. |
+| L-19 | Offline behavior is claimed from code inspection alone. | Hidden CDN, model download, or network API usage escapes review. | Enforce restrictive CSP, run in an offline browser context, abort and record HTTP requests, and scan the publishable HTML. |
+| L-20 | The active fixture set drifts during cleanup or catch-up. | Archived or private photos reappear and tests silently measure the wrong input. | Allowlist fixture paths and pin the active fixture SHA-256 in dependency-free CI. |
+| L-21 | Experiment identity and layout are copied without review. | Stale titles/export names identify the wrong engine and mobile users scroll past controls before seeing the result. | Assert title, engine, export filename, desktop grid, and 390×844 result-first ordering in the browser harness. |
+| L-22 | A frozen stable product has no executable freeze check. | A later experiment can alter stable files while claiming they are untouched. | Pin stable file SHA-256 values in clean-room CI and include those files in workflow path filters. |
+| L-23 | A new version name collides with an existing public route. | Publishing `v2` can overwrite the immutable legacy `/v2/` package. | Keep package, public path, and release version explicit; forbid route reuse and require owner approval before deployment. |
+| L-24 | `GITHUB_SHA` is treated as the tested PR head. | On `pull_request` it identifies the merge commit, so evidence can claim the wrong source identity. | Read `pull_request.head.sha` from the event payload, unit-test the fallback, and independently match artifact head SHA to the run/PR head. |
+| L-25 | A named crop misses the intended landmark. | The ref2 crown can disappear outside the old x=470 strip. | Verify central and edge coordinates against the source, retain the legacy crop, and report actual alpha counts for each zone. |
+| L-26 | Only PRs to main trigger offline CI. | An integration PR could lack independent browser evidence. | Test the integration target and path filters, then verify actual PR runs. |
 
 ## Before opening or updating a PR
 
@@ -44,6 +54,13 @@ approval.
 - [ ] Keep the checklist test and its CI trigger coverage green.
 - [ ] Smoke-test every release-notes link after Pages deployment.
 - [ ] Verify checksum manifests from each published package root.
+- [ ] Read back every manual release edit: name, tag, target, state, and URL.
+- [ ] Keep clean-room imports and fixtures allowlisted; exclude rejected diagnostics and model artifacts.
+- [ ] Prove offline behavior in a real offline browser and scan the publishable HTML.
+- [ ] Assert current title, engine, export name, desktop layout, and mobile result-first ordering.
+- [ ] Verify frozen stable file SHA-256 values and include them in CI path filters.
+- [ ] Keep package names, public routes, and release versions distinct; never reuse an immutable route.
+- [ ] Record the exact PR head SHA, not the merge commit, and independently match artifacts to the run head.
 
 ## PR gate record
 
@@ -73,3 +90,7 @@ which remained an experiment. Stable releases also preserve immutable evidence,
 as in [HAIR_FREEZE_V050.md](HAIR_FREEZE_V050.md). The v0.5.2 release adds mobile
 layout evidence and post-deployment link smoke tests. Current approval state
 belongs in the relevant PR and release, not in this reusable document.
+
+Algorithmic v2 applies L-17 through L-24 with [its working agreement](../AGENTS.md),
+[package guide](../algorithmic-v2/README.md), pinned stable/fixture hashes, and a
+dedicated offline browser workflow. Its visual and release gates remain PENDING.

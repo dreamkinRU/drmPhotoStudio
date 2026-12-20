@@ -1,0 +1,44 @@
+name: Algorithmic v2 Offline
+on:
+  push:
+    paths: ['docs/algorithmic/**', 'algorithmic-v2/**', '.github/workflows/offline-v2.yml', 'tests/algorithmic-v2.test.mjs', 'tests/release-lessons.test.mjs', 'tests/stable-release.test.mjs', 'docs/release-lessons.md', 'AGENTS.md', 'index.html', 'README.md', 'docs/RELEASE_V052.md', '.github/workflows/pages.yml', '.github/workflows/inference.yml', '.github/workflows/release-v052.yml']
+  pull_request:
+    branches: [main, 'alg/integration']
+    paths: ['docs/algorithmic/**', 'algorithmic-v2/**', '.github/workflows/offline-v2.yml', 'tests/algorithmic-v2.test.mjs', 'tests/release-lessons.test.mjs', 'tests/stable-release.test.mjs', 'docs/release-lessons.md', 'AGENTS.md', 'index.html', 'README.md', 'docs/RELEASE_V052.md', '.github/workflows/pages.yml', '.github/workflows/inference.yml', '.github/workflows/release-v052.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  static:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test tests/algorithmic-v2.test.mjs tests/release-lessons.test.mjs tests/stable-release.test.mjs
+      - run: node --test algorithmic-v2/tests/*.test.mjs
+  browser:
+    needs: static
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          npm install --no-save playwright@1.55.0
+          npx playwright install --with-deps chromium
+      - run: node algorithmic-v2/browser.test.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: algorithmic-v2-evidence
+          path: algorithmic-v2-evidence
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: algorithmic-v2-standalone
+          path: algorithmic-v2/index.html
