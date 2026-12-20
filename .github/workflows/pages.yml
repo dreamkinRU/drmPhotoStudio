@@ -1,7 +1,7 @@
 name: Static CI and Pages
 on:
   push:
-    branches: [main, 'vibe/release-integration-d84332']
+    branches: [main]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -18,12 +18,6 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-      - name: Preserve stable source
-        if: github.ref == 'refs/heads/vibe/release-integration-d84332'
-        run: |
-          cp algorithmic-v2/index.html /tmp/premium-preview.html
-          git fetch origin main
-          git checkout --detach origin/main
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -96,12 +90,6 @@ jobs:
                   assert resolved.exists(), f'{path}: broken link {target}'
               print(f'PASS links and build marker: {path}')
           PY
-      - name: Add isolated Premium Preview
-        if: github.ref == 'refs/heads/vibe/release-integration-d84332'
-        run: |
-          mkdir -p site/preview
-          cp /tmp/premium-preview.html site/preview/index.html
-          printf '%s' "$GITHUB_SHA" > site/preview/build-sha.txt
       - uses: actions/upload-artifact@v4
         with:
           name: combined-pages-v0.5.2
@@ -109,20 +97,9 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
-  preview-test:
-    runs-on: windows-latest
-    timeout-minutes: 12
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-      - run: npm install --no-save --prefer-offline playwright@1.55.0
-      - run: npx playwright install chromium
-      - run: node algorithmic-v2/browser.test.mjs
   deploy:
-    if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/vibe/release-integration-d84332')
-    needs: [check, preview-test]
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: check
     runs-on: ubuntu-latest
     environment:
       name: github-pages
@@ -131,7 +108,7 @@ jobs:
       - uses: actions/deploy-pages@v4
         id: deployment
   smoke:
-    if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/vibe/release-integration-d84332')
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     needs: deploy
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -157,7 +134,3 @@ jobs:
           test "$(curl -fsS "$base/v2/build-sha.txt")" = 'c7acaa3793b979d0288e8afd24f1375377bcf51c'
           test "$(curl -fsS "$base/v3/build-sha.txt")" = 'd33b2ea53547a04f8d5d2d4c33e8b199d518a91b'
           echo 'PASS release links and immutable build SHAs'
-          if [ "$GITHUB_REF" = 'refs/heads/vibe/release-integration-d84332' ]; then
-            test "$(curl -fsS "$base/preview/build-sha.txt")" = "$GITHUB_SHA"
-            curl -fsS "$base/preview/" | grep -q 'run-secondary'
-          fi
