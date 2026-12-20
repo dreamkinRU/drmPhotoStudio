@@ -1,97 +1,78 @@
-/* Optional local shoulder/background cleanup. Image-derived geometry and color
- * exemplars only; no model, hardcoded fixture pixels or network. Disabled by
- * default. Changes alpha only and operates outside the head/face region. */
+/* Optional shoulder cleanup: image-local RGB background vs garment evidence.
+ * Only exterior-connected pixels may be cleared, and RGB is never modified.
+ * No geometric fill and no trained models. */
 function shoulderBackdropCleanup(src,w,h,out,headReference){
- const info={removed:0,components:0,reason:'',ms:0},t=Date.now();
- const done=(reason)=>{info.reason=reason;info.ms=Date.now()-t;return info;};
+ const t=Date.now(),info={removed:0,components:0,reason:'',ms:0};
+ const done=reason=>{info.reason=reason;info.ms=Date.now()-t;return info;};
  if(w<160||h<160||w*h>12000000||src.length!==w*h*4||out.length!==src.length)return done('unsupported image');
- const clamp=(v,l,r)=>Math.max(l,Math.min(r,v));
- const median=v=>{if(!v.length)return 0;v.sort((a,b)=>a-b);return v[v.length>>1]};
- const rows=[];
- for(let y=0;y<Math.min(h,Math.round(h*.46));y++){
-  let first=w,last=-1,n=0;
-  for(let x=0;x<w;x++)if(out[(y*w+x)*4+3]>127){if(first===w)first=x;last=x;n++;}
-  rows.push({n,first,last,span:last>=first?last-first:0});
+ const clamp=(v,l,r)=>Math.max(l,Math.min(r,v)),median=a=>{a.sort((x,y)=>x-y);return a[a.length>>1]||0;};
+ let cx,fw,top;
+ if(headReference&&Number.isFinite(headReference.x)&&Number.isFinite(headReference.y)&&Number.isFinite(headReference.width)){
+  cx=headReference.x;top=headReference.y;fw=headReference.width;
+ }else{
+  const rows=[];for(let y=0;y<Math.min(h,Math.round(h*.46));y++){
+   let first=w,last=-1,n=0;for(let x=0;x<w;x++)if(out[(y*w+x)*4+3]>127){if(first===w)first=x;last=x;n++;}
+   rows.push({first,last,n,span:last>=first?last-first:0});
+  }
+  top=-1;for(let y=0;y<Math.min(Math.floor(h*.33),rows.length-5);y++)
+   if(rows.slice(y,y+5).every(r=>r.n>w*.065)){top=y;break;}
+  if(top<0)return done('no sustained silhouette');
+  const band=rows.slice(top+Math.floor(h*.07),Math.min(rows.length,top+Math.floor(h*.19)))
+    .filter(r=>r.n>w*.12&&r.span>w*.16&&r.span<w*.47&&r.first>0&&r.last<w-1);
+  if(band.length<8)return done('unsupported head geometry');
+  fw=median(band.map(r=>r.span));cx=median(band.map(r=>(r.first+r.last)/2));
  }
- let y0=-1;
- for(let y=0;y<Math.min(Math.floor(h*.33),rows.length-5);y++){
-  if(rows.slice(y,y+5).every(r=>r.n>w*.065)){y0=y;break;}
- }
- if(y0<0)return done('no sustained silhouette');
- const candidates=rows.slice(y0+Math.floor(h*.07),Math.min(rows.length,y0+Math.floor(h*.19)))
-   .filter(r=>r.n>w*.12&&r.span>w*.16&&r.span<w*.47&&r.first>0&&r.last<w-1);
- if(candidates.length<8)return done('unsupported head geometry');
- const fw=median(candidates.map(r=>r.span));
- const cx=median(candidates.map(r=>(r.first+r.last)/2));
- if(!Number.isFinite(fw)||fw<42||fw>w*.47||y0<fw*.3){
-  if(!headReference||!Number.isFinite(headReference.x)||!Number.isFinite(headReference.y)||!Number.isFinite(headReference.width))return done('unreliable head width');
- }
- const headY=headReference&&Number.isFinite(headReference.y)?headReference.y:y0;
- const headW=headReference&&Number.isFinite(headReference.width)?headReference.width:fw;
- const headX=headReference&&Number.isFinite(headReference.x)?headReference.x:cx;
- const minY=clamp(Math.floor(headY+headW*.99),0,h-2),maxY=clamp(Math.floor(headY+headW*2.03),minY+1,h);
- const rgbDist=(r,g,b,c)=>Math.hypot(r-c[0],g-c[1],b-c[2]);
+ if(!Number.isFinite(fw)||fw<42||fw>w*.52||top<0)return done('unreliable head anchor');
+ const y0=clamp(Math.floor(top+fw*.70),0,h-2),y1=clamp(Math.ceil(top+fw*2.00),y0+1,h);
  for(const side of [-1,1]){
-  const left=side<0?clamp(Math.floor(headX-headW*1.65),0,w):clamp(Math.floor(headX+headW*.76),0,w);
-  const right=side<0?clamp(Math.floor(headX-headW*.76),0,w):clamp(Math.floor(headX+headW*1.65),0,w);
-  const ww=right-left,hh=maxY-minY;if(ww<10||hh<10||ww*hh>4500000)continue;
-  const tops=new Int32Array(ww),smooth=new Int32Array(ww);
-  for(let x=0;x<ww;x++){
-   let y=minY;for(;y<maxY;y++)if(out[(y*w+x+left)*4+3]>127)break;
-   tops[x]=y;
+  const x0=side<0?clamp(Math.floor(cx-fw*1.90),0,w-1):clamp(Math.floor(cx+fw*.65),0,w-1);
+  const x1=side<0?clamp(Math.ceil(cx-fw*.65),x0+1,w):clamp(Math.ceil(cx+fw*1.90),x0+1,w);
+  const W=x1-x0,H=y1-y0,N=W*H;if(N<400||N>2000000)continue;
+  const bg=[],fg=[],fgLight=[],step=Math.max(2,Math.floor(fw/65));
+  for(let y=0;y<H;y+=step)for(let x=0;x<W;x+=step){
+   const p=((y+y0)*w+x+x0)*4,color=[src[p],src[p+1],src[p+2]],lum=(color[0]+color[1]+color[2])/3;
+   if(y<fw*.22&&out[p+3]<30)bg.push(color);
+   if(y>H-fw*.28&&out[p+3]>240){fg.push(color);fgLight.push(lum);}
   }
-  const radius=Math.max(2,Math.floor(headW*.18));
-  for(let x=0;x<ww;x++){
-   const values=[];for(let i=Math.max(0,x-radius);i<=Math.min(ww-1,x+radius);i++)values.push(tops[i]);
-   smooth[x]=median(values);
-  }
-  const seed=new Uint8Array(ww*hh),candidate=new Uint8Array(ww*hh);
-  for(let x=0;x<ww;x++){
-   const med=smooth[x],top=tops[x];
-   if(top<med-5){
-    const bg=[],fg=[];
-    for(const dx of [-3,0,3]){
-     const X=clamp(left+x+dx,0,w-1);
-     for(let Y=Math.max(minY,med-44);Y<Math.max(minY,med-10);Y+=4){
-      const p=(Y*w+X)*4;if(out[p+3]<8)bg.push([src[p],src[p+1],src[p+2]]);
-     }
-     for(let Y=Math.min(h-1,med+8);Y<Math.min(h-1,med+55);Y+=4){
-      const p=(Y*w+X)*4;if(out[p+3]>230)fg.push([src[p],src[p+1],src[p+2]]);
-     }
+  if(bg.length<16||fg.length<16)continue;
+  const lumF=median(fgLight),lumB=median(bg.map(c=>(c[0]+c[1]+c[2])/3));
+  if(lumF-lumB<50)continue;
+  function palette(samples,K){
+   const C=[samples[Math.floor(samples.length/2)].slice()];
+   const dist=(a,b)=>(a[0]-b[0])**2+(a[1]-b[1])**2+(a[2]-b[2])**2;
+   for(let k=1;k<K;k++){
+    let best=-1,pick;
+    for(const a of samples){const d=Math.min(...C.map(c=>dist(c,a)));if(d>best){best=d;pick=a;}}
+    if(best<4)break;C.push(pick.slice());
+   }
+   for(let it=0;it<6;it++){
+    const sums=C.map(()=>[0,0,0,0]);
+    for(const a of samples){let ix=0,best=Infinity;for(let j=0;j<C.length;j++){let d=dist(a,C[j]);if(d<best){best=d;ix=j;}}
+     const s=sums[ix];for(let c=0;c<3;c++)s[c]+=a[c];s[3]++;
     }
-    if(bg.length>=4&&fg.length>=4){
-     const bc=[0,1,2].map(c=>median(bg.map(v=>v[c]))),fc=[0,1,2].map(c=>median(fg.map(v=>v[c])));
-     const fLum=(fc[0]+fc[1]+fc[2])/3,bLum=(bc[0]+bc[1]+bc[2])/3;
-     if(fLum-bLum>=35){
-      for(let y=top;y<Math.min(maxY,med-2);y++){
-       const i=(y-minY)*ww+x,j=(y*w+left+x)*4;
-       if(out[j+3]===0)continue;
-       const r=src[j],g=src[j+1],b=src[j+2],distanceB=rgbDist(r,g,b,bc),distanceF=rgbDist(r,g,b,fc);
-       if(distanceB<distanceF*.85&&(r+g+b)/3<fLum*.82)seed[i]=1;
-      }
-     }
-    }
+    for(let j=0;j<C.length;j++)if(sums[j][3])for(let c=0;c<3;c++)C[j][c]=sums[j][c]/sums[j][3];
    }
-   for(let y=minY;y<Math.min(maxY,med-2);y++){
-    const j=(y*w+left+x)*4;if(out[j+3]>0)candidate[(y-minY)*ww+x]=1;
-   }
+   return C;
   }
-  const queue=new Int32Array(ww*hh),areaLimit=headW*headW*.2;
-  for(let i=0;i<candidate.length;i++){
-   if(candidate[i]!==1)continue;
-   let head=0,tail=1,hits=0;queue[0]=i;candidate[i]=2;
-   while(head<tail){const k=queue[head++];hits+=seed[k];const x=k%ww;
-    const visit=j=>{if(candidate[j]===1){candidate[j]=2;queue[tail++]=j;}};
-    if(x>0)visit(k-1);if(x+1<ww)visit(k+1);if(k>=ww)visit(k-ww);if(k+ww<candidate.length)visit(k+ww);
-   }
-   if(hits>=2&&tail<areaLimit&&hits/tail>.15){
-    for(let n=0;n<tail;n++){
-     const k=queue[n],x=k%ww,y=(k/ww)|0,p=((minY+y)*w+left+x)*4;
-     if(out[p+3]!==0){out[p+3]=0;info.removed++;}
-    }
-    info.components++;
-   }
+  const B=palette(bg,8),F=palette(fg,8),candidate=new Uint8Array(N),seen=new Uint8Array(N),queue=new Int32Array(N);
+  const near=(r,g,b,C)=>{let d=Infinity;for(const c of C){let q=(r-c[0])**2+(g-c[1])**2+(b-c[2])**2;if(q<d)d=q;}return Math.sqrt(d);};
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+   let i=y*W+x,p=((y+y0)*w+x+x0)*4,r=src[p],g=src[p+1],b=src[p+2];
+   const db=near(r,g,b,B),df=near(r,g,b,F),lum=(r+g+b)/3;
+   if(db+10<df&&db<53&&lum<lumF*.82)candidate[i]=1;
   }
+  let head=0,tail=0;
+  for(let x=0;x<W;x++)if(candidate[x]){seen[x]=1;queue[tail++]=x;}
+  while(head<tail){
+   const i=queue[head++],x=i%W,y=(i/W)|0;
+   for(const j of [x?i-1:-1,x<W-1?i+1:-1,y?i-W:-1,y<H-1?i+W:-1])
+    if(j>=0&&candidate[j]&&!seen[j]){seen[j]=1;queue[tail++]=j;}
+  }
+  let removed=0;for(let i=0;i<N;i++)if(seen[i]){
+   const x=x0+(i%W),y=y0+Math.floor(i/W),p=(y*w+x)*4+3;
+   if(out[p]!==0){out[p]=0;removed++;}
+  }
+  info.removed+=removed;if(removed)info.components++;
  }
- return done(info.removed?'cleaned':'no supported background component');
+ return done(info.removed?'RGB-connected exterior background removed':'no confident exterior background');
 }

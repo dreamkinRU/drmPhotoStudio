@@ -1,74 +1,122 @@
-/* Independent, conservative RGB segmentation of the complete head.
- * The existing alpha is a seed, not a silhouette template. No neural models.
- * RGB channels are immutable; edits are committed only after confidence gates. */
+/* Independent, experimental RGB segmentation of the head and original hair.
+ * Existing alpha is an anatomy anchor, never a crown-shaped fill template.
+ * Pixels are classified from this photograph's RGB; no neural inference. */
 function independentRGBHead(src,w,h,out){
- const t=Date.now(),info={added:0,removed:0,soft:0,reason:'',ms:0},done=reason=>{info.reason=reason;info.ms=Date.now()-t;return info;};
+ const start=Date.now(),info={added:0,removed:0,soft:0,reason:'',ms:0};
+ const done=reason=>{info.reason=reason;info.ms=Date.now()-start;return info;};
  if(w<160||h<160||w*h>12000000||src.length!==w*h*4||out.length!==src.length)return done('unsupported image');
+ const clamp=(v,l,r)=>Math.max(l,Math.min(r,v)),median=a=>{a.sort((x,y)=>x-y);return a[a.length>>1]||0;};
  const rows=[],end=Math.min(h,Math.round(h*.48));
  for(let y=0;y<end;y++){let l=w,r=-1,n=0;for(let x=0;x<w;x++){let a=out[(y*w+x)*4+3];if(a>192){l=Math.min(l,x);r=x;n++;}}rows.push({l,r,n});}
- let top=-1;for(let y=0;y<Math.min(end-5,Math.floor(h*.38));y++)if(rows.slice(y,y+5).every(r=>r.n>w*.055&&r.r-r.l<w*.60)){top=y;break;}
+ let top=-1;
+ for(let y=0;y<Math.min(end-5,Math.floor(h*.38));y++)if(rows.slice(y,y+5).every(r=>r.n>w*.055&&r.r-r.l<w*.60)){top=y;break;}
  if(top<0)return done('no reliable head anchor');
- const median=a=>{a.sort((x,y)=>x-y);return a[a.length>>1];};
- const band=rows.slice(top+Math.floor(h*.035),Math.min(end,top+Math.floor(h*.16))).filter(r=>r.n>w*.10&&r.r-r.l>w*.11&&r.r-r.l<w*.52&&r.l>2&&r.r<w-3);
+ const band=rows.slice(top+Math.floor(h*.035),Math.min(end,top+Math.floor(h*.16)))
+  .filter(r=>r.n>w*.10&&r.r-r.l>w*.11&&r.r-r.l<w*.52&&r.l>2&&r.r<w-3);
  if(band.length<8)return done('uncertain head geometry');
  const cx=median(band.map(r=>(r.l+r.r)/2)),fw=median(band.map(r=>r.r-r.l+1));
  if(fw<42||fw>w*.52)return done('unreliable head width');
- const x0=Math.max(0,Math.floor(cx-fw*.95)),x1=Math.min(w,Math.ceil(cx+fw*.95));
- const y0=Math.max(0,Math.floor(top-fw*.56)),y1=Math.min(h,Math.ceil(top+fw*1.35));
- const W=x1-x0,H=y1-y0,N=W*H;if(N<1000||N>1800000)return done('unsupported head crop');
- const bg=[],fg=[],step=Math.max(2,Math.floor(fw/22));
- for(let y=y0;y<y1;y+=step)for(let x=x0;x<x1;x+=step){
-  const p=(y*w+x)*4,a=out[p+3],color=[src[p],src[p+1],src[p+2]];
-  const edge=x<x0+step*2||x>=x1-step*2||y<y0+step*2;
-  const center=Math.abs(x-cx)<fw*.28&&y>top+fw*.18&&y<top+fw*.88;
-  if(edge&&a<12)bg.push(color);
-  if(center&&a>245)fg.push(color);
-
- }
- // Learn hair only after the background palette is complete.
- const hair=[];
- for(let y=y0;y<Math.min(y1,top+fw*.20);y+=step)for(let x=x0;x<x1;x+=step){
-  if(Math.abs(x-cx)>=fw*.48)continue;
-  const p=(y*w+x)*4,c=[src[p],src[p+1],src[p+2]];
-  if(bg.length>=8&&Math.min(...bg.map(b=>Math.hypot(c[0]-b[0],c[1]-b[1],c[2]-b[2])))>55)hair.push(c);
- }
- fg.push(...hair);
- if(bg.length<8||fg.length<8)return done('insufficient RGB seeds');
- // Distant fg/bg palette samples are not trustworthy: require separability.
- const distance=(p,c)=>Math.hypot(src[p]-c[0],src[p+1]-c[1],src[p+2]-c[2]);
- const near=(p,colors)=>{let d=Infinity;for(let i=0;i<colors.length;i++){let q=distance(p,colors[i]);if(q<d)d=q;}return d;};
- let separation=0;for(const c of fg)separation+=Math.min(...bg.map(b=>Math.hypot(c[0]-b[0],c[1]-b[1],c[2]-b[2])));
- if(separation/fg.length<26)return done('RGB foreground/background ambiguous');
- // Classification in native pixels. Class 1 = confident foreground, 2 = confident background.
- const cls=new Uint8Array(N),connected=new Uint8Array(N),queue=new Int32Array(N);
+ info.geometry={x:cx,y:top,width:fw};
+ const x0=clamp(Math.floor(cx-fw*1.03),0,w-1),x1=clamp(Math.ceil(cx+fw*1.03),1,w),
+       y0=clamp(Math.floor(top-fw*.58),0,h-1),y1=clamp(Math.ceil(top+fw*.55),1,h);
+ const W=x1-x0,H=y1-y0,N=W*H;
+ if(N<1500||N>1000000||y1<=y0)return done('unsafe head crop');
+ const feat=new Float32Array(N*3),hairSamples=[],backgroundSamples=[],seed=new Uint8Array(N),background=new Uint8Array(N);
+ const step=Math.max(2,Math.floor(fw/70));
  for(let y=0;y<H;y++)for(let x=0;x<W;x++){
-  const X=x0+x,Y=y0+y,p=(Y*w+X)*4,i=y*W+x,b=near(p,bg),f=near(p,fg);
-  if(b+16<f&&b<48)cls[i]=2;
-  else if(f+12<b&&f<65)cls[i]=1;
+  const X=x0+x,Y=y0+y,p=(Y*w+X)*4,i=y*W+x,k=i*3,r=src[p],g=src[p+1],b=src[p+2];
+  feat[k]=.30*r+.59*g+.11*b;feat[k+1]=1.6*(r-g);feat[k+2]=1.6*(g-b);
+  const middle=Math.abs(X-cx)<fw*.18&&Y>top-fw*.29&&Y<top-fw*.13;
+  const outer=(Math.abs(X-cx)>fw*.82||Y<top-fw*.51)&&Y<top+fw*.20;
+  if(middle)seed[i]=1;
+  if(outer)background[i]=1;
+  if(x%step===0&&y%step===0){
+   if(middle)hairSamples.push([feat[k],feat[k+1],feat[k+2]]);
+   if(outer)backgroundSamples.push([feat[k],feat[k+1],feat[k+2]]);
+  }
  }
- // Only exterior-connected background may be removed.
- let head=0,tail=0;for(let i=0;i<N;i++){const x=i%W,y=(i/W)|0;if(cls[i]===2&&(x===0||x===W-1||y===0)){connected[i]=1;queue[tail++]=i;}}
- while(head<tail){const i=queue[head++],x=i%W,y=(i/W)|0;for(const j of [x?i-1:-1,x<W-1?i+1:-1,y?i-W:-1,y<H-1?i+W:-1])if(j>=0&&cls[j]===2&&!connected[j]){connected[j]=1;queue[tail++]=j;}}
- // Head shape is recovered solely from RGB-connected evidence adjacent to
- // existing hair or head. Never synthesize a cap/ellipse or overwrite the face.
- let proposed=0,removable=0;
- const edits=[];
- for(let y=2;y<H-2;y++)for(let x=2;x<W-2;x++){
-  const X=x0+x,Y=y0+y,i=y*W+x,p=(Y*w+X)*4,a=out[p+3];
-  // The face and lower head are immutable; top scalp is likewise never erased.
-  const upper=Y<top+fw*.18,inside=Math.abs(X-cx)<fw*.75;
-  if(!upper||!inside)continue;
-  const f=near(p,fg),b=near(p,bg);
-  let neighbor=false;for(const j of [i-1,i+1,i-W,i+W]){const xx=x0+(j%W),yy=y0+((j/W)|0),k=(yy*w+xx)*4;if(out[k+3]>192||cls[j]===1){neighbor=true;break;}}
-  if(a<160&&cls[i]===1&&neighbor&&f+20<b&&f<46){
-   // Avoid thick artificial crowns by limiting recovery to a thin fringe.
-   let local=0;for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++){const j=i+dy*W+dx;if(cls[j]===1)local++;}
-   if(local>=4){edits.push([p+3,Math.max(a,Math.min(255,Math.round(255*Math.min(1,(b-f)/Math.max(1,b*.65)))))]);proposed++;}
-  }else if(a>0&&a<210&&connected[i]&&b+20<f&&b<35){edits.push([p+3,Math.min(a,Math.round(a*.35))]);removable++;}
+ if(hairSamples.length<16||backgroundSamples.length<16)return done('insufficient RGB hair/background samples');
+ function clusters(samples,K){
+  const n=samples.length,centers=[samples[Math.floor(n/2)].slice()],sq=(a,b)=>{let d=0;for(let j=0;j<3;j++)d+=(a[j]-b[j])**2;return d;};
+  for(let k=1;k<K;k++){
+   let best=-1,pick=null;
+   for(let j=0;j<n;j++){let v=Math.min(...centers.map(c=>sq(c,samples[j])));if(v>best){best=v;pick=samples[j];}}
+   if(best<1)break;centers.push(pick.slice());
+  }
+  for(let it=0;it<6;it++){
+   const sums=centers.map(()=>[0,0,0,0]);
+   for(const a of samples){let index=0,d=Infinity;for(let j=0;j<centers.length;j++){let t=sq(a,centers[j]);if(t<d){d=t;index=j;}}
+    const s=sums[index];for(let z=0;z<3;z++)s[z]+=a[z];s[3]++;
+   }
+   for(let j=0;j<centers.length;j++)if(sums[j][3])for(let z=0;z<3;z++)centers[j][z]=sums[j][z]/sums[j][3];
+  }
+  return centers;
  }
- // A weak or huge proposed edit is less safe than the unmodified baseline.
- if(!edits.length)return done('no confident RGB boundary');
- if(removable>fw*fw*.04)return done('unsafe head change rejected');
- for(const [index,a] of edits){if(a===out[index])continue;if(a>out[index])info.added++;else info.removed++;if(a>0&&a<255)info.soft++;out[index]=a;}
- return done('RGB-connected head boundary refined');
+ const FG=clusters(hairSamples,6),BG=clusters(backgroundSamples,8),avg=a=>a.reduce((s,x)=>s+x,0)/a.length;
+ const separation=avg(hairSamples.map(c=>Math.sqrt(Math.min(...BG.map(b=>(c[0]-b[0])**2+(c[1]-b[1])**2+(c[2]-b[2])**2)))));
+ if(separation<8)return done('RGB hair and backdrop not separable');
+ const score=new Float32Array(N),initial=new Uint8Array(N),fixed=new Uint8Array(N);
+ for(let i=0;i<N;i++){
+  const k=i*3;let df=Infinity,db=Infinity;
+  for(const c of FG){let d=(feat[k]-c[0])**2+(feat[k+1]-c[1])**2+(feat[k+2]-c[2])**2;if(d<df)df=d;}
+  for(const c of BG){let d=(feat[k]-c[0])**2+(feat[k+1]-c[1])**2+(feat[k+2]-c[2])**2;if(d<db)db=d;}
+  score[i]=Math.sqrt(db)-Math.sqrt(df);
+  if(seed[i]){fixed[i]=1;initial[i]=1;}
+  else if(background[i]){fixed[i]=2;initial[i]=0;}
+  else initial[i]=+(score[i]>0);
+ }
+ // Short-range color-sensitive consensus; never use an ellipse or a synthetic hair outline.
+ let label=initial,next=new Uint8Array(N);
+ for(let it=0;it<10;it++){
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+   const i=y*W+x;if(fixed[i]){next[i]=+(fixed[i]===1);continue;}
+   let sum=0,count=0;
+   for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++){
+    let X=x+dx,Y=y+dy;if(X<0||Y<0||X>=W||Y>=H)continue;sum+=label[Y*W+X];count++;
+   }
+   next[i]=+(score[i]*.6+(sum/count-.5)*16>0);
+  }
+  [label,next]=[next,label];
+ }
+ // Erode/dilate a small measured component to reject spurious dark wall streaks.
+ const opened=new Uint8Array(N),disk=[];
+ for(let dy=-4;dy<=4;dy++)for(let dx=-4;dx<=4;dx++)if(dx*dx+dy*dy<=16)disk.push([dx,dy]);
+ for(let y=4;y<H-4;y++)for(let x=4;x<W-4;x++){
+  const i=y*W+x;if(!label[i])continue;
+  let valid=true;for(const [dx,dy] of disk)if(!label[(y+dy)*W+x+dx]){valid=false;break;}
+  if(valid)opened[i]=1;
+ }
+ const dilated=new Uint8Array(N);
+ for(let y=4;y<H-4;y++)for(let x=4;x<W-4;x++)if(opened[y*W+x])
+  for(const [dx,dy] of disk)dilated[(y+dy)*W+x+dx]=1;
+ // Keep only source-supported regions joined to the original RGB hair seed.
+ const seen=new Uint8Array(N),queue=new Int32Array(N);let head=0,tail=0;
+ for(let i=0;i<N;i++)if(seed[i]&&dilated[i]&&!seen[i]){seen[i]=1;queue[tail++]=i;}
+ if(tail<12)return done('no connected hair evidence');
+ while(head<tail){
+  const i=queue[head++],x=i%W,y=(i/W)|0;
+  for(const j of [x?i-1:-1,x<W-1?i+1:-1,y?i-W:-1,y<H-1?i+W:-1])
+   if(j>=0&&dilated[j]&&!seen[j]){seen[j]=1;queue[tail++]=j;}
+ }
+ if(tail>fw*fw*1.65)return done('unsafe connected RGB region');
+ let proposed=0,low=0;
+ for(let i=0;i<N;i++)if(seen[i]){
+  const X=x0+(i%W),Y=y0+Math.floor(i/W),p=(Y*w+X)*4,a=out[p+3];
+  if(Y>=top+fw*.52||src[p+3]===0||score[i]<-14)continue;
+  const confidence=Math.max(.2,Math.min(1,.6+score[i]/24));
+  const value=Math.min(src[p+3],Math.round(255*confidence));
+  if(value>a){proposed++;if(score[i]<0)low++;}
+ }
+ if(proposed<fw*.4||low>proposed*.40)return done('insufficient confident connected RGB foreground');
+ for(let i=0;i<N;i++)if(seen[i]){
+  const X=x0+(i%W),Y=y0+Math.floor(i/W),p=(Y*w+X)*4,a=out[p+3];
+  if(Y>=top+fw*.52||src[p+3]===0||score[i]<-14)continue;
+  const confidence=Math.max(.2,Math.min(1,.6+score[i]/24));
+  const value=Math.min(src[p+3],Math.round(255*confidence));
+  if(value>a){
+   for(let c=0;c<3;c++)out[p+c]=src[p+c];
+   out[p+3]=value;info.added++;if(value<255)info.soft++;
+  }
+ }
+ return done(info.added?'RGB-connected original hair restored':'no validated RGB change');
 }
