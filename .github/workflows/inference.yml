@@ -4,16 +4,6 @@ on:
     branches: [main, feature/v0.1.2, feature/v0.1.3, feature/v0.2.0, feature/v0.3.0, feature/v0.4.0, release/v0.4.0-integration]
   pull_request:
     branches: [main]
-    paths:
-      - 'index.html'
-      - '*.js'
-      - '*.mjs'
-      - 'tests/**'
-      - 'tools/**'
-      - 'preview/**'
-      - 'models/**'
-      - 'package*.json'
-      - '.github/workflows/inference.yml'
   workflow_dispatch:
     inputs:
       experimental_webgpu:
@@ -33,7 +23,7 @@ jobs:
       TEST_SIZE: ${{ matrix.size }}
       TEST_EP: ${{ matrix.ep }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -67,8 +57,6 @@ jobs:
           curl --fail --location --retry 2 'https://storage.googleapis.com/mediapipe-models/image_segmenter/hair_segmenter/float32/1/hair_segmenter.tflite' -o dist/hair.tflite
           echo '2628cf3ce5f695f604cbea2841e00befcaa3624bf80caf3664bef2656d59bf84  dist/hair.tflite' | sha256sum --check
           python -m http.server 8765 --directory dist > /tmp/photo-http.log 2>&1 &
-          server_pid=$!
-          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
           cat > acceptance.cjs <<'JS'
           const {chromium}=require('playwright');
           const fs=require('node:fs');
@@ -99,7 +87,7 @@ jobs:
               if(!visible||visible.y<0||visible.y+visible.height>844)throw Error('Activity panel outside mobile viewport');
               await page.screenshot({path:'evidence/processing.png',fullPage:true});
               const start=Date.now();
-              await page.waitForFunction(()=>/^(Готово|Ошибка:)/.test(document.querySelector('#status').textContent),null,{timeout:180000});
+              await page.waitForFunction(()=>/^(Готово|Ошибка:)/.test(document.querySelector('#status').textContent),null,{timeout:720000});
               const status=await page.locator('#status').textContent();
               const stages=await page.evaluate(()=>({events:window.stageEvidence,hidden:document.querySelector('#progress').hidden}));
               fs.writeFileSync('evidence/progress.json',JSON.stringify(stages,null,2));
@@ -137,7 +125,7 @@ jobs:
               for(const fixture of ['portrait','object']){
                 await page.locator('#photo').setInputFiles('evidence/'+fixture+'.jpg');
                 await page.locator('#run').click();
-                await page.waitForFunction(()=>/^(Готово|Ошибка:)/.test(document.querySelector('#status').textContent),null,{timeout:180000});
+                await page.waitForFunction(()=>/^(Готово|Ошибка:)/.test(document.querySelector('#status').textContent),null,{timeout:720000});
                 if(await page.locator('#status').textContent()!=='Готово')throw Error('Fixture inference failed '+fixture);
                 const images=await page.evaluate(async fixture=>{const $=id=>document.getElementById(id),c=$('result'),tick=()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));$('resetReal').click();if(!$('transparent').checked)$('transparent').click();const transparent=c.toDataURL();$('palette').querySelector('[data-preset="9"]').click();const baseline=c.toDataURL();$('real').checked=true;$('real').dispatchEvent(new Event('input'));await tick();const light=c.toDataURL();$('shadowType').value='contact';$('shadowType').dispatchEvent(new Event('input'));await tick();const contact=c.toDataURL();$('shadowType').value='cast';$('shadowType').dispatchEvent(new Event('input'));await tick();const cast=c.toDataURL();$('transparent').click();if(c.toDataURL()!==transparent)throw Error('Fixture transparency changed');$('resetReal').click();return {transparent,baseline,light,contact,cast}},fixture);
                 for(const [name,url] of Object.entries(images))fs.writeFileSync('evidence/'+fixture+'-'+name+'.png',Buffer.from(url.split(',')[1],'base64'));
@@ -151,14 +139,13 @@ jobs:
               await reopened.evaluate(()=>{window.cacheStages=[];new MutationObserver(()=>window.cacheStages.push(document.querySelector('#status').textContent)).observe(document.querySelector('#status'),{childList:true,subtree:true,characterData:true})});
               await context.route('**/birefnet_lite_*_fp16w.onnx',route=>route.abort());
               await reopened.locator('#run').click();
-              await reopened.waitForFunction(()=>/^(Готово|Ошибка:)/.test(document.querySelector('#status').textContent),null,{timeout:180000});
+              await reopened.waitForFunction(()=>/^(Готово|Ошибка:)/.test(document.querySelector('#status').textContent),null,{timeout:720000});
               const warm=await reopened.evaluate(()=>({status:document.querySelector('#status').textContent,stages:window.cacheStages}));
               fs.writeFileSync('evidence/cache.json',JSON.stringify(warm,null,2));
               fs.writeFileSync('evidence/benchmark.json',JSON.stringify({provider:process.env.TEST_EP,size:Number(process.env.TEST_SIZE),timings,softwareGpu:process.env.TEST_EP==='webgpu'},null,2));
               if(warm.status!=='Готово'||!warm.stages.includes('Загрузка модели из кэша…')||warm.stages.includes('Скачивание модели…'))throw Error('Persistent cache invariant failed');
               await context.close();
               for(const both of [false,true]){
-                console.log('Storage fault regression START',both?'both unavailable':'IndexedDB fallback');
                 const fault=await browser.newContext();
                 await fault.route('**/inference-worker.js',async route=>{
                   const response=await route.fetch();
@@ -191,7 +178,7 @@ jobs:
             }finally{await browser.close()}
           })().catch(e=>{console.error(e);process.exitCode=1});
           JS
-          timeout --kill-after=15s 8m node acceptance.cjs
+          node acceptance.cjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:

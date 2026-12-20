@@ -1,3 +1,50 @@
+function algorithmicClosedForm(src,w,h,out,radius){
+ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+  const n=w*h, base=new Float32Array(n), dist=new Uint8Array(n).fill(255), id=new Int32Array(n).fill(-1),q=new Int32Array(n);let head=0,tail=0;
+  for(let i=0;i<n;i++)base[i]=out[i*4+3]/255;
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){let i=y*w+x,a=base[i];if((a>0&&a<1)||(x&&((a>=.5)!==(base[i-1]>=.5)))||(y&&((a>=.5)!==(base[i-w]>=.5)))){dist[i]=0;q[tail++]=i;}}
+  while(head<tail){let i=q[head++],x=i%w,y=(i/w)|0,d=dist[i]+1;if(d>radius)continue;for(const j of [x?i-1:-1,x<w-1?i+1:-1,y?i-w:-1,y<h-1?i+w:-1])if(j>=0&&dist[j]>d){dist[j]=d;q[tail++]=j;}}
+  if(!tail||tail>220000)return {applied:false,reason:tail?'unknown band exceeds memory budget':'empty band',unknown:tail};
+  for(let k=0;k<tail;k++)id[q[k]]=k;
+  let A=new Float32Array(tail*25),rhs=new Float64Array(tail),vals=new Float64Array(27),ix=new Int32Array(9),mu=new Float64Array(3),xv=new Float64Array(tail),diag=new Float64Array(tail);
+  for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){let count=0,z=0;mu.fill(0);for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){let i=(y+dy)*w+x+dx;ix[z++]=i;if(id[i]>=0)count++;}if(!count)continue;
+   for(let j=0;j<9;j++)for(let c=0;c<3;c++){let a=linear[src[ix[j]*4+c]];vals[j*3+c]=a;mu[c]+=a/9;}
+   let a00=1e-7,a01=0,a02=0,a11=1e-7,a12=0,a22=1e-7;
+   for(let j=0;j<9;j++){let p=j*3,r=vals[p]-mu[0],g=vals[p+1]-mu[1],b=vals[p+2]-mu[2];vals[p]=r;vals[p+1]=g;vals[p+2]=b;a00+=r*r;a01+=r*g;a02+=r*b;a11+=g*g;a12+=g*b;a22+=b*b;}
+   const det=a00*a11*a22+2*a01*a02*a12-a00*a12*a12-a11*a02*a02-a22*a01*a01;
+   if(!(det>0))continue;
+   const m00=(a11*a22-a12*a12)*9/det,m01=(a02*a12-a01*a22)*9/det,m02=(a01*a12-a02*a11)*9/det,m11=(a00*a22-a02*a02)*9/det,m12=(a01*a02-a00*a12)*9/det,m22=(a00*a11-a01*a01)*9/det;
+   for(let j=0;j<9;j++){let row=id[ix[j]];if(row<0)continue;let p=j*3,r=vals[p],g=vals[p+1],b=vals[p+2],c0=m00*r+m01*g+m02*b,c1=m01*r+m11*g+m12*b,c2=m02*r+m12*g+m22*b;
+    for(let k=0;k<9;k++){let value=(j===k?1:0)-(1+c0*vals[k*3]+c1*vals[k*3+1]+c2*vals[k*3+2])/9;if(id[ix[k]]>=0){let off=(((k/3)|0)-((j/3)|0)+2)*5+(k%3-j%3+2);A[row*25+off]+=value;}else rhs[row]-=value*base[ix[k]];}}
+  }
+  // Small screen term anchors ambiguous isolated components; this is a regularized CF variant.
+  const lambda=.015;for(let i=0;i<tail;i++){A[i*25+12]+=lambda;diag[i]=Math.max(lambda,A[i*25+12]);xv[i]=base[q[i]];rhs[i]+=lambda*xv[i];}
+  const r=new Float64Array(tail),z=new Float64Array(tail),p=new Float64Array(tail),ap=new Float64Array(tail);
+  // D17: cache unknown-only adjacency once, preserving the original summation order.
+  const adjacency=tail<=100000?new Int32Array(tail*25).fill(-1):null;
+  if(adjacency)for(let k=0;k<tail;k++){let i=q[k],x=i%w,y=(i/w)|0;for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++){if(x+dx<0||x+dx>=w||y+dy<0||y+dy>=h)continue;adjacency[k*25+(dy+2)*5+dx+2]=id[i+dy*w+dx];}}
+  function mul(v,dst){if(adjacency){for(let k=0;k<tail;k++){let s=0,p=k*25;for(let z=0;z<25;z++){let j=adjacency[p+z];if(j>=0)s+=A[p+z]*v[j];}dst[k]=s;}return;}for(let k=0;k<tail;k++){let i=q[k],x=i%w,y=(i/w)|0,s=0;for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++){if(x+dx<0||x+dx>=w||y+dy<0||y+dy>=h)continue;let j=id[i+dy*w+dx];if(j>=0)s+=A[k*25+(dy+2)*5+dx+2]*v[j];}dst[k]=s;}}
+  mul(xv,ap);let rho=0,norm=0;for(let i=0;i<tail;i++){r[i]=rhs[i]-ap[i];z[i]=r[i]/diag[i];p[i]=z[i];rho+=r[i]*z[i];norm+=rhs[i]*rhs[i];}const tolerance=Math.max(1e-12,norm*1e-8);let iter=0,err=Infinity;
+  for(;iter<120;iter++){err=0;for(let i=0;i<tail;i++)err+=r[i]*r[i];if(err<tolerance)break;mul(p,ap);let den=0;for(let i=0;i<tail;i++)den+=p[i]*ap[i];if(!(den>0))break;let a=rho/den,newrho=0;for(let i=0;i<tail;i++){xv[i]+=a*p[i];r[i]-=a*ap[i];z[i]=r[i]/diag[i];newrho+=r[i]*z[i];}let beta=newrho/rho;for(let i=0;i<tail;i++)p[i]=z[i]+beta*p[i];rho=newrho;}
+  if(!Number.isFinite(err)||err>Math.max(tolerance,norm*.0001))return {applied:false,reason:'PCG residual above threshold',unknown:tail,iterations:iter,residual:Math.sqrt(err/Math.max(norm,1e-12))};
+  for(let k=0;k<tail;k++){let i=q[k],a=clamp(xv[k],0,src[i*4+3]/255);out[i*4+3]=Math.round(a*255);}
+  return {applied:true,unknown:tail,iterations:iter,residual:Math.sqrt(err/Math.max(norm,1e-12))};
+ }
+function algorithmicForegroundRecovery(src,w,h,out){
+ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+  const factor=Math.min(1,Math.sqrt(2000000/(w*h))),w0=Math.max(2,Math.round(w*factor)),h0=Math.max(2,Math.round(h*factor)),levels=Math.ceil(Math.log2(Math.max(w0,h0)));let fp=new Float32Array(3),bp=new Float32Array(3),fc=0,bc=0;
+  for(let i=0;i<w*h;i++){let a=out[4*i+3];if(a>229){fc++;for(let c=0;c<3;c++)fp[c]+=src[4*i+c]/255;}if(a<26){bc++;for(let c=0;c<3;c++)bp[c]+=src[4*i+c]/255;}}
+  for(let c=0;c<3;c++){fp[c]/=fc+1e-5;bp[c]/=bc+1e-5;}
+  let pw=1,ph=1;
+  for(let lev=0;lev<=levels;lev++){let W=Math.round(w0**(lev/levels)),H=Math.round(h0**(lev/levels)),n=W*H,A=new Float32Array(n),I=new Float32Array(n*3),F=new Float32Array(n*3),B=new Float32Array(n*3);
+   for(let y=0;y<H;y++)for(let x=0;x<W;x++){let i=y*W+x,j=Math.floor(y*h/H)*w+Math.floor(x*w/W),k=Math.floor(y*ph/H)*pw+Math.floor(x*pw/W);A[i]=out[j*4+3]/255;for(let c=0;c<3;c++){I[i*3+c]=src[j*4+c]/255;F[i*3+c]=fp[k*3+c];B[i*3+c]=bp[k*3+c];}}
+   let iters=W<=32&&H<=32?10:2;
+   for(let it=0;it<iters;it++)for(let y=0;y<H;y++)for(let x=0;x<W;x++){let i=y*W+x,a=A[i],b=1-a,a00=a*a,a01=a*b,a11=b*b,j=i*3,r0=a*I[j],r1=a*I[j+1],r2=a*I[j+2],s0=b*I[j],s1=b*I[j+1],s2=b*I[j+2];for(const k of [x?i-1:i,x<W-1?i+1:i,y?i-W:i,y<H-1?i+W:i]){let d=1e-5+Math.abs(a-A[k]),p=k*3;a00+=d;a11+=d;r0+=d*F[p];r1+=d*F[p+1];r2+=d*F[p+2];s0+=d*B[p];s1+=d*B[p+1];s2+=d*B[p+2];}let d=a00*a11-a01*a01;F[j]=clamp((a11*r0-a01*s0)/d,0,1);F[j+1]=clamp((a11*r1-a01*s1)/d,0,1);F[j+2]=clamp((a11*r2-a01*s2)/d,0,1);B[j]=clamp((a00*s0-a01*r0)/d,0,1);B[j+1]=clamp((a00*s1-a01*r1)/d,0,1);B[j+2]=clamp((a00*s2-a01*r2)/d,0,1);}
+   fp=F;bp=B;pw=W;ph=H;
+  }
+  let changed=0;for(let y=0;y<h;y++)for(let x=0;x<w;x++){let i=(y*w+x)*4,a=out[i+3];if(a===0||a===255)continue;let j=(Math.floor(y*ph/h)*pw+Math.floor(x*pw/w))*3;for(let c=0;c<3;c++){let v=Math.round(fp[j+c]*255);if(v!==out[i+c])changed++;out[i+c]=v;}}
+  return {applied:true,workWidth:pw,workHeight:ph,changedChannels:changed};
+ }
 function d9(src,w,h,opts={}){
  const requestedLock=opts.rgbLock!==false;opts={...opts,rgbLock:true};
  const t=Date.now(),clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -117,54 +164,10 @@ function d9(src,w,h,opts={}){
  }
  // D10: Levin et al. closed-form matting, compact unknown-only Laplacian / Jacobi PCG.
  // Adapted from PyMatting cf_laplacian and estimate_alpha_cf (MIT, 2020 PyMatting).
- function closedForm(){
-  const n=w*h, base=new Float32Array(n), dist=new Uint8Array(n).fill(255), id=new Int32Array(n).fill(-1),q=new Int32Array(n);let head=0,tail=0;
-  for(let i=0;i<n;i++)base[i]=out[i*4+3]/255;
-  for(let y=0;y<h;y++)for(let x=0;x<w;x++){let i=y*w+x,a=base[i];if((a>0&&a<1)||(x&&((a>=.5)!==(base[i-1]>=.5)))||(y&&((a>=.5)!==(base[i-w]>=.5)))){dist[i]=0;q[tail++]=i;}}
-  const radius=4;
-  while(head<tail){let i=q[head++],x=i%w,y=(i/w)|0,d=dist[i]+1;if(d>radius)continue;for(const j of [x?i-1:-1,x<w-1?i+1:-1,y?i-w:-1,y<h-1?i+w:-1])if(j>=0&&dist[j]>d){dist[j]=d;q[tail++]=j;}}
-  if(!tail||tail>220000)return {applied:false,reason:tail?'unknown band exceeds memory budget':'empty band',unknown:tail};
-  for(let k=0;k<tail;k++)id[q[k]]=k;
-  let A=new Float32Array(tail*25),rhs=new Float64Array(tail),vals=new Float64Array(27),ix=new Int32Array(9),mu=new Float64Array(3),xv=new Float64Array(tail),diag=new Float64Array(tail);
-  for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){let count=0,z=0;mu.fill(0);for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){let i=(y+dy)*w+x+dx;ix[z++]=i;if(id[i]>=0)count++;}if(!count)continue;
-   for(let j=0;j<9;j++)for(let c=0;c<3;c++){let a=linear[src[ix[j]*4+c]];vals[j*3+c]=a;mu[c]+=a/9;}
-   let a00=1e-7,a01=0,a02=0,a11=1e-7,a12=0,a22=1e-7;
-   for(let j=0;j<9;j++){let p=j*3,r=vals[p]-mu[0],g=vals[p+1]-mu[1],b=vals[p+2]-mu[2];vals[p]=r;vals[p+1]=g;vals[p+2]=b;a00+=r*r;a01+=r*g;a02+=r*b;a11+=g*g;a12+=g*b;a22+=b*b;}
-   const det=a00*a11*a22+2*a01*a02*a12-a00*a12*a12-a11*a02*a02-a22*a01*a01;
-   if(!(det>0))continue;
-   const m00=(a11*a22-a12*a12)*9/det,m01=(a02*a12-a01*a22)*9/det,m02=(a01*a12-a02*a11)*9/det,m11=(a00*a22-a02*a02)*9/det,m12=(a01*a02-a00*a12)*9/det,m22=(a00*a11-a01*a01)*9/det;
-   for(let j=0;j<9;j++){let row=id[ix[j]];if(row<0)continue;let p=j*3,r=vals[p],g=vals[p+1],b=vals[p+2],c0=m00*r+m01*g+m02*b,c1=m01*r+m11*g+m12*b,c2=m02*r+m12*g+m22*b;
-    for(let k=0;k<9;k++){let value=(j===k?1:0)-(1+c0*vals[k*3]+c1*vals[k*3+1]+c2*vals[k*3+2])/9;if(id[ix[k]]>=0){let off=(((k/3)|0)-((j/3)|0)+2)*5+(k%3-j%3+2);A[row*25+off]+=value;}else rhs[row]-=value*base[ix[k]];}}
-  }
-  // Small screen term anchors ambiguous isolated components; this is a regularized CF variant.
-  const lambda=.015;for(let i=0;i<tail;i++){A[i*25+12]+=lambda;diag[i]=Math.max(lambda,A[i*25+12]);xv[i]=base[q[i]];rhs[i]+=lambda*xv[i];}
-  const r=new Float64Array(tail),z=new Float64Array(tail),p=new Float64Array(tail),ap=new Float64Array(tail);
-  // D17: cache unknown-only adjacency once, preserving the original summation order.
-  const adjacency=tail<=100000?new Int32Array(tail*25).fill(-1):null;
-  if(adjacency)for(let k=0;k<tail;k++){let i=q[k],x=i%w,y=(i/w)|0;for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++){if(x+dx<0||x+dx>=w||y+dy<0||y+dy>=h)continue;adjacency[k*25+(dy+2)*5+dx+2]=id[i+dy*w+dx];}}
-  function mul(v,dst){if(adjacency){for(let k=0;k<tail;k++){let s=0,p=k*25;for(let z=0;z<25;z++){let j=adjacency[p+z];if(j>=0)s+=A[p+z]*v[j];}dst[k]=s;}return;}for(let k=0;k<tail;k++){let i=q[k],x=i%w,y=(i/w)|0,s=0;for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++){if(x+dx<0||x+dx>=w||y+dy<0||y+dy>=h)continue;let j=id[i+dy*w+dx];if(j>=0)s+=A[k*25+(dy+2)*5+dx+2]*v[j];}dst[k]=s;}}
-  mul(xv,ap);let rho=0,norm=0;for(let i=0;i<tail;i++){r[i]=rhs[i]-ap[i];z[i]=r[i]/diag[i];p[i]=z[i];rho+=r[i]*z[i];norm+=rhs[i]*rhs[i];}const tolerance=Math.max(1e-12,norm*1e-8);let iter=0,err=Infinity;
-  for(;iter<120;iter++){err=0;for(let i=0;i<tail;i++)err+=r[i]*r[i];if(err<tolerance)break;mul(p,ap);let den=0;for(let i=0;i<tail;i++)den+=p[i]*ap[i];if(!(den>0))break;let a=rho/den,newrho=0;for(let i=0;i<tail;i++){xv[i]+=a*p[i];r[i]-=a*ap[i];z[i]=r[i]/diag[i];newrho+=r[i]*z[i];}let beta=newrho/rho;for(let i=0;i<tail;i++)p[i]=z[i]+beta*p[i];rho=newrho;}
-  if(!Number.isFinite(err)||err>Math.max(tolerance,norm*.0001))return {applied:false,reason:'PCG residual above threshold',unknown:tail,iterations:iter,residual:Math.sqrt(err/Math.max(norm,1e-12))};
-  for(let k=0;k<tail;k++){let i=q[k],a=clamp(xv[k],0,src[i*4+3]/255);out[i*4+3]=Math.round(a*255);}
-  return {applied:true,unknown:tail,iterations:iter,residual:Math.sqrt(err/Math.max(norm,1e-12))};
- }
+ function closedForm(){return algorithmicClosedForm(src,w,h,out,4);}
  // PyMatting estimate_foreground_ml (MIT, copyright 2020 PyMatting).
  // Port of Germer et al. 2020 multilevel foreground/background estimation, with bounded work resolution.
- function foregroundML(){
-  const factor=Math.min(1,Math.sqrt(2000000/(w*h))),w0=Math.max(2,Math.round(w*factor)),h0=Math.max(2,Math.round(h*factor)),levels=Math.ceil(Math.log2(Math.max(w0,h0)));let fp=new Float32Array(3),bp=new Float32Array(3),fc=0,bc=0;
-  for(let i=0;i<w*h;i++){let a=out[4*i+3];if(a>229){fc++;for(let c=0;c<3;c++)fp[c]+=src[4*i+c]/255;}if(a<26){bc++;for(let c=0;c<3;c++)bp[c]+=src[4*i+c]/255;}}
-  for(let c=0;c<3;c++){fp[c]/=fc+1e-5;bp[c]/=bc+1e-5;}
-  let pw=1,ph=1;
-  for(let lev=0;lev<=levels;lev++){let W=Math.round(w0**(lev/levels)),H=Math.round(h0**(lev/levels)),n=W*H,A=new Float32Array(n),I=new Float32Array(n*3),F=new Float32Array(n*3),B=new Float32Array(n*3);
-   for(let y=0;y<H;y++)for(let x=0;x<W;x++){let i=y*W+x,j=Math.floor(y*h/H)*w+Math.floor(x*w/W),k=Math.floor(y*ph/H)*pw+Math.floor(x*pw/W);A[i]=out[j*4+3]/255;for(let c=0;c<3;c++){I[i*3+c]=src[j*4+c]/255;F[i*3+c]=fp[k*3+c];B[i*3+c]=bp[k*3+c];}}
-   let iters=W<=32&&H<=32?10:2;
-   for(let it=0;it<iters;it++)for(let y=0;y<H;y++)for(let x=0;x<W;x++){let i=y*W+x,a=A[i],b=1-a,a00=a*a,a01=a*b,a11=b*b,j=i*3,r0=a*I[j],r1=a*I[j+1],r2=a*I[j+2],s0=b*I[j],s1=b*I[j+1],s2=b*I[j+2];for(const k of [x?i-1:i,x<W-1?i+1:i,y?i-W:i,y<H-1?i+W:i]){let d=1e-5+Math.abs(a-A[k]),p=k*3;a00+=d;a11+=d;r0+=d*F[p];r1+=d*F[p+1];r2+=d*F[p+2];s0+=d*B[p];s1+=d*B[p+1];s2+=d*B[p+2];}let d=a00*a11-a01*a01;F[j]=clamp((a11*r0-a01*s0)/d,0,1);F[j+1]=clamp((a11*r1-a01*s1)/d,0,1);F[j+2]=clamp((a11*r2-a01*s2)/d,0,1);B[j]=clamp((a00*s0-a01*r0)/d,0,1);B[j+1]=clamp((a00*s1-a01*r1)/d,0,1);B[j+2]=clamp((a00*s2-a01*r2)/d,0,1);}
-   fp=F;bp=B;pw=W;ph=H;
-  }
-  let changed=0;for(let y=0;y<h;y++)for(let x=0;x<w;x++){let i=(y*w+x)*4,a=out[i+3];if(a===0||a===255)continue;let j=(Math.floor(y*ph/h)*pw+Math.floor(x*pw/w))*3;for(let c=0;c<3;c++){let v=Math.round(fp[j+c]*255);if(v!==out[i+c])changed++;out[i+c]=v;}}
-  return {applied:true,workWidth:pw,workHeight:ph,changedChannels:changed};
- }
+ function foregroundML(){return algorithmicForegroundRecovery(src,w,h,out);}
  const cf=opts.closedForm===true?closedForm():{applied:false,reason:'disabled'};
  // ML reconstructs foreground from original image, not previous dehalo.
  let ml={applied:false,reason:'RGB Lock'};if(!requestedLock)ml=foregroundML();
