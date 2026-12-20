@@ -50,7 +50,7 @@ $('photo').onchange=()=>g3Load($('photo').files[0]);
 $('resolution').onchange=()=>{if(g3CurrentFile)g3Load(g3CurrentFile);};
 const chainNames={cf:'Closed Form Matting',foreground:'Foreground Recovery',floor:'Connected Floor Cleanup',chroma:'Chromatic Cleanup',texture:'Group Texture',region:'Region Refine',fusion:'D20 Fusion',anatomy:'Human Geometry',head:'Independent RGB Head',shoulder:'Shoulder Cleanup'};
 let chainOrder=Object.keys(chainNames),chainCustom=false,chainImages=[];
-function chainDefaults(){return [...($('cf').checked?['cf']:[]),...(!$('lock').checked?['foreground']:[]),'floor','chroma','texture',...($('region').checked?['region']:[]),...($('d20').checked?['fusion',...($('scheme').value!=='portrait'?['anatomy']:[])]:[]),...($('scheme').value==='portrait'?['head']:[]),...($('shoulder-clean').checked?['shoulder']:[])];}
+function chainDefaults(){return [...($('cf').checked?['cf']:[]),...(!$('lock').checked?['foreground']:[]),'floor','chroma','texture',...($('region').checked?['region']:[]),...($('d20').checked?['fusion',...(!['smart','portrait'].includes($('scheme').value)?['anatomy']:[])]:[]),...(['smart','portrait'].includes($('scheme').value)?['head']:[]),...($('shoulder-clean').checked?['shoulder']:[])];}
 let chainEnabled=new Set(chainDefaults());
 const parameterSchema=chainParameterSchema();let chainParameters={},chainStrengths={},draggedChain=null,expandedChain=null;
 const chainIds=()=>chainOrder.filter(id=>chainEnabled.has(id));

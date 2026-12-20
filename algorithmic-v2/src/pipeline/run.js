@@ -57,7 +57,7 @@ function runD13(src,w,h,opts={}){
  head:()=>{if(route!=='automatic-classic')return false;result.metrics.rgbHead=independentRGBHead(src,w,h,result.pixels,parameters.head);return true;},
  shoulder:()=>{result.metrics.shoulderClean=shoulderBackdropCleanup(src,w,h,result.pixels,result.metrics.rgbHead?.geometry,parameters.shoulder);return true;}
  };
- const defaults=['floor','chroma','texture',...(opts.region===true?['region']:[]),...(opts.d20!==false?['fusion',...(opts.scheme!=='portrait'?['anatomy']:[])]:[]),...(opts.scheme==='portrait'?['head']:[]),...(opts.shoulderClean===true?['shoulder']:[])];
+ const defaults=['floor','chroma','texture',...(opts.region===true?['region']:[]),...(opts.d20!==false?['fusion',...(!['smart','portrait',undefined].includes(opts.scheme)?['anatomy']:[])]:[]),...(['smart','portrait',undefined].includes(opts.scheme)?['head']:[]),...(opts.shoulderClean===true?['shoulder']:[])];
  const chain=opts.chain??defaults;
  if(!Array.isArray(chain)||new Set(chain).size!==chain.length||chain.some(k=>!Object.hasOwn(registry,k)))throw Error('Invalid algorithm chain');
  if(opts.textureStrength!==undefined&&![3,4].includes(opts.textureStrength))throw Error('Invalid texture strength');
