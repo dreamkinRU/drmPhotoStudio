@@ -118,5 +118,35 @@ function independentRGBHead(src,w,h,out){
    out[p+3]=value;info.added++;if(value<255)info.soft++;
   }
  }
+ // RGB-continuous internal hairline bridges: both observed ends must be intact.
+ // Never invent an outer silhouette, alter existing face pixels, or copy pixels from elsewhere.
+ let bridged=0;
+ const left=clamp(Math.floor(cx-fw*.50),0,w-1),right=clamp(Math.ceil(cx+fw*.50),0,w);
+ const lo=clamp(Math.floor(top-fw*.27),1,h-2),hi=clamp(Math.ceil(top+fw*.34),lo+1,h-1);
+ for(let x=left;x<right;x++){
+  let y=lo;
+  while(y<hi){
+   const a=out[(y*w+x)*4+3];if(a>=128){y++;continue;}
+   const begin=y;while(y<hi&&out[(y*w+x)*4+3]<128)y++;
+   const end=y-1,len=end-begin+1;
+   if(begin<=lo||end>=hi-1||len>fw*.16)continue;
+   if(out[((begin-1)*w+x)*4+3]<80||out[((end+1)*w+x)*4+3]<80)continue;
+   let sum=0,large=0;
+   for(let Y=begin;Y<=end+1;Y++){
+    const a=((Y-1)*w+x)*4,b=(Y*w+x)*4;
+    const dist=Math.hypot(src[b]-src[a],src[b+1]-src[a+1],src[b+2]-src[a+2]);
+    sum+=dist;if(dist>75)large++;
+   }
+   if(sum/(len+1)>30||large>2)continue;
+   for(let Y=begin;Y<=end;Y++){
+    const p=(Y*w+x)*4,value=src[p+3];
+    if(value>out[p+3]){
+     for(let c=0;c<3;c++)out[p+c]=src[p+c];
+     out[p+3]=value;bridged++;info.added++;
+    }
+   }
+  }
+ }
+ info.bridgeAdded=bridged;
  return done(info.added?'RGB-connected original hair restored':'no validated RGB change');
 }
