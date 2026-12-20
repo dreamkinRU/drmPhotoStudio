@@ -80,7 +80,7 @@ async function runCase(name, input, options = {}) {
   });
   try {
     await page.goto(pageUrl);
-    assert.equal(await page.locator('#scheme option').count(), 4, 'Four selectable processing schemes required');
+    assert.equal(await page.locator('#scheme option').count(), 5, 'Five selectable processing schemes required');
     if (options.scheme) await page.locator('#scheme').selectOption(options.scheme);
     assert.equal(await page.title(), 'drmPhotoStudio Algorithmic v2');
     assert.equal(await page.locator('#resolution').inputValue(), '4');
@@ -247,6 +247,11 @@ try {
   assert.equal(ref2Desktop.h, 775);
   const ref2Mobile = await runCase('ref2-sweater-mobile', fixture, {viewport: mobile, mobile: true});
   assert.deepEqual(ref2Mobile.zones, ref2Desktop.zones);
+  const portrait = await runCase('ref2-sweater-portrait', fixture, {scheme: 'portrait'});
+  assert.ok(portrait.zones['crown-core'].foreground >= 2280, 'Portrait mode must recover the crown from the original photograph');
+  assert.deepEqual(portrait.zones.face, ref2Desktop.zones.face, 'Portrait mode must freeze the face alpha');
+  assert.deepEqual(portrait.zones['background-above-shoulder'], ref2Desktop.zones['background-above-shoulder'], 'Portrait mode must not change shoulder background');
+  assert.ok(portrait.metrics.crown?.added > 0, 'Portrait mode must produce a real alpha change');
   assert.equal(report.strands.length, 4);
   assert.equal(ref2Mobile.w, 704);
   assert.equal(ref2Mobile.h, 775);
@@ -283,7 +288,7 @@ try {
 
   assert.deepEqual(report.externalRequests, [], 'Algorithmic v2 attempted external HTTP requests');
   assert.deepEqual(report.pageErrors, [], 'Algorithmic v2 produced browser page errors');
-  assert.equal(report.cases.length, 9);
+  assert.equal(report.cases.length, 10);
   console.log('=== ALGORITHMIC V2 OFFLINE TESTS DONE ===');
 } finally {
   await fs.writeFile(path.join(out, 'report.json'), JSON.stringify(report, null, 2));

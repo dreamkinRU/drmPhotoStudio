@@ -4,6 +4,7 @@ function runD13(src,w,h,opts={}){
  if(manual){result=d12(src,w,h,opts);route='manual-contour';}
  else if(opts.scheme==='classic'){result=d9(src,w,h,{...opts,portraitRefine:true,strandRefine:opts.hair!==false});result.metrics.chromaRemoved=chromaticCleanup(src,w,h,result.pixels,result.metrics.headRegion);}
  else if(opts.scheme==='uniform'){result=flatBackdrop(src,w,h,opts);if(result)route=result.metrics.route;else{fallback='uniform route not applicable';result=d9(src,w,h,{...opts,portraitRefine:true,strandRefine:opts.hair!==false});result.metrics.chromaRemoved=chromaticCleanup(src,w,h,result.pixels,result.metrics.headRegion);}}
+ else if(opts.scheme==='portrait'){result=d9(src,w,h,{...opts,portraitRefine:true,strandRefine:opts.hair!==false});result.metrics.chromaRemoved=chromaticCleanup(src,w,h,result.pixels,result.metrics.headRegion);}
  else if(opts.scheme==='group'){groupContours=autoContours(src,w,h);if(groupContours.length===2){try{result=d12(src,w,h,{...opts,points:groupContours[0],contours:groupContours.slice(1),band:.055,autoGroup:true,stage:5,hair:false,closedForm:true});route='automatic-group';}catch(e){fallback=String(e.message||e);}}if(!result){fallback=fallback||'group contours unavailable';result=d9(src,w,h,{...opts,portraitRefine:true,strandRefine:opts.hair!==false});result.metrics.chromaRemoved=chromaticCleanup(src,w,h,result.pixels,result.metrics.headRegion);}}
  else {result=flatBackdrop(src,w,h,opts);if(result)route=result.metrics.route;const contours=result?[]:autoContours(src,w,h);if(contours.length===2){groupContours=contours;try{result=d12(src,w,h,{...opts,points:contours[0],contours:contours.slice(1),band:.055,autoGroup:true,stage:5,hair:false,closedForm:true});route='automatic-group';}catch(e){fallback=String(e.message||e);}}
   if(!result){result=d9(src,w,h,{...opts,portraitRefine:true,strandRefine:opts.hair!==false});result.metrics.chromaRemoved=chromaticCleanup(src,w,h,result.pixels,result.metrics.headRegion);}
@@ -15,6 +16,10 @@ function runD13(src,w,h,opts={}){
  if(route==='automatic-group'&&opts.region===true&&!(opts.strokes?.length)){try{result.metrics.region=regionRefine(src,w,h,result.pixels,groupContours);}catch(e){result.metrics.region={changed:0,reason:String(e.message||e)};}}
  if(route==='automatic-classic'&&opts.d20!==false){try{const d20=d20Fusion(src,w,h,result.pixels,opts);result.pixels=d20.pixels;result.metrics.d20=d20.metrics;}catch(e){result.metrics.d20={selected:'D18',reason:String(e.message||e),changed:0};}}
  if(route==='automatic-classic'&&opts.d20!==false){try{result.metrics.d22=humanGeometry22(src,w,h,result.pixels);}catch(e){result.metrics.d22={changed:0,reason:String(e.message||e)};}}
+ if(opts.scheme==='portrait'&&route==='automatic-classic'){
+  try{result.metrics.crown=recoverPortraitCrown(src,w,h,result.pixels);}
+  catch(e){result.metrics.crown={added:0,reason:String(e.message||e)};}
+ }
  // D34: owner contour marks are applied LAST, after every automatic stage,
  // on every route. Automatic recovery still runs everywhere else; the marks
  // always win. kind=1 keeps native alpha+RGB, kind=-1 clears.

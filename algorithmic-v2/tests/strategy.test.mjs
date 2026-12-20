@@ -10,10 +10,11 @@ test('manual scheme selector runs standalone classic, uniform and group routes',
   autoContours:()=>[[[0,0],[1,0],[1,1]],[[0,0],[1,0],[1,1]]],
   d12:src=>fake(src,'manual-contour'),chromaticCleanup:()=>0,textureCleanup:()=>({changed:0}),
   regionRefine:()=>({changed:0}),d20Fusion:()=>{throw Error('disabled')},humanGeometry22:()=>{throw Error('disabled')},
+  recoverPortraitCrown:()=>({added:16,reason:'restored'}),
  };
  const runner=runInNewContext(source+'\nrunD13',context);
  const image=new Uint8ClampedArray(4*4*4);for(let i=3;i<image.length;i+=4)image[i]=255;
- for(const [scheme,route] of [['classic','automatic-classic'],['uniform','automatic-uniform'],['group','automatic-group'],['smart','automatic-uniform']]){
+ for(const [scheme,route] of [['classic','automatic-classic'],['uniform','automatic-uniform'],['group','automatic-group'],['portrait','automatic-classic'],['smart','automatic-uniform']]){
   const result=runner(image,4,4,{scheme,d20:false,region:false,strokes:[]});
   assert.equal(result.metrics.route,route,scheme);assert.equal(result.metrics.scheme,scheme);
  }
