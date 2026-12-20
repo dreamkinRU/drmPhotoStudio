@@ -69,3 +69,10 @@ Read and update [the release lessons and omission checklist](../docs/release-les
 - Public path: PENDING; `/v2/` is forbidden because it is an immutable legacy package.
 - Version and release type: PENDING.
 - Tag, Pages deployment, and publication: PENDING explicit owner approval.
+
+
+### PR52 — Desktop chain controls (Draft)
+- Drag handle or arrow keys reorder stages; clicking a stage name toggles it. Each stage has its own numerical threshold and mix, with a single expanded panel and individual reset.
+- The Worker validates finite values and allowed ranges before segmentation, processes the exact active array, and reports executed/skipped stages in that order. Zero strength skips computation; manual correction still runs last.
+- JSON v3 preserves the queue, parameters, mix, base segmentation settings, and texture mode; v2 import remains supported. A rejected import leaves state unchanged.
+- Windows Chromium CI exercises actual mouse drag/drop, stage reset, single accordion, Worker order, and PNG byte equality, and creates 400%/800% crops from the sole pinned ref2 fixture. The default thresholds are unchanged from the prior candidate. Visual acceptance remains PENDING; no Stable edits or publication.

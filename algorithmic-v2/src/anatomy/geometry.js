@@ -1,6 +1,6 @@
 /* D21: conservative close-up head recovery. Geometry and image-local evidence only.
    It is not a trained face detector. No reconstructed RGB, no template cut. */
-function humanGeometry22(src,w,h,out){
+function humanGeometry22(src,w,h,out,minLoss=.10){
  const start=performance.now(), sc=Math.min(1,280/Math.max(w,h)), W=Math.max(2,Math.round(w*sc)),H=Math.max(2,Math.round(h*sc)),N=W*H;
  const A=new Float32Array(N),L=new Float32Array(N),S=new Float32Array(N),C=new Float32Array(N),CR=new Float32Array(N),CB=new Float32Array(N);
  const clamp=(v,l=0,r=1)=>Math.max(l,Math.min(r,v)),median=a=>a.slice().sort((x,y)=>x-y)[Math.floor(a.length/2)]||0;
@@ -46,7 +46,7 @@ function humanGeometry22(src,w,h,out){
  let total=0,lost=0,leftLoss=0,rightLoss=0,leftN=0,rightN=0,warm=0,bright=0,shadow=0;
  for(let y=0;y<H;y++)for(let x=0;x<W;x++){let z=((x-cx)/(rx*.82))**2+((y-cy)/(ry*.88))**2;if(z>1)continue;let i=y*W+x;total++;lost+=1-A[i];warm+=S[i];if(x<cx){leftN++;leftLoss+=1-A[i];}else{rightN++;rightLoss+=1-A[i];}if(A[i]<.35){bright+=+(L[i]>195);shadow+=+(L[i]<83);}}
  const loss=lost/Math.max(1,total),asym=Math.abs(leftLoss/Math.max(1,leftN)-rightLoss/Math.max(1,rightN));Object.assign(detail,{loss,asym,warm:warm/total,bright,shadow});
- if(loss<.10||asym<.10||warm/total<.20||bright+shadow<lost*.27)return done('no large illumination-related facial dropout');
+ if(loss<minLoss||asym<.10||warm/total<.20||bright+shadow<lost*.27)return done('no large illumination-related facial dropout');
  // Retain every existing foreground pixel. Recover only missing alpha inside the head envelope,
  // supported either by the opposite half or by the interior facial geometry.
  const mirrorSide=leftLoss/Math.max(1,leftN)<rightLoss/Math.max(1,rightN)?-1:1;

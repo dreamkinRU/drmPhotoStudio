@@ -38,6 +38,7 @@ approval.
 | L-24 | `GITHUB_SHA` is treated as the tested PR head. | On `pull_request` it identifies the merge commit, so evidence can claim the wrong source identity. | Read `pull_request.head.sha` from the event payload, unit-test the fallback, and independently match artifact head SHA to the run/PR head. |
 | L-25 | A named crop misses the intended landmark. | The ref2 crown can disappear outside the old x=470 strip. | Verify central and edge coordinates against the source, retain the legacy crop, and report actual alpha counts for each zone. |
 | L-26 | Only PRs to main trigger offline CI. | An integration PR could lack independent browser evidence. | Test the integration target and path filters, then verify actual PR runs. |
+| L-27 | A reordered list or parameter slider is mistaken for execution evidence. | The worker can still use the old sequence, stale parameters, or no-op stages. | Compare the active UI order to every Worker journal entry, drive real mouse drag/drop, test numerical bounds and stage reset, and require the actual downloaded PNG and zoomed evidence in Windows desktop CI ([PR #52](https://github.com/dreamkinRU/drmPhotoStudio/pull/52)). |
 
 ## Before opening or updating a PR
 

@@ -1,7 +1,7 @@
 /* Optional shoulder cleanup: image-local RGB background vs garment evidence.
  * Only exterior-connected pixels may be cleared, and RGB is never modified.
  * No geometric fill and no trained models. */
-function shoulderBackdropCleanup(src,w,h,out,headReference){
+function shoulderBackdropCleanup(src,w,h,out,headReference,minMargin=10){
  const t=Date.now(),info={removed:0,components:0,reason:'',ms:0};
  const done=reason=>{info.reason=reason;info.ms=Date.now()-t;return info;};
  if(w<160||h<160||w*h>12000000||src.length!==w*h*4||out.length!==src.length)return done('unsupported image');
@@ -59,7 +59,7 @@ function shoulderBackdropCleanup(src,w,h,out,headReference){
   for(let y=0;y<H;y++)for(let x=0;x<W;x++){
    let i=y*W+x,p=((y+y0)*w+x+x0)*4,r=src[p],g=src[p+1],b=src[p+2];
    const db=near(r,g,b,B),df=near(r,g,b,F),lum=(r+g+b)/3;
-   if(db+10<df&&db<53&&lum<lumF*.82)candidate[i]=1;
+   if(db+minMargin<df&&db<53&&lum<lumF*.82)candidate[i]=1;
   }
   let head=0,tail=0;
   for(let x=0;x<W;x++)if(candidate[x]){seen[x]=1;queue[tail++]=x;}
@@ -95,7 +95,7 @@ function shoulderBackdropCleanup(src,w,h,out,headReference){
    const distance=(r,g,b,c)=>Math.hypot(r-c[0],g-c[1],b-c[2]);
    for(let x=edge;side<0?x<inner:x>inner;x-=side){
     const p=(y*w+x)*4,r=src[p],g=src[p+1],b=src[p+2],bDist=distance(r,g,b,bc),fDist=distance(r,g,b,fc);
-    if(bDist+18>fDist||(r+g+b)/3>fLum*.77)break;
+    if(bDist+minMargin+8>fDist||(r+g+b)/3>fLum*.77)break;
     if(out[p+3]){out[p+3]=0;info.removed++;sleeveRemoved++;}
    }
   }

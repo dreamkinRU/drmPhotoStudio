@@ -21,7 +21,7 @@ jobs:
       - run: node --test algorithmic-v2/tests/*.test.mjs
   browser:
     needs: static
-    runs-on: ubuntu-24.04
+    runs-on: windows-latest
     timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
@@ -31,13 +31,14 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: |
-            ~/.npm
-            ~/.cache/ms-playwright
+            ~/AppData/Local/npm-cache
+            ~/AppData/Local/ms-playwright
           key: offline-playwright-${{ runner.os }}-${{ runner.arch }}-1.55.0
       - run: |
           npm install --no-save --prefer-offline playwright@1.55.0
-          npx playwright install --with-deps chromium
-      - run: timeout --kill-after=15s 4m node algorithmic-v2/browser.test.mjs
+          npx playwright install chromium
+      - run: node algorithmic-v2/browser.test.mjs
+        timeout-minutes: 4
       - uses: actions/upload-artifact@v4
         if: always()
         with:

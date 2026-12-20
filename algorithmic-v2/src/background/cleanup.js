@@ -33,14 +33,14 @@ function flatBackdrop(src,w,h,opts={}){
 }
 
 // D14: remove a connected, chromatically coherent backdrop around a single head.
-function chromaticCleanup(src,w,h,out,head){
+function chromaticCleanup(src,w,h,out,head,minCosine=.79){
  if(!head)return 0;const [cx,top,ww,hh]=head,n=w*h,limit=Math.min(h,Math.ceil((top+hh*1.88)*h)),left=(cx-ww*.38)*w,right=(cx+ww*.38)*w;
  const samples=[],step=Math.max(1,Math.floor(Math.min(w,h)/180));
  for(let y=0;y<h*.5;y+=step)for(let x=0;x<w;x+=step){if(x>w*.15&&x<w*.85)continue;let p=(y*w+x)*4;if(out[p+3]>7)continue;let r=src[p],g=src[p+1],b=src[p+2];samples.push([r-g,b-g,(r+g+b)/3]);}
  if(samples.length<30)return 0;const med=a=>a.sort((x,y)=>x-y)[a.length>>1],u=med(samples.map(v=>v[0])),v=med(samples.map(v=>v[1])),l=med(samples.map(v=>v[2])),m=Math.hypot(u,v);
  if(m<22||samples.filter(([a,b])=>Math.hypot(a,b)>10&&(a*u+b*v)/(Math.hypot(a,b)*m)>.85).length<samples.length*.83)return 0;
  // Avoid a background family that is also common in the central foreground (e.g. blue garment).
- function matches(p){let r=src[p],g=src[p+1],b=src[p+2],a=r-g,c=b-g,z=Math.hypot(a,c),lum=(r+g+b)/3;return z>Math.max(9,m*.13)&&(a*u+c*v)/Math.max(1,z*m)>.79&&lum>Math.max(60,l*.52)&&lum<Math.min(250,l*2.35);}
+ function matches(p){let r=src[p],g=src[p+1],b=src[p+2],a=r-g,c=b-g,z=Math.hypot(a,c),lum=(r+g+b)/3;return z>Math.max(9,m*.13)&&(a*u+c*v)/Math.max(1,z*m)>minCosine&&lum>Math.max(60,l*.52)&&lum<Math.min(250,l*2.35);}
  let cnt=0,collision=0;for(let y=Math.max(0,Math.floor((top+hh*.15)*h));y<Math.min(h,(top+hh*.85)*h);y+=step)for(let x=Math.max(0,Math.floor(left));x<Math.min(w,right);x+=step){let p=(y*w+x)*4;if(out[p+3]>=240){cnt++;if(matches(p))collision++;}}
  if(cnt<30||collision/cnt>.025)return 0;
  const candidate=new Uint8Array(limit*w),queue=new Int32Array(candidate.length);let qh=0,qt=0;
@@ -54,7 +54,7 @@ function chromaticCleanup(src,w,h,out,head){
 }
 
 // D15: group-only, image-specific texture evidence with protected body cores.
-function textureCleanup(src,w,h,out,contours,stage=3){
+function textureCleanup(src,w,h,out,contours,stage=3,minMargin=2){
  if(contours.length!==2)return {removed:0,reason:'requires two anchors'};
  const scale=Math.min(1,420/Math.max(w,h)),W=Math.max(2,Math.round(w*scale)),H=Math.max(2,Math.round(h*scale)),N=W*H;
  const R=new Float32Array(N*3),A=new Float32Array(N),L=new Float32Array(N),f=new Float32Array(N*9),stride=W+1,I=new Float64Array((W+1)*(H+1)),J=new Float64Array(I.length),U=new Float64Array(I.length),V=new Float64Array(I.length),D=new Uint16Array(N).fill(65535),Q=new Int32Array(N),core=new Uint8Array(N),bg=new Uint8Array(N),eligible=new Uint8Array(N);
@@ -75,7 +75,7 @@ function textureCleanup(src,w,h,out,contours,stage=3){
  // Exact nearest-neighbor search with a balanced k-d tree, bounded samples and deterministic tie handling.
  function tree(ids,depth=0){if(!ids.length)return null;let axis=0,range=-1;for(let c=0;c<9;c++){let lo=Infinity,hi=-Infinity;for(let j of ids){let z=f[j*9+c];if(z<lo)lo=z;if(z>hi)hi=z;}if(hi-lo>range){range=hi-lo;axis=c;}}ids.sort((a,b)=>f[a*9+axis]-f[b*9+axis]||a-b);let mid=ids.length>>1;return {i:ids[mid],axis,l:tree(ids.slice(0,mid),depth+1),r:tree(ids.slice(mid+1),depth+1)};}
  const tb=tree(B),tf=tree(F),stack=[],bounds=[];function nearest(root,i){let a0=Infinity,a1=Infinity,a2=Infinity,a3=Infinity,a4=Infinity,k=i*9,top=0;stack[0]=root;bounds[0]=0;while(top>=0){let n=stack[top],bound=bounds[top--];if(!n||bound>=a4)continue;let p=n.i*9,d=0;for(let c=0;c<9;c++){let v=f[k+c]-f[p+c];d+=v*v;if(d>=a4)break;}if(d<a4){if(d<a0){a4=a3;a3=a2;a2=a1;a1=a0;a0=d;}else if(d<a1){a4=a3;a3=a2;a2=a1;a1=d;}else if(d<a2){a4=a3;a3=a2;a2=d;}else if(d<a3){a4=a3;a3=d;}else a4=d;}let v=f[k+n.axis]-f[p+n.axis],far=v<0?n.r:n.l,near=v<0?n.l:n.r;if(far&&v*v<a4){stack[++top]=far;bounds[top]=Math.max(bound,v*v);}if(near){stack[++top]=near;bounds[top]=bound;}}return (Math.sqrt(a0)+Math.sqrt(a1)+Math.sqrt(a2)+Math.sqrt(a3)+Math.sqrt(a4))/5;}
- const allowed=new Uint8Array(N),strength=new Float32Array(N);for(let i=0;i<N;i++){if(A[i]<8){allowed[i]=2;continue;}if(!eligible[i])continue;let b=nearest(tb,i),g=nearest(tf,i);strength[i]=g-b*1.2; if(b<20&&g>b*1.2+2)allowed[i]=1;}
+ const allowed=new Uint8Array(N),strength=new Float32Array(N);for(let i=0;i<N;i++){if(A[i]<8){allowed[i]=2;continue;}if(!eligible[i])continue;let b=nearest(tb,i),g=nearest(tf,i);strength[i]=g-b*1.2; if(b<20&&g>b*1.2+minMargin)allowed[i]=1;}
  // Only remove evidence connected to known transparent background, not isolated color matches.
  tail=0;for(let i=0;i<N;i++)if(allowed[i]===2)Q[tail++]=i;for(let head=0;head<tail;head++){let i=Q[head];neighbors(i,j=>{if(allowed[j]===1){allowed[j]=2;Q[tail++]=j;}});}
  // Fill short textured gaps bounded by accepted backdrop in opposite directions.
@@ -125,7 +125,7 @@ function textureCleanup(src,w,h,out,contours,stage=3){
   return {removed,changed,backgroundSamples:bs,foregroundSamples:fs,islandCells,topologyCells,recovered,cleaned,islands};
 }
 
-function regionRefine(src,w,h,out,contours,trial=0){
+function regionRefine(src,w,h,out,contours,trial=0,minUnary=.60){
  const sc=Math.min(1,420/Math.max(w,h)),W=Math.max(2,Math.round(w*sc)),H=Math.max(2,Math.round(h*sc)),N=W*H,S=10,clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
  if(contours.length!==2)return {reason:'requires two automatic anchors',changed:0};
  const R=new Float32Array(N*3),A=new Float32Array(N),L=new Float32Array(N),lab=new Int32Array(N),dist=new Float32Array(N),centers=[];
@@ -149,7 +149,7 @@ function regionRefine(src,w,h,out,contours,trial=0){
  // Graph diffusion, using contrast-weighted boundaries and fixed seeds.
  const edges=regions.map(z=>Array.from(z.adj,([j,[len,contrast]])=>[j,len*Math.exp(-contrast/Math.max(1,len)/18-d(z.feat,regions[j].feat)/45)]));let P=prob.slice(),T=P.slice();for(let t=0;t<10;t++){for(let k=0;k<regions.length;k++){if(bset.has(k)||fset.has(k)||regions[k].guard>.08||regions[k].bg>.85||regions[k].y>=H*.78){T[k]=prob[k];continue;}let z=regions[k],sum=0,ws=0;for(let [j,v] of edges[k]){sum+=v*P[j];ws+=v;}T[k]=ws?.55*unary[k]+.45*sum/ws:unary[k];}[P,T]=[T,P];}
  // Compare three conservative proposals. Score only extra evidence; reject protected regions and disconnected islands.
- const proposals=[];for(const threshold of [.64,.72,.80]){let keep=new Uint8Array(regions.length),q=[];for(let k=0;k<regions.length;k++){if(regions[k].bg>.85){keep[k]=2;q.push(k);}}for(let k=0;k<regions.length;k++){let z=regions[k];if(!keep[k]&&z.guard<.08&&z.y<H*.78&&P[k]>=threshold&&unary[k]>.60&&base[k]<28)keep[k]=1;}for(let j=0;j<q.length;j++)for(let k of regions[q[j]].adj.keys())if(keep[k]===1){keep[k]=2;q.push(k);}let gain=0,risk=0,cells=0;for(let k=0;k<regions.length;k++){let z=regions[k];if(keep[k]===2&&z.bg<=.85){cells+=z.n;gain+=z.n*z.a/255*(P[k]-.5);risk+=z.n*z.a/255*(1-P[k]);}}proposals.push({threshold,keep,gain,risk,cells,score:gain-.95*risk});}
+ const proposals=[];for(const threshold of [.64,.72,.80]){let keep=new Uint8Array(regions.length),q=[];for(let k=0;k<regions.length;k++){if(regions[k].bg>.85){keep[k]=2;q.push(k);}}for(let k=0;k<regions.length;k++){let z=regions[k];if(!keep[k]&&z.guard<.08&&z.y<H*.78&&P[k]>=threshold&&unary[k]>minUnary&&base[k]<28)keep[k]=1;}for(let j=0;j<q.length;j++)for(let k of regions[q[j]].adj.keys())if(keep[k]===1){keep[k]=2;q.push(k);}let gain=0,risk=0,cells=0;for(let k=0;k<regions.length;k++){let z=regions[k];if(keep[k]===2&&z.bg<=.85){cells+=z.n;gain+=z.n*z.a/255*(P[k]-.5);risk+=z.n*z.a/255*(1-P[k]);}}proposals.push({threshold,keep,gain,risk,cells,score:gain-.95*risk});}
  const best=trial?proposals[trial-1]:proposals.filter(x=>x.cells<N*.035&&x.score>0).sort((a,b)=>b.score-a.score)[0];if(!best||best.cells>N*.035)return {reason:'no safe region proposal',seedAccuracy:correct/tested,changed:0,proposals:proposals.map(({keep,...p})=>p)};
  // Project native alpha conservatively across the uncertain region boundary; do not touch RGB.
  let changes=[],removed=0;const XM=Int32Array.from({length:w},(_,x)=>Math.min(W-1,Math.floor((x+.5)*W/w))),YM=Int32Array.from({length:h},(_,y)=>Math.min(H-1,Math.floor((y+.5)*H/h))*W);for(let y=0;y<h;y++)for(let x=0;x<w;x++){let i=YM[y]+XM[x],k=ids[i],z=regions[k],p=(y*w+x)*4;if(best.keep[k]!==2||z.bg>.85||!out[p+3]||protectedAt(i%W,(i/W)|0))continue;if(src[p]>src[p+1]+5&&src[p]>src[p+2]+12)continue;let solid=true;nb(i,j=>{if(best.keep[ids[j]]!==2)solid=false;});let a=solid?0:out[p+3];if(!solid){let bs=[],fs=[];const X=i%W,Y=(i/W)|0;for(let dy=-4;dy<=4;dy++)for(let dx=-4;dx<=4;dx++){let xx=X+dx,yy=Y+dy;if(xx<0||xx>=W||yy<0||yy>=H)continue;let j=yy*W+xx,dd=dx*dx+dy*dy;if(A[j]<8&&best.keep[ids[j]]===2)bs.push([j,dd]);else if(A[j]>245&&best.keep[ids[j]]!==2)fs.push([j,dd]);}bs.sort((a,b)=>a[1]-b[1]);fs.sort((a,b)=>a[1]-b[1]);let error=Infinity,alpha=1;for(let [bi,bd] of bs.slice(0,4))for(let [fi,fd] of fs.slice(0,4)){let den=0,dot=0;for(let c=0;c<3;c++){let d=R[fi*3+c]-R[bi*3+c];den+=d*d;dot+=(src[p+c]-R[bi*3+c])*d;}if(den<900)continue;let u=clamp(dot/den,0,1),e=0;for(let c=0;c<3;c++)e+=(src[p+c]-R[bi*3+c]-u*(R[fi*3+c]-R[bi*3+c]))**2;e+=(bd+fd)*8;if(e<error){error=e;alpha=u;}}if(error<450&&alpha<.65)a=Math.min(out[p+3],Math.round(255*alpha));}if(a!==out[p+3]){changes.push([p+3,a]);removed+=+(a===0);}}

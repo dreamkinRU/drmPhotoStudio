@@ -3,7 +3,7 @@ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 function modeTo(m){mode=m;for(const k of ['automatic','outline','add','keep','remove'])$(k).setAttribute('aria-pressed',String(m===k));}for(const k of ['automatic','outline','add','keep','remove'])$(k).onclick=()=>{if(k==='automatic'){snapshot();points=[];contours=[];strokes=[];modeTo(k);dirty();draw();if(ready&&!worker)$('run').click();}else modeTo(k);};
 function snapshot(){history.push({points:points.map(p=>p.slice()),contours:contours.map(c=>c.map(p=>p.slice())),band:$('band').value,strokes:strokes.map(s=>({kind:s.kind,radius:s.radius,points:s.points.map(p=>p.slice())}))});if(history.length>30)history.shift();}
 function state(){ $('run').disabled=!ready||!!worker;$('undo').disabled=!!worker||!history.length;$('clear').disabled=!!worker||!ready;$('save').disabled=!finalPixels||!!worker;$('resolution').disabled=!!worker;$('scheme').disabled=!!worker;$('reset').disabled=!!worker;for(const k of ['automatic','outline','add','keep','remove','band','brush','cf','lock','group','hair','region','d20','shoulder-clean','auto'])$(k).disabled=!!worker;}
-function dirty(){finalPixels=null;state();}
+function dirty(){finalPixels=null;clearChainReview();if(ready&&!worker){status.dataset.state='dirty';status.textContent='Параметры изменены. Запустите обработку.';}state();}
 function draw(){const g=overlay.getContext('2d'),w=overlay.width,h=overlay.height;g.clearRect(0,0,w,h);function path(ps,color,width,close){if(!ps.length)return;g.beginPath();g.moveTo(ps[0][0]*w,ps[0][1]*h);for(let p of ps.slice(1))g.lineTo(p[0]*w,p[1]*h);if(close&&ps.length>2)g.closePath();g.strokeStyle=color;g.lineWidth=width;g.lineCap='round';g.lineJoin='round';g.stroke();if(ps.length===1){g.beginPath();g.arc(ps[0][0]*w,ps[0][1]*h,width/2,0,Math.PI*2);g.fillStyle=color;g.fill();}}
  for(const c of contours)path(c,'#43ee88',Math.max(3,Math.min(w,h)*.006),c!==active);path(points,'#43ee88',Math.max(3,Math.min(w,h)*.006),!active||mode!=='outline');for(const s of strokes)path(s.points,s.kind===1?'#43ee88aa':'#ff5555aa',2*s.radius*Math.min(w,h),false);}
 function pxy(e){const r=overlay.getBoundingClientRect();return [clamp((e.clientX-r.left)/r.width,0,1),clamp((e.clientY-r.top)/r.height,0,1)];}
@@ -31,7 +31,7 @@ async function g3Decode(file,size){
  }
 }
 async function g3Load(file){
- const token=++rev;worker?.terminate();worker=null;ready=false;active=null;points=[];contours=[];strokes=[];history=[];finalPixels=null;
+ const token=++rev;worker?.terminate();worker=null;ready=false;active=null;points=[];contours=[];strokes=[];history=[];finalPixels=null;clearChainReview();renderChain();
  source.width=overlay.width=target.width=1;source.height=overlay.height=target.height=1;modeTo('automatic');state();$('stop').disabled=true;g3CurrentFile=file||null;
  if(!file){g3SourceWidth=g3SourceHeight=0;$('image-meta').textContent='Нет фотографии';status.dataset.state='idle';status.textContent='Выберите фото (0,5–8 МП).';return;}
  status.dataset.state='loading';status.textContent='Чтение размеров и проверка бюджета…';
@@ -52,23 +52,108 @@ const chainNames={cf:'Closed Form Matting',foreground:'Foreground Recovery',floo
 let chainOrder=Object.keys(chainNames),chainCustom=false,chainImages=[];
 function chainDefaults(){return [...($('cf').checked?['cf']:[]),...(!$('lock').checked?['foreground']:[]),'floor','chroma','texture',...($('region').checked?['region']:[]),...($('d20').checked?['fusion',...($('scheme').value!=='portrait'?['anatomy']:[])]:[]),...($('scheme').value==='portrait'?['head']:[]),...($('shoulder-clean').checked?['shoulder']:[])];}
 let chainEnabled=new Set(chainDefaults());
-const chainStrengths=Object.create(null);let draggedChain=null;const expandedChain=new Set();
-function renderChain(){const root=$('chain-list');root.replaceChildren();chainOrder.forEach((id,i)=>{const row=document.createElement('div');row.className='chain-item';row.dataset.algorithm=id;row.draggable=!worker;const bar=document.createElement('div');bar.className='chain-bar';const name=document.createElement('button');name.type='button';name.className='chain-name';name.textContent=(i+1)+'. '+chainNames[id];name.setAttribute('aria-pressed',String(chainEnabled.has(id)));name.disabled=!!worker;name.onclick=()=>{chainCustom=true;if(chainEnabled.has(id))chainEnabled.delete(id);else{chainEnabled.add(id);if(id==='head')chainEnabled.delete('anatomy');if(id==='anatomy')chainEnabled.delete('head');}renderChain();dirty();};const toggle=document.createElement('button');toggle.type='button';toggle.className='chain-expand';toggle.textContent=expandedChain.has(id)?'⌃':'⌄';toggle.setAttribute('aria-label','Параметры '+chainNames[id]);toggle.setAttribute('aria-expanded',String(expandedChain.has(id)));toggle.onclick=()=>{expandedChain.has(id)?expandedChain.delete(id):expandedChain.add(id);renderChain();};bar.append(name,toggle);row.append(bar);if(expandedChain.has(id)){const panel=document.createElement('div');panel.className='chain-params';const configs={cf:['Радиус уточнения','chain-cf-radius',1,12,4],foreground:['Сила восстановления RGB','chain-rgb-strength',0,100,100],texture:['Интенсивность','chain-strength',3,4,4]};const cfg=configs[id];if(cfg){const label=document.createElement('label'),input=document.createElement('input');input.type='range';input.min=cfg[2];input.max=cfg[3];input.value=$(cfg[1]).value;input.disabled=!!worker;label.textContent=cfg[0]+': '+input.value;input.oninput=()=>{ $(cfg[1]).value=input.value;label.firstChild.textContent=cfg[0]+': '+input.value;dirty();};panel.append(label,input);}else{const label=document.createElement('label'),input=document.createElement('input');input.type='range';input.min=0;input.max=100;input.value=chainStrengths[id]??100;input.disabled=!!worker;label.textContent='Сила изменения маски: '+input.value+'%';input.oninput=()=>{chainStrengths[id]=Number(input.value);label.textContent='Сила изменения маски: '+input.value+'%';dirty();};panel.append(label,input);}row.append(panel);}row.ondragstart=e=>{draggedChain=id;e.dataTransfer.setData('text/plain',id);e.dataTransfer.effectAllowed='move';};row.ondragover=e=>{if(!worker&&draggedChain){e.preventDefault();row.classList.add('drop-target');}};row.ondragleave=()=>row.classList.remove('drop-target');row.ondragend=()=>{draggedChain=null;root.querySelectorAll('.drop-target').forEach(x=>x.classList.remove('drop-target'));};row.ondrop=e=>{e.preventDefault();const from=chainOrder.indexOf(draggedChain),to=chainOrder.indexOf(id);if(!worker&&from>=0&&from!==to){chainOrder.splice(from,1);chainOrder.splice(to,0,draggedChain);chainCustom=true;dirty();}draggedChain=null;renderChain();};root.append(row);});}
-$('chain-reset').onclick=()=>{chainCustom=false;chainOrder=Object.keys(chainNames);chainEnabled=new Set(chainDefaults());renderChain();dirty();};
-$('chain-preview').onchange=()=>{const s=chainImages[Number($('chain-preview').value)];if(!s)return;const c=$('chain-canvas');c.width=source.width;c.height=source.height;c.getContext('2d').putImageData(new ImageData(s.pixels,c.width,c.height),0,0);};
-function showChain(data){$('chain-canvas').width=1;$('chain-canvas').height=1;chainImages=data.snapshots||[];$('chain-log').textContent=(data.metrics.chain||[]).map(s=>chainNames[s.id]+': '+s.state+' · '+s.ms+' ms '+s.reason).join('\n');$('chain-preview').replaceChildren(new Option('Выберите этап','-1'),...chainImages.map((s,i)=>new Option((chainNames[s.id]||'Base segmentation'),String(i))));}
+const parameterSchema=chainParameterSchema();let chainParameters={},chainStrengths={},draggedChain=null,expandedChain=null;
+const chainIds=()=>chainOrder.filter(id=>chainEnabled.has(id));
+function resetChain(){
+ chainCustom=false;chainOrder=Object.keys(chainNames);chainEnabled=new Set(chainDefaults());
+ chainParameters={};chainStrengths={};expandedChain=null;
+ $('chain-strength').value='4';$('chain-cf-radius').value='4';$('chain-rgb-strength').value='100';
+ $('base-portrait').checked=$('base-strand').checked=true;$('base-sensitivity').value='50';
+ renderChain();dirty();
+}
+function moveChain(from,to){
+ if(worker||from===to||from<0||to<0||to>=chainOrder.length)return;
+ const [id]=chainOrder.splice(from,1);chainOrder.splice(to,0,id);chainCustom=true;renderChain();dirty();
+}
+function renderChain(){
+ const root=$('chain-list');root.replaceChildren();
+ const button=(label,cls,action,disabled=false)=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.className=cls;b.disabled=disabled;b.onclick=action;return b;};
+ chainOrder.forEach((id,i)=>{
+  const row=document.createElement('div');row.className='chain-item';row.dataset.algorithm=id;
+  const bar=document.createElement('div');bar.className='chain-bar';
+  const handle=button('⠿','chain-handle',()=>{},!!worker);handle.draggable=!worker;
+  handle.title='Перетащить '+chainNames[id];handle.setAttribute('aria-label',handle.title);
+  handle.ondragstart=e=>{draggedChain=id;e.dataTransfer.setData('text/plain',id);e.dataTransfer.effectAllowed='move';};
+  handle.onkeydown=e=>{if(e.key==='ArrowUp'||e.key==='ArrowDown'){e.preventDefault();moveChain(i,i+(e.key==='ArrowUp'?-1:1));root.querySelector('[data-algorithm="'+id+'"] .chain-handle')?.focus();}};
+  handle.ondragend=()=>{draggedChain=null;root.querySelectorAll('.drop-target').forEach(x=>x.classList.remove('drop-target'));};
+  const name=button((i+1)+'. '+chainNames[id],'chain-name',()=>{
+   chainCustom=true;if(chainEnabled.has(id))chainEnabled.delete(id);else{chainEnabled.add(id);if(id==='head')chainEnabled.delete('anatomy');if(id==='anatomy')chainEnabled.delete('head');}renderChain();dirty();
+  },!!worker);name.setAttribute('aria-pressed',String(chainEnabled.has(id)));
+  const toggle=button(expandedChain===id?'⌃':'⌄','chain-expand',()=>{expandedChain=expandedChain===id?null:id;renderChain();});
+  toggle.setAttribute('aria-label','Параметры '+chainNames[id]);toggle.setAttribute('aria-expanded',String(expandedChain===id));
+  bar.append(handle,name,toggle);row.append(bar);
+  if(expandedChain===id){
+   const panel=document.createElement('div');panel.className='chain-params';
+   function slider(label,min,max,step,value,change,key){
+    const l=document.createElement('label'),o=document.createElement('output'),input=document.createElement('input');
+    l.textContent=label+' · ';o.textContent=value;input.type='range';input.min=min;input.max=max;input.step=step;input.value=value;
+    input.dataset.parameter=key;input.disabled=!!worker;input.setAttribute('aria-label',label);
+    input.oninput=()=>{const v=Number(input.value);o.textContent=v;change(v);dirty();};l.append(o,input);panel.append(l);
+   }
+   const cfg=parameterSchema[id];slider(cfg.label,cfg.min,cfg.max,cfg.step,chainParameters[id]??cfg.default,v=>chainParameters[id]=v,id);
+   slider('Сила изменения (%)',0,100,1,chainStrengths[id]??100,v=>chainStrengths[id]=v,'strength');
+   if(id==='texture'){
+    const l=document.createElement('label');l.textContent='Режим текстуры';
+    const sel=document.createElement('select');sel.append(new Option('3 · мягко','3'),new Option('4 · активно','4'));sel.value=$('chain-strength').value;sel.disabled=!!worker;
+    sel.onchange=()=>{$('chain-strength').value=sel.value;dirty();};l.append(sel);panel.append(l);
+   }
+   panel.append(button('Сбросить параметры этапа','chain-param-reset',()=>{delete chainParameters[id];delete chainStrengths[id];if(id==='texture')$('chain-strength').value='4';renderChain();dirty();},!!worker));
+   row.append(panel);
+  }
+  row.ondragover=e=>{if(!worker&&draggedChain){e.preventDefault();e.dataTransfer.dropEffect='move';row.classList.add('drop-target');}};
+  row.ondragleave=e=>{if(!row.contains(e.relatedTarget))row.classList.remove('drop-target');};
+  row.ondrop=e=>{e.preventDefault();const from=chainOrder.indexOf(draggedChain),to=chainOrder.indexOf(id);draggedChain=null;root.querySelectorAll('.drop-target').forEach(x=>x.classList.remove('drop-target'));moveChain(from,to);};
+  root.append(row);
+ });
+ $('chain-reset').disabled=$('chain-import').disabled=$('chain-inspect').disabled=!!worker;
+ for(const id of ['base-portrait','base-strand','base-sensitivity'])$(id).disabled=!!worker;
+ $('chain-count').textContent=chainIds().length+' / '+chainOrder.length+' активны';
+}
+$('chain-reset').onclick=resetChain;
+for(const id of ['base-portrait','base-strand','base-sensitivity','chain-inspect'])$(id).addEventListener('input',dirty);
+$('chain-preview').onchange=()=>{
+ const snap=chainImages[Number($('chain-preview').value)];const c=$('chain-canvas');$('chain-png').disabled=!snap;
+ if(!snap){c.width=c.height=1;return;}c.width=source.width;c.height=source.height;c.getContext('2d').putImageData(new ImageData(snap.pixels,c.width,c.height),0,0);$('chain-zoom').onchange();
+};
+function clearChainReview(){
+ chainImages=[];$('chain-canvas').width=$('chain-canvas').height=1;$('chain-png').disabled=true;
+ $('chain-log').textContent='';$('chain-preview').replaceChildren(new Option('Выберите этап','-1'));
+}
+function showChain(data){
+ clearChainReview();chainImages=data.snapshots||[];
+ $('chain-log').textContent=(data.metrics.chain||[]).map((s,i)=>(i+1)+'. '+chainNames[s.id]+': '+(s.state==='executed'?'выполнен':'пропущен')+' · '+s.ms+' ms · порог '+s.parameter+' · '+s.strength+'% '+s.reason).join('\n');
+ $('chain-preview').replaceChildren(new Option('Выберите этап','-1'),...chainImages.map((s,i)=>new Option((chainNames[s.id]||'Base segmentation'),String(i))));
+}
 function syncChain(){if(!chainCustom){chainEnabled=new Set(chainDefaults());renderChain();}}
 for(const id of ['d20','region','shoulder-clean','cf','lock'])$(id).addEventListener('change',syncChain);
-$('chain-export').onclick=()=>{const blob=new Blob([JSON.stringify({version:2,scheme:$('scheme').value,order:chainOrder,enabled:[...chainEnabled],textureStrength:Number($('chain-strength').value),chainStrengths:{...chainStrengths},cfRadius:Number($('chain-cf-radius').value),rgbStrength:Number($('chain-rgb-strength').value)},null,2)],{type:'application/json'});const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='drm-chain.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
-$('chain-import').onchange=async()=>{if(worker)return;try{const f=$('chain-import').files[0];if(!f||f.size>16000)throw Error('Invalid preset file');const p=JSON.parse(await f.text()),keys=Object.keys(chainNames);if(p.version!==2||!Array.isArray(p.order)||p.order.length!==keys.length||new Set(p.order).size!==keys.length||p.order.some(k=>!keys.includes(k))||!Array.isArray(p.enabled)||p.enabled.some(k=>!keys.includes(k))||!['smart','classic','uniform','group','portrait'].includes(p.scheme)||![3,4].includes(p.textureStrength))throw Error('Invalid preset');for(const k of keys){const v=p.chainStrengths?.[k];chainStrengths[k]=Number.isFinite(v)?Math.max(0,Math.min(100,v)):100;}$('chain-cf-radius').value=String(Math.max(1,Math.min(12,Number(p.cfRadius)||4)));$('chain-rgb-strength').value=String(Number.isFinite(p.rgbStrength)?Math.max(0,Math.min(100,p.rgbStrength)):100);chainOrder=p.order;chainEnabled=new Set(p.enabled);chainCustom=true;$('scheme').value=p.scheme;$('chain-strength').value=String(p.textureStrength);renderChain();dirty();}catch(e){status.textContent=e.message;}};
-$('chain-png').onclick=()=>{const s=chainImages[Number($('chain-preview').value)];if(!s)return;$('chain-canvas').toBlob(b=>{if(!b)return;const u=URL.createObjectURL(b),a=document.createElement('a');a.href=u;a.download=s.id+'.png';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);});};
+$('chain-export').onclick=()=>{
+ const blob=new Blob([JSON.stringify({version:3,scheme:$('scheme').value,order:chainOrder,enabled:chainIds(),textureStrength:Number($('chain-strength').value),chainStrengths,chainParameters,base:{portrait:$('base-portrait').checked,strand:$('base-strand').checked,sensitivity:Number($('base-sensitivity').value)}},null,2)],{type:'application/json'});
+ const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='drm-chain.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+};
+$('chain-import').onchange=async()=>{
+ if(worker)return;try{
+ const f=$('chain-import').files[0];if(!f||f.size>16000)throw Error('Invalid preset file');
+ const p=JSON.parse(await f.text()),keys=Object.keys(chainNames);if(worker)return;
+ if(![2,3].includes(p.version)||!Array.isArray(p.order)||p.order.length!==keys.length||new Set(p.order).size!==keys.length||p.order.some(k=>!keys.includes(k))||!Array.isArray(p.enabled)||new Set(p.enabled).size!==p.enabled.length||p.enabled.some(k=>!keys.includes(k))||(p.enabled.includes('head')&&p.enabled.includes('anatomy'))||!['smart','classic','uniform','group','portrait'].includes(p.scheme)||![3,4].includes(p.textureStrength))throw Error('Invalid preset');
+ const legacy=p.cfRadius!==undefined?{cf:p.cfRadius}:{};
+ const legacyMix={...(p.chainStrengths??{})};
+ if(p.version===2&&p.rgbStrength!==undefined){if(!Number.isFinite(p.rgbStrength)||p.rgbStrength<0||p.rgbStrength>100)throw Error('Invalid RGB strength');legacyMix.foreground=Math.round((legacyMix.foreground??100)*p.rgbStrength/100);}
+ const {parameters,mix}=validateChainParameters(p.version===2?legacy:p.chainParameters,p.version===2?legacyMix:p.chainStrengths);
+ const base=p.base??{portrait:true,strand:true,sensitivity:50};
+ if(typeof base.portrait!=='boolean'||typeof base.strand!=='boolean'||!Number.isFinite(base.sensitivity)||base.sensitivity<0||base.sensitivity>100)throw Error('Invalid base settings');
+ chainParameters=parameters;chainStrengths=mix;chainOrder=p.order;chainEnabled=new Set(p.enabled);chainCustom=true;
+ $('scheme').value=p.scheme;$('chain-strength').value=String(p.textureStrength);
+ $('base-portrait').checked=base.portrait;$('base-strand').checked=base.strand;$('base-sensitivity').value=String(base.sensitivity);
+ expandedChain=null;renderChain();dirty();status.textContent='Схема загружена. Запустите обработку.';
+ }catch(e){status.textContent='Ошибка схемы: '+e.message;}finally{$('chain-import').value='';}
+};
+$('chain-png').onclick=()=>{const snap=chainImages[Number($('chain-preview').value)];if(!snap)return;$('chain-canvas').toBlob(b=>{if(!b)return;const u=URL.createObjectURL(b),a=document.createElement('a');a.href=u;a.download=snap.id+'.png';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);});};
 $('chain-zoom').onchange=()=>{$('chain-canvas').style.width=(Number($('chain-zoom').value)*$('chain-canvas').width/100)+'px';};
-$('chain-preview').addEventListener('change',()=> $('chain-zoom').onchange());
 renderChain();
-const workerScript=[algorithmicClosedForm,algorithmicForegroundRecovery,d9,autoContours,d12,flatBackdrop,chromaticCleanup,textureCleanup,regionRefine,d20Fusion,humanGeometry22,independentRGBHead,shoulderBackdropCleanup,floorCleanup,runD13].map(fn=>fn.toString()).join("\n")+"\nself.onmessage=({data})=>{try{const r=runD13(new Uint8ClampedArray(data.buffer),data.w,data.h,data.opts);self.postMessage(r,[r.pixels.buffer]);}catch(e){self.postMessage({error:e.message});}}";
-$('run').onclick=()=>{if(!ready||worker)return;const selected=chainOrder.filter(k=>chainEnabled.has(k));if(chainCustom&&selected.includes('head')&&(selected.includes('anatomy'))){status.textContent='Несовместимая цепочка: Head исключает Human Geometry';return;}const token=++rev,w=source.width,h=source.height,input=source.getContext('2d').getImageData(0,0,w,h).data;finalPixels=null;status.dataset.state='running';status.textContent='Уточнение формы и прозрачности…';const url=URL.createObjectURL(new Blob([workerScript],{type:'text/javascript'}));function finish(error,data){if(token!==rev)return;worker?.terminate();worker=null;$('stop').disabled=true;if(error){renderChain();status.dataset.state='error';status.textContent='Ошибка: '+error;state();return;}target.width=w;target.height=h;finalPixels=data.pixels;target.getContext('2d').putImageData(new ImageData(finalPixels,w,h),0,0);window.algorithmicV2Metrics=data.metrics;showChain(data);renderChain();status.dataset.state='done';status.textContent=`Готово · ${data.metrics.route==='manual-contour'?'ручной режим':data.metrics.route==='automatic-group'?'авто: группа':data.metrics.route==='automatic-uniform'?'авто: однородный фон':data.metrics.route==='existing-alpha'?'исходная прозрачность':'авто'} · ${data.metrics.ms} мс · ${data.metrics.cf.applied?'CF применён':('CF: '+data.metrics.cf.reason)} · ${data.metrics.ml.applied?'цвет уточнён':'RGB Lock'}${data.metrics.d20?(data.metrics.d20.selected==='D18'?' · исходная маска сохранена':' · уточнено '+data.metrics.d20.changed+' px'):''}`;if(data.metrics.d22?.changed)status.textContent+=' · анатомия: '+data.metrics.d22.changed+' px';if(data.metrics.rgbHead)status.textContent+=data.metrics.rgbHead.added||data.metrics.rgbHead.removed?' · RGB Head: +'+data.metrics.rgbHead.added+' / −'+data.metrics.rgbHead.removed+' px':' · RGB Head: '+data.metrics.rgbHead.reason;if(data.metrics.shoulderClean)status.textContent+=data.metrics.shoulderClean.removed?' · фон плеча −'+data.metrics.shoulderClean.removed+' px':' · плечи: '+data.metrics.shoulderClean.reason;if(data.metrics.fallback)status.textContent+=' · резервная схема Classic';state();}try{worker=new Worker(url);state();renderChain();$('stop').disabled=false;worker.onmessage=({data})=>finish(data.error,data);worker.onerror=e=>finish(e.message||'Ошибка Worker');worker.postMessage({buffer:input.buffer,w,h,opts:{chainStrengths:{...chainStrengths},cfRadius:Number($('chain-cf-radius').value),rgbStrength:Number($('chain-rgb-strength').value)/100,portraitRefine:$('base-portrait').checked,strandRefine:$('base-strand').checked,sensitivity:Number($('base-sensitivity').value),chain:chainOrder.filter(k=>chainEnabled.has(k)),inspect:$('chain-inspect').checked,textureStrength:Number($('chain-strength').value),scheme:$('scheme').value,points,contours,strokes,band:Number($('band').value)/100,rgbLock:$('lock').checked,closedForm:$('cf').checked,group:$('group').checked,region:$('region').checked,shoulderClean:$('shoulder-clean').checked,d20:$('d20').checked,hair:$('hair').checked}},[input.buffer]);}catch(e){finish(e.message);}finally{URL.revokeObjectURL(url);}};
-$('stop').onclick=()=>{++rev;worker?.terminate();worker=null;$('stop').disabled=true;status.dataset.state='stopped';status.textContent='Остановлено';state();renderChain();};
+const workerScript=[algorithmicClosedForm,algorithmicForegroundRecovery,d9,autoContours,d12,flatBackdrop,chromaticCleanup,textureCleanup,regionRefine,d20Fusion,humanGeometry22,independentRGBHead,shoulderBackdropCleanup,chainParameterSchema,validateChainParameters,floorCleanup,runD13].map(fn=>fn.toString()).join("\n")+"\nself.onmessage=({data})=>{try{const r=runD13(new Uint8ClampedArray(data.buffer),data.w,data.h,data.opts);self.postMessage(r,[r.pixels.buffer]);}catch(e){self.postMessage({error:e.message});}}";
+$('run').onclick=()=>{if(!ready||worker)return;const selected=chainIds();if(chainCustom&&selected.includes('head')&&(selected.includes('anatomy'))){status.textContent='Несовместимая цепочка: Head исключает Human Geometry';return;}const token=++rev,w=source.width,h=source.height,input=source.getContext('2d').getImageData(0,0,w,h).data;finalPixels=null;clearChainReview();status.dataset.state='running';status.textContent='Уточнение формы и прозрачности…';const url=URL.createObjectURL(new Blob([workerScript],{type:'text/javascript'}));function finish(error,data){if(token!==rev)return;worker?.terminate();worker=null;$('stop').disabled=true;if(!error&&JSON.stringify(data.metrics.chain.map(s=>s.id))!==JSON.stringify(selected))error='Порядок Worker не совпадает с выбранной цепочкой';if(error){renderChain();status.dataset.state='error';status.textContent='Ошибка: '+error;state();return;}target.width=w;target.height=h;finalPixels=data.pixels;target.getContext('2d').putImageData(new ImageData(finalPixels,w,h),0,0);window.algorithmicV2Metrics=data.metrics;showChain(data);renderChain();status.dataset.state='done';status.textContent=`Готово · ${data.metrics.route==='manual-contour'?'ручной режим':data.metrics.route==='automatic-group'?'авто: группа':data.metrics.route==='automatic-uniform'?'авто: однородный фон':data.metrics.route==='existing-alpha'?'исходная прозрачность':'авто'} · ${data.metrics.ms} мс · ${data.metrics.cf.applied?'CF применён':('CF: '+data.metrics.cf.reason)} · ${data.metrics.ml.applied?'цвет уточнён':'RGB Lock'}${data.metrics.d20?(data.metrics.d20.selected==='D18'?' · исходная маска сохранена':' · уточнено '+data.metrics.d20.changed+' px'):''}`;if(data.metrics.d22?.changed)status.textContent+=' · анатомия: '+data.metrics.d22.changed+' px';if(data.metrics.rgbHead)status.textContent+=data.metrics.rgbHead.added||data.metrics.rgbHead.removed?' · RGB Head: +'+data.metrics.rgbHead.added+' / −'+data.metrics.rgbHead.removed+' px':' · RGB Head: '+data.metrics.rgbHead.reason;if(data.metrics.shoulderClean)status.textContent+=data.metrics.shoulderClean.removed?' · фон плеча −'+data.metrics.shoulderClean.removed+' px':' · плечи: '+data.metrics.shoulderClean.reason;if(data.metrics.fallback)status.textContent+=' · резервная схема Classic';state();}try{worker=new Worker(url);state();renderChain();$('stop').disabled=false;worker.onmessage=({data})=>finish(data.error,data);worker.onerror=e=>finish(e.message||'Ошибка Worker');worker.postMessage({buffer:input.buffer,w,h,opts:{chainStrengths:{...chainStrengths},chainParameters:{...chainParameters},portraitRefine:$('base-portrait').checked,strandRefine:$('base-strand').checked,sensitivity:Number($('base-sensitivity').value),chain:selected,inspect:$('chain-inspect').checked,textureStrength:Number($('chain-strength').value),scheme:$('scheme').value,points,contours,strokes,band:Number($('band').value)/100,rgbLock:$('lock').checked,closedForm:$('cf').checked,group:$('group').checked,region:$('region').checked,shoulderClean:$('shoulder-clean').checked,d20:$('d20').checked,hair:$('hair').checked}},[input.buffer]);}catch(e){finish(e.message);}finally{URL.revokeObjectURL(url);}};
+$('stop').onclick=()=>{++rev;worker?.terminate();worker=null;$('stop').disabled=true;clearChainReview();status.dataset.state='stopped';status.textContent='Остановлено';state();renderChain();};
 $('save').onclick=()=>{if(!finalPixels)return;target.toBlob(blob=>{if(!blob)return;const a=document.createElement('a'),url=URL.createObjectURL(blob);a.href=url;a.download=fileName+'-algorithmic-v2.png';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);},'image/png');};state();
 
 $('scheme').onchange=()=>{if(!chainCustom){chainEnabled=new Set(chainDefaults());renderChain();}dirty();if(ready&&!worker)$('run').click();};
-$('reset').onclick=()=>{if(worker)return;$('scheme').value='smart';$('resolution').value='4';$('d20').checked=$('cf').checked=$('lock').checked=$('hair').checked=$('auto').checked=true;$('region').checked=$('group').checked=$('shoulder-clean').checked=false;$('band').value='6.5';$('brush').value='1';$('band').oninput();$('brush').oninput();if(g3CurrentFile)g3Load(g3CurrentFile);else{points=[];contours=[];strokes=[];history=[];modeTo('automatic');dirty();draw();state();}};
+$('reset').onclick=()=>{if(worker)return;$('scheme').value='smart';$('resolution').value='4';$('d20').checked=$('cf').checked=$('lock').checked=$('hair').checked=$('auto').checked=true;$('region').checked=$('group').checked=$('shoulder-clean').checked=false;$('band').value='6.5';$('brush').value='1';$('band').oninput();$('brush').oninput();resetChain();if(g3CurrentFile)g3Load(g3CurrentFile);else{points=[];contours=[];strokes=[];history=[];modeTo('automatic');dirty();draw();state();}};

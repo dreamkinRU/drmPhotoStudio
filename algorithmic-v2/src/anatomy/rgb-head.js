@@ -1,7 +1,7 @@
 /* Independent, experimental RGB segmentation of the head and original hair.
  * Existing alpha is an anatomy anchor, never a crown-shaped fill template.
  * Pixels are classified from this photograph's RGB; no neural inference. */
-function independentRGBHead(src,w,h,out){
+function independentRGBHead(src,w,h,out,minScore=-14){
  const start=Date.now(),info={added:0,removed:0,soft:0,reason:'',ms:0};
  const done=reason=>{info.reason=reason;info.ms=Date.now()-start;return info;};
  if(w<160||h<160||w*h>12000000||src.length!==w*h*4||out.length!==src.length)return done('unsupported image');
@@ -102,7 +102,7 @@ function independentRGBHead(src,w,h,out){
  let proposed=0,low=0;
  for(let i=0;i<N;i++)if(seen[i]){
   const X=x0+(i%W),Y=y0+Math.floor(i/W),p=(Y*w+X)*4,a=out[p+3];
-  if(Y>=top+fw*.52||src[p+3]===0||score[i]<-14)continue;
+  if(Y>=top+fw*.52||src[p+3]===0||score[i]<minScore)continue;
   const confidence=Math.max(.2,Math.min(1,.6+score[i]/24));
   const value=Math.min(src[p+3],Math.round(255*confidence));
   if(value>a){proposed++;if(score[i]<0)low++;}
@@ -110,7 +110,7 @@ function independentRGBHead(src,w,h,out){
  if(proposed<fw*.4||low>proposed*.40)return done('insufficient confident connected RGB foreground');
  for(let i=0;i<N;i++)if(seen[i]){
   const X=x0+(i%W),Y=y0+Math.floor(i/W),p=(Y*w+X)*4,a=out[p+3];
-  if(Y>=top+fw*.52||src[p+3]===0||score[i]<-14)continue;
+  if(Y>=top+fw*.52||src[p+3]===0||score[i]<minScore)continue;
   const confidence=Math.max(.2,Math.min(1,.6+score[i]/24));
   const value=Math.min(src[p+3],Math.round(255*confidence));
   if(value>a){

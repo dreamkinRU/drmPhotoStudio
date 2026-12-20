@@ -40,7 +40,9 @@ footer{max-width:1500px;margin:0 auto;padding:10px 20px 22px;display:flex;justif
 /* Variant 2 preview frame: crop only the visual preview; exported PNG remains full-size. */
 .stage.result{aspect-ratio:1/1;position:relative;overflow:hidden}
 .stage.result #result{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-@media(min-width:901px){main{grid-template-columns:minmax(0,1fr) 340px;align-items:start}.views{grid-column:1;grid-row:1;position:sticky;top:12px}aside{grid-column:2;grid-row:1;display:block;padding:14px}aside>label,aside>details,aside>p,aside>button{margin:8px 0}}.chain-item{border:1px solid #394554;border-radius:8px;margin:6px 0;background:#202733;cursor:grab}.chain-bar{display:flex;gap:4px}.chain-name{flex:1;text-align:left;border:0;background:transparent;font-size:13px}.chain-name[aria-pressed=true]{background:#205b42;color:#b9f5d1}.chain-expand{padding:6px 12px;border:0;background:transparent}.chain-params{padding:8px 12px;font-size:12px;color:#b9c3cf}.drop-target{border-color:#8bd9b3;box-shadow:0 2px #8bd9b3}#algorithm-controls{display:none}#chain-manager fieldset{border:0;padding:0}#chain-manager fieldset label{font-size:12px}</style></head><body><header><div class="brand"><h1>drmPhotoStudio</h1><small>Algorithmic v2 · локальная обработка изображений</small></div><div class="header-actions"><small>Offline · Zero Neural · один HTML</small><button id="reset" type="button">Сбросить</button></div></header><main><aside><div class="section-label"><h2>Управление обработкой</h2><small>Все схемы работают локально</small></div><label>1. Выберите фотографию<input id="photo" type="file" accept="image/*"></label><label>Рабочее разрешение<select id="resolution"><option value="0.5">0,5 МП</option><option value="1">1 МП</option><option value="2">2 МП</option><option value="4" selected>4 МП · по умолчанию</option><option value="8">8 МП</option></select></label><p class="hint">После выбора фото фон удаляется автоматически. Ручная разметка не требуется.</p><h2 class="algorithm-title">Алгоритмические схемы</h2><label class="scheme-field">Выберите схему обработки<select id="scheme"><option value="smart" selected>Автоматический выбор (исходная схема)</option><option value="classic">Classic · сегментация объекта</option><option value="uniform">Uniform · однородный фон</option><option value="group">Group · несколько объектов</option><option value="portrait">Portrait Hair · независимая RGB-маска головы (эксперимент)</option></select></label><details id="advanced"><summary>Дополнительные инструменты</summary><p class="hint">Обводка переключает обработку в ручной режим. Кисти могут исправить автоматический результат без обводки.</p><div class="tools"><button id="automatic" aria-pressed="true">Автоматически</button><button id="outline" aria-pressed="false">Обводка</button><button id="add" aria-pressed="false">+ Контур</button><button id="keep" aria-pressed="false">+ Объект</button><button id="remove" aria-pressed="false">− Фон</button><button id="undo">Отменить</button><button id="clear">Очистить</button></div><div class="legend"><span style="--c:#44ee88">Обводка / объект</span><span style="--c:#ff5555">Фон</span></div><label>Допуск контура <output id="bandval">6,5%</output><input id="band" type="range" min="2" max="12" step="0.5" value="6.5"></label><label>Размер кисти <output id="brushval">1,00%</output><input id="brush" type="range" min="0.15" max="6" step="0.05" value="1"></label></details><div class="controls" id="algorithm-controls"><label><input id="d20" type="checkbox" checked> Анатомия лица, плечи и тени</label><label><input id="region" type="checkbox"> Региональное автоуточнение группы (эксперимент, медленнее)</label><label><input id="shoulder-clean" type="checkbox"> Очистка остаточного фона у плеч (эксперимент, вручную)</label><label><input id="group" type="checkbox"> Группа / расширять красный мазок</label><label><input id="hair" type="checkbox" checked> Расширенное уточнение волос</label><label><input id="auto" type="checkbox" checked> Автообработка после мазка</label><label><input id="cf" type="checkbox" checked> CF-маттинг краёв + мазки контура применяются последними</label><label><input id="lock" type="checkbox" checked> Сохранить исходный RGB</label><p class="hint">Автоматическое уточнение границ. RGB сохраняется; восстановление цвета можно включить снятием флажка.</p></div><details id="chain-manager" style="grid-column:1/-1" open><summary>Цепочка алгоритмов</summary><p>Базовая схема → дополнительные этапы → ручные коррекции → PNG</p><fieldset><legend>Параметры базовой сегментации D9/D12</legend><label><input id="base-portrait" type="checkbox" checked> D9 Portrait Refine</label><label><input id="base-strand" type="checkbox" checked> D9 Strand Refine</label><label>Чувствительность D9<input id="base-sensitivity" type="range" min="0" max="100" value="50"></label><p>CF Matting и RGB Lock — отдельные флажки выше. Внутренний порядок базовой сегментации фиксирован.</p></fieldset><p class="hint">Нажмите название для включения. Перетащите строку мышью для изменения очереди.</p><div id="chain-list"></div><input id="chain-cf-radius" type="hidden" value="4"><input id="chain-rgb-strength" type="hidden" value="100"><button id="chain-reset" type="button">Сбросить цепочку</button><label><input id="chain-inspect" type="checkbox"> Промежуточные изображения (до 2 МП)</label><label>Group Texture<select id="chain-strength"><option value="3">3 · мягко</option><option value="4" selected>4 · активно</option></select></label><button id="chain-export" type="button">Сохранить схему JSON</button><label>Загрузить схему<input id="chain-import" type="file" accept=".json,application/json"></label><button id="chain-png" type="button">Сохранить PNG этапа</button><pre id="chain-log" style="white-space:pre-wrap"></pre><select id="chain-preview"><option value="-1">Выберите этап</option></select><label>Масштаб<select id="chain-zoom"><option value="100">100%</option><option value="400">400%</option><option value="800">800%</option></select></label><div style="overflow:auto;max-height:65vh;max-width:100%"><canvas id="chain-canvas" width="1" height="1" style="image-rendering:pixelated;max-width:none"></canvas></div></details><button id="run" class="primary" disabled>Удалить фон повторно</button><button id="stop" class="secondary" disabled>Остановить</button><button id="save" class="secondary save" disabled>Сохранить PNG</button><p class="status" id="status" role="status">Выберите фото (0,5–8 МП) — обработка начнётся автоматически.</p><p class="hint">Если результат требует уточнения, откройте дополнительные инструменты. Это экспериментальная математическая обработка, без нейросетей.</p></aside><section class="views"><div class="pane"><h2>Оригинал</h2><div class="stage"><canvas id="source" width="1" height="1"></canvas><canvas id="overlay" width="1" height="1"></canvas></div></div><div class="pane"><h2>Результат · PNG</h2><div class="stage result"><canvas id="result" width="1" height="1"></canvas></div></div></section></main><footer id="build-meta"><span>drmPhotoStudio · Algorithmic v2 · Draft preview</span><span id="image-meta">Нет фотографии</span><span>Локальный PNG · без загрузки фотографий · RGB Preserve</span></footer><script>
+@media(min-width:901px){main{grid-template-columns:minmax(0,1fr) 340px;align-items:start}.views{grid-column:1;grid-row:1;position:sticky;top:12px}aside{grid-column:2;grid-row:1;display:block;padding:14px}aside>label,aside>details,aside>p,aside>button{margin:8px 0}}.chain-item{border:1px solid #394554;border-radius:8px;margin:6px 0;background:#202733;cursor:grab}.chain-bar{display:flex;gap:4px}.chain-name{flex:1;text-align:left;border:0;background:transparent;font-size:13px}.chain-name[aria-pressed=true]{background:#205b42;color:#b9f5d1}.chain-expand{padding:6px 12px;border:0;background:transparent}.chain-params{padding:8px 12px;font-size:12px;color:#b9c3cf}.drop-target{border-color:#8bd9b3;box-shadow:0 2px #8bd9b3}#algorithm-controls{display:none}#chain-manager fieldset{border:0;padding:0}#chain-manager fieldset label{font-size:12px}.studio-actions{grid-column:1/-1}.chain-bar{align-items:center}.chain-handle{cursor:grab;padding:7px;border:0;background:transparent;color:#9daec2;touch-action:none}.chain-handle:active{cursor:grabbing}.chain-name{min-width:0;line-height:1.25;padding:8px 4px}.chain-expand{flex:0 0 auto}.chain-params label{margin:5px 0}.chain-params output{font-variant-numeric:tabular-nums;color:#eaf1fa}.chain-param-reset{font-size:12px;padding:5px 8px}#chain-manager summary{cursor:pointer}#chain-count{float:right}#chain-log{max-height:180px;overflow:auto;overflow-wrap:anywhere;font-size:12px}aside #chain-reset,aside #chain-export,aside #chain-png{padding:7px 10px;font-size:12px}
+@media(min-width:901px){aside{max-height:calc(100vh - 116px);overflow-y:auto;scrollbar-gutter:stable;scroll-padding-top:146px}.studio-actions{position:sticky;top:0;z-index:2;background:#1a202b;padding:6px 0;border-bottom:1px solid #344051}.studio-actions button{margin:3px 0}.studio-actions #stop,.studio-actions #save{width:calc(50% - 3px);font-size:12px;padding:8px 3px}.studio-actions #status{margin:5px 0;max-height:68px;overflow:auto}aside #status{font-size:12px}main{padding-top:12px}.views{top:12px}}
+</style></head><body><header><div class="brand"><h1>drmPhotoStudio</h1><small>Algorithmic v2 · локальная обработка изображений</small></div><div class="header-actions"><small>Offline · Zero Neural · один HTML</small><button id="reset" type="button">Сбросить</button></div></header><main><aside><div class="section-label"><h2>Управление обработкой</h2><small>Все схемы работают локально</small></div><label>1. Выберите фотографию<input id="photo" type="file" accept="image/*"></label><label>Рабочее разрешение<select id="resolution"><option value="0.5">0,5 МП</option><option value="1">1 МП</option><option value="2">2 МП</option><option value="4" selected>4 МП · по умолчанию</option><option value="8">8 МП</option></select></label><p class="hint">После выбора фото фон удаляется автоматически. Ручная разметка не требуется.</p><div class="studio-actions"><button id="run" class="primary" disabled>Удалить фон повторно</button><button id="stop" class="secondary" disabled>Остановить</button><button id="save" class="secondary save" disabled>Сохранить PNG</button><p class="status" id="status" role="status">Выберите фото (0,5–8 МП) — обработка начнётся автоматически.</p></div><h2 class="algorithm-title">Алгоритмические схемы</h2><label class="scheme-field">Выберите схему обработки<select id="scheme"><option value="smart" selected>Автоматический выбор (исходная схема)</option><option value="classic">Classic · сегментация объекта</option><option value="uniform">Uniform · однородный фон</option><option value="group">Group · несколько объектов</option><option value="portrait">Portrait Hair · независимая RGB-маска головы (эксперимент)</option></select></label><details id="advanced"><summary>Дополнительные инструменты</summary><p class="hint">Обводка переключает обработку в ручной режим. Кисти могут исправить автоматический результат без обводки.</p><div class="tools"><button id="automatic" aria-pressed="true">Автоматически</button><button id="outline" aria-pressed="false">Обводка</button><button id="add" aria-pressed="false">+ Контур</button><button id="keep" aria-pressed="false">+ Объект</button><button id="remove" aria-pressed="false">− Фон</button><button id="undo">Отменить</button><button id="clear">Очистить</button></div><div class="legend"><span style="--c:#44ee88">Обводка / объект</span><span style="--c:#ff5555">Фон</span></div><label>Допуск контура <output id="bandval">6,5%</output><input id="band" type="range" min="2" max="12" step="0.5" value="6.5"></label><label>Размер кисти <output id="brushval">1,00%</output><input id="brush" type="range" min="0.15" max="6" step="0.05" value="1"></label></details><div class="controls" id="algorithm-controls"><label><input id="d20" type="checkbox" checked> Анатомия лица, плечи и тени</label><label><input id="region" type="checkbox"> Региональное автоуточнение группы (эксперимент, медленнее)</label><label><input id="shoulder-clean" type="checkbox"> Очистка остаточного фона у плеч (эксперимент, вручную)</label><label><input id="group" type="checkbox"> Группа / расширять красный мазок</label><label><input id="hair" type="checkbox" checked> Расширенное уточнение волос</label><label><input id="auto" type="checkbox" checked> Автообработка после мазка</label><label><input id="cf" type="checkbox" checked> CF-маттинг краёв + мазки контура применяются последними</label><label><input id="lock" type="checkbox" checked> Сохранить исходный RGB</label><p class="hint">Автоматическое уточнение границ. RGB сохраняется; восстановление цвета можно включить снятием флажка.</p></div><details id="chain-manager" style="grid-column:1/-1" open><summary>Цепочка алгоритмов <small id="chain-count"></small></summary><p>Базовая схема → дополнительные этапы → ручные коррекции → PNG</p><fieldset><legend>Параметры базовой сегментации D9/D12</legend><label><input id="base-portrait" type="checkbox" checked> D9 Portrait Refine</label><label><input id="base-strand" type="checkbox" checked> D9 Strand Refine</label><label>Чувствительность D9<input id="base-sensitivity" type="range" min="0" max="100" value="50"></label><p>CF Matting и Foreground Recovery настраиваются в цепочке. Базовая сегментация всегда выполняется первой.</p></fieldset><p class="hint">Нажмите название для включения. Перетащите за ⠿ или используйте ↑/↓ на выделенной ручке.</p><div id="chain-list"></div><input id="chain-cf-radius" type="hidden" value="4"><input id="chain-rgb-strength" type="hidden" value="100"><button id="chain-reset" type="button">Сбросить цепочку</button><label><input id="chain-inspect" type="checkbox"> Промежуточные изображения (до 2 МП)</label><label hidden>Group Texture<select id="chain-strength"><option value="3">3 · мягко</option><option value="4" selected>4 · активно</option></select></label><button id="chain-export" type="button">Сохранить схему JSON</button><label>Загрузить схему<input id="chain-import" type="file" accept=".json,application/json"></label><button id="chain-png" type="button" disabled>Сохранить PNG этапа</button><pre id="chain-log" style="white-space:pre-wrap"></pre><select id="chain-preview"><option value="-1">Выберите этап</option></select><label>Масштаб<select id="chain-zoom"><option value="100">100%</option><option value="400">400%</option><option value="800">800%</option></select></label><div style="overflow:auto;max-height:65vh;max-width:100%"><canvas id="chain-canvas" width="1" height="1" style="image-rendering:pixelated;max-width:none"></canvas></div></details><p class="hint">Если результат требует уточнения, откройте дополнительные инструменты. Это экспериментальная математическая обработка, без нейросетей.</p></aside><section class="views"><div class="pane"><h2>Оригинал</h2><div class="stage"><canvas id="source" width="1" height="1"></canvas><canvas id="overlay" width="1" height="1"></canvas></div></div><div class="pane"><h2>Результат · PNG</h2><div class="stage result"><canvas id="result" width="1" height="1"></canvas></div></div></section></main><footer id="build-meta"><span>drmPhotoStudio · Algorithmic v2 · Draft preview</span><span id="image-meta">Нет фотографии</span><span>Локальный PNG · без загрузки фотографий · RGB Preserve</span></footer><script>
 
 // G3 planning API shared by the deterministic build and the browser planner.
 const resolutionMP = Object.freeze([0.5, 1, 2, 4, 8]);
@@ -115,7 +117,7 @@ function algorithmicClosedForm(src,w,h,out,radius){
   for(let k=0;k<tail;k++){let i=q[k],a=clamp(xv[k],0,src[i*4+3]/255);out[i*4+3]=Math.round(a*255);}
   return {applied:true,unknown:tail,iterations:iter,residual:Math.sqrt(err/Math.max(norm,1e-12))};
  }
-function algorithmicForegroundRecovery(src,w,h,out){
+function algorithmicForegroundRecovery(src,w,h,out,minAlpha=1){
  const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
   const factor=Math.min(1,Math.sqrt(2000000/(w*h))),w0=Math.max(2,Math.round(w*factor)),h0=Math.max(2,Math.round(h*factor)),levels=Math.ceil(Math.log2(Math.max(w0,h0)));let fp=new Float32Array(3),bp=new Float32Array(3),fc=0,bc=0;
   for(let i=0;i<w*h;i++){let a=out[4*i+3];if(a>229){fc++;for(let c=0;c<3;c++)fp[c]+=src[4*i+c]/255;}if(a<26){bc++;for(let c=0;c<3;c++)bp[c]+=src[4*i+c]/255;}}
@@ -127,7 +129,7 @@ function algorithmicForegroundRecovery(src,w,h,out){
    for(let it=0;it<iters;it++)for(let y=0;y<H;y++)for(let x=0;x<W;x++){let i=y*W+x,a=A[i],b=1-a,a00=a*a,a01=a*b,a11=b*b,j=i*3,r0=a*I[j],r1=a*I[j+1],r2=a*I[j+2],s0=b*I[j],s1=b*I[j+1],s2=b*I[j+2];for(const k of [x?i-1:i,x<W-1?i+1:i,y?i-W:i,y<H-1?i+W:i]){let d=1e-5+Math.abs(a-A[k]),p=k*3;a00+=d;a11+=d;r0+=d*F[p];r1+=d*F[p+1];r2+=d*F[p+2];s0+=d*B[p];s1+=d*B[p+1];s2+=d*B[p+2];}let d=a00*a11-a01*a01;F[j]=clamp((a11*r0-a01*s0)/d,0,1);F[j+1]=clamp((a11*r1-a01*s1)/d,0,1);F[j+2]=clamp((a11*r2-a01*s2)/d,0,1);B[j]=clamp((a00*s0-a01*r0)/d,0,1);B[j+1]=clamp((a00*s1-a01*r1)/d,0,1);B[j+2]=clamp((a00*s2-a01*r2)/d,0,1);}
    fp=F;bp=B;pw=W;ph=H;
   }
-  let changed=0;for(let y=0;y<h;y++)for(let x=0;x<w;x++){let i=(y*w+x)*4,a=out[i+3];if(a===0||a===255)continue;let j=(Math.floor(y*ph/h)*pw+Math.floor(x*pw/w))*3;for(let c=0;c<3;c++){let v=Math.round(fp[j+c]*255);if(v!==out[i+c])changed++;out[i+c]=v;}}
+  let changed=0;for(let y=0;y<h;y++)for(let x=0;x<w;x++){let i=(y*w+x)*4,a=out[i+3];if(a<minAlpha||a===255)continue;let j=(Math.floor(y*ph/h)*pw+Math.floor(x*pw/w))*3;for(let c=0;c<3;c++){let v=Math.round(fp[j+c]*255);if(v!==out[i+c])changed++;out[i+c]=v;}}
   return {applied:true,workWidth:pw,workHeight:ph,changedChannels:changed};
  }
 function d9(src,w,h,opts={}){
@@ -368,14 +370,14 @@ function flatBackdrop(src,w,h,opts={}){
 }
 
 // D14: remove a connected, chromatically coherent backdrop around a single head.
-function chromaticCleanup(src,w,h,out,head){
+function chromaticCleanup(src,w,h,out,head,minCosine=.79){
  if(!head)return 0;const [cx,top,ww,hh]=head,n=w*h,limit=Math.min(h,Math.ceil((top+hh*1.88)*h)),left=(cx-ww*.38)*w,right=(cx+ww*.38)*w;
  const samples=[],step=Math.max(1,Math.floor(Math.min(w,h)/180));
  for(let y=0;y<h*.5;y+=step)for(let x=0;x<w;x+=step){if(x>w*.15&&x<w*.85)continue;let p=(y*w+x)*4;if(out[p+3]>7)continue;let r=src[p],g=src[p+1],b=src[p+2];samples.push([r-g,b-g,(r+g+b)/3]);}
  if(samples.length<30)return 0;const med=a=>a.sort((x,y)=>x-y)[a.length>>1],u=med(samples.map(v=>v[0])),v=med(samples.map(v=>v[1])),l=med(samples.map(v=>v[2])),m=Math.hypot(u,v);
  if(m<22||samples.filter(([a,b])=>Math.hypot(a,b)>10&&(a*u+b*v)/(Math.hypot(a,b)*m)>.85).length<samples.length*.83)return 0;
  // Avoid a background family that is also common in the central foreground (e.g. blue garment).
- function matches(p){let r=src[p],g=src[p+1],b=src[p+2],a=r-g,c=b-g,z=Math.hypot(a,c),lum=(r+g+b)/3;return z>Math.max(9,m*.13)&&(a*u+c*v)/Math.max(1,z*m)>.79&&lum>Math.max(60,l*.52)&&lum<Math.min(250,l*2.35);}
+ function matches(p){let r=src[p],g=src[p+1],b=src[p+2],a=r-g,c=b-g,z=Math.hypot(a,c),lum=(r+g+b)/3;return z>Math.max(9,m*.13)&&(a*u+c*v)/Math.max(1,z*m)>minCosine&&lum>Math.max(60,l*.52)&&lum<Math.min(250,l*2.35);}
  let cnt=0,collision=0;for(let y=Math.max(0,Math.floor((top+hh*.15)*h));y<Math.min(h,(top+hh*.85)*h);y+=step)for(let x=Math.max(0,Math.floor(left));x<Math.min(w,right);x+=step){let p=(y*w+x)*4;if(out[p+3]>=240){cnt++;if(matches(p))collision++;}}
  if(cnt<30||collision/cnt>.025)return 0;
  const candidate=new Uint8Array(limit*w),queue=new Int32Array(candidate.length);let qh=0,qt=0;
@@ -389,7 +391,7 @@ function chromaticCleanup(src,w,h,out,head){
 }
 
 // D15: group-only, image-specific texture evidence with protected body cores.
-function textureCleanup(src,w,h,out,contours,stage=3){
+function textureCleanup(src,w,h,out,contours,stage=3,minMargin=2){
  if(contours.length!==2)return {removed:0,reason:'requires two anchors'};
  const scale=Math.min(1,420/Math.max(w,h)),W=Math.max(2,Math.round(w*scale)),H=Math.max(2,Math.round(h*scale)),N=W*H;
  const R=new Float32Array(N*3),A=new Float32Array(N),L=new Float32Array(N),f=new Float32Array(N*9),stride=W+1,I=new Float64Array((W+1)*(H+1)),J=new Float64Array(I.length),U=new Float64Array(I.length),V=new Float64Array(I.length),D=new Uint16Array(N).fill(65535),Q=new Int32Array(N),core=new Uint8Array(N),bg=new Uint8Array(N),eligible=new Uint8Array(N);
@@ -410,7 +412,7 @@ function textureCleanup(src,w,h,out,contours,stage=3){
  // Exact nearest-neighbor search with a balanced k-d tree, bounded samples and deterministic tie handling.
  function tree(ids,depth=0){if(!ids.length)return null;let axis=0,range=-1;for(let c=0;c<9;c++){let lo=Infinity,hi=-Infinity;for(let j of ids){let z=f[j*9+c];if(z<lo)lo=z;if(z>hi)hi=z;}if(hi-lo>range){range=hi-lo;axis=c;}}ids.sort((a,b)=>f[a*9+axis]-f[b*9+axis]||a-b);let mid=ids.length>>1;return {i:ids[mid],axis,l:tree(ids.slice(0,mid),depth+1),r:tree(ids.slice(mid+1),depth+1)};}
  const tb=tree(B),tf=tree(F),stack=[],bounds=[];function nearest(root,i){let a0=Infinity,a1=Infinity,a2=Infinity,a3=Infinity,a4=Infinity,k=i*9,top=0;stack[0]=root;bounds[0]=0;while(top>=0){let n=stack[top],bound=bounds[top--];if(!n||bound>=a4)continue;let p=n.i*9,d=0;for(let c=0;c<9;c++){let v=f[k+c]-f[p+c];d+=v*v;if(d>=a4)break;}if(d<a4){if(d<a0){a4=a3;a3=a2;a2=a1;a1=a0;a0=d;}else if(d<a1){a4=a3;a3=a2;a2=a1;a1=d;}else if(d<a2){a4=a3;a3=a2;a2=d;}else if(d<a3){a4=a3;a3=d;}else a4=d;}let v=f[k+n.axis]-f[p+n.axis],far=v<0?n.r:n.l,near=v<0?n.l:n.r;if(far&&v*v<a4){stack[++top]=far;bounds[top]=Math.max(bound,v*v);}if(near){stack[++top]=near;bounds[top]=bound;}}return (Math.sqrt(a0)+Math.sqrt(a1)+Math.sqrt(a2)+Math.sqrt(a3)+Math.sqrt(a4))/5;}
- const allowed=new Uint8Array(N),strength=new Float32Array(N);for(let i=0;i<N;i++){if(A[i]<8){allowed[i]=2;continue;}if(!eligible[i])continue;let b=nearest(tb,i),g=nearest(tf,i);strength[i]=g-b*1.2; if(b<20&&g>b*1.2+2)allowed[i]=1;}
+ const allowed=new Uint8Array(N),strength=new Float32Array(N);for(let i=0;i<N;i++){if(A[i]<8){allowed[i]=2;continue;}if(!eligible[i])continue;let b=nearest(tb,i),g=nearest(tf,i);strength[i]=g-b*1.2; if(b<20&&g>b*1.2+minMargin)allowed[i]=1;}
  // Only remove evidence connected to known transparent background, not isolated color matches.
  tail=0;for(let i=0;i<N;i++)if(allowed[i]===2)Q[tail++]=i;for(let head=0;head<tail;head++){let i=Q[head];neighbors(i,j=>{if(allowed[j]===1){allowed[j]=2;Q[tail++]=j;}});}
  // Fill short textured gaps bounded by accepted backdrop in opposite directions.
@@ -460,7 +462,7 @@ function textureCleanup(src,w,h,out,contours,stage=3){
   return {removed,changed,backgroundSamples:bs,foregroundSamples:fs,islandCells,topologyCells,recovered,cleaned,islands};
 }
 
-function regionRefine(src,w,h,out,contours,trial=0){
+function regionRefine(src,w,h,out,contours,trial=0,minUnary=.60){
  const sc=Math.min(1,420/Math.max(w,h)),W=Math.max(2,Math.round(w*sc)),H=Math.max(2,Math.round(h*sc)),N=W*H,S=10,clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
  if(contours.length!==2)return {reason:'requires two automatic anchors',changed:0};
  const R=new Float32Array(N*3),A=new Float32Array(N),L=new Float32Array(N),lab=new Int32Array(N),dist=new Float32Array(N),centers=[];
@@ -484,7 +486,7 @@ function regionRefine(src,w,h,out,contours,trial=0){
  // Graph diffusion, using contrast-weighted boundaries and fixed seeds.
  const edges=regions.map(z=>Array.from(z.adj,([j,[len,contrast]])=>[j,len*Math.exp(-contrast/Math.max(1,len)/18-d(z.feat,regions[j].feat)/45)]));let P=prob.slice(),T=P.slice();for(let t=0;t<10;t++){for(let k=0;k<regions.length;k++){if(bset.has(k)||fset.has(k)||regions[k].guard>.08||regions[k].bg>.85||regions[k].y>=H*.78){T[k]=prob[k];continue;}let z=regions[k],sum=0,ws=0;for(let [j,v] of edges[k]){sum+=v*P[j];ws+=v;}T[k]=ws?.55*unary[k]+.45*sum/ws:unary[k];}[P,T]=[T,P];}
  // Compare three conservative proposals. Score only extra evidence; reject protected regions and disconnected islands.
- const proposals=[];for(const threshold of [.64,.72,.80]){let keep=new Uint8Array(regions.length),q=[];for(let k=0;k<regions.length;k++){if(regions[k].bg>.85){keep[k]=2;q.push(k);}}for(let k=0;k<regions.length;k++){let z=regions[k];if(!keep[k]&&z.guard<.08&&z.y<H*.78&&P[k]>=threshold&&unary[k]>.60&&base[k]<28)keep[k]=1;}for(let j=0;j<q.length;j++)for(let k of regions[q[j]].adj.keys())if(keep[k]===1){keep[k]=2;q.push(k);}let gain=0,risk=0,cells=0;for(let k=0;k<regions.length;k++){let z=regions[k];if(keep[k]===2&&z.bg<=.85){cells+=z.n;gain+=z.n*z.a/255*(P[k]-.5);risk+=z.n*z.a/255*(1-P[k]);}}proposals.push({threshold,keep,gain,risk,cells,score:gain-.95*risk});}
+ const proposals=[];for(const threshold of [.64,.72,.80]){let keep=new Uint8Array(regions.length),q=[];for(let k=0;k<regions.length;k++){if(regions[k].bg>.85){keep[k]=2;q.push(k);}}for(let k=0;k<regions.length;k++){let z=regions[k];if(!keep[k]&&z.guard<.08&&z.y<H*.78&&P[k]>=threshold&&unary[k]>minUnary&&base[k]<28)keep[k]=1;}for(let j=0;j<q.length;j++)for(let k of regions[q[j]].adj.keys())if(keep[k]===1){keep[k]=2;q.push(k);}let gain=0,risk=0,cells=0;for(let k=0;k<regions.length;k++){let z=regions[k];if(keep[k]===2&&z.bg<=.85){cells+=z.n;gain+=z.n*z.a/255*(P[k]-.5);risk+=z.n*z.a/255*(1-P[k]);}}proposals.push({threshold,keep,gain,risk,cells,score:gain-.95*risk});}
  const best=trial?proposals[trial-1]:proposals.filter(x=>x.cells<N*.035&&x.score>0).sort((a,b)=>b.score-a.score)[0];if(!best||best.cells>N*.035)return {reason:'no safe region proposal',seedAccuracy:correct/tested,changed:0,proposals:proposals.map(({keep,...p})=>p)};
  // Project native alpha conservatively across the uncertain region boundary; do not touch RGB.
  let changes=[],removed=0;const XM=Int32Array.from({length:w},(_,x)=>Math.min(W-1,Math.floor((x+.5)*W/w))),YM=Int32Array.from({length:h},(_,y)=>Math.min(H-1,Math.floor((y+.5)*H/h))*W);for(let y=0;y<h;y++)for(let x=0;x<w;x++){let i=YM[y]+XM[x],k=ids[i],z=regions[k],p=(y*w+x)*4;if(best.keep[k]!==2||z.bg>.85||!out[p+3]||protectedAt(i%W,(i/W)|0))continue;if(src[p]>src[p+1]+5&&src[p]>src[p+2]+12)continue;let solid=true;nb(i,j=>{if(best.keep[ids[j]]!==2)solid=false;});let a=solid?0:out[p+3];if(!solid){let bs=[],fs=[];const X=i%W,Y=(i/W)|0;for(let dy=-4;dy<=4;dy++)for(let dx=-4;dx<=4;dx++){let xx=X+dx,yy=Y+dy;if(xx<0||xx>=W||yy<0||yy>=H)continue;let j=yy*W+xx,dd=dx*dx+dy*dy;if(A[j]<8&&best.keep[ids[j]]===2)bs.push([j,dd]);else if(A[j]>245&&best.keep[ids[j]]!==2)fs.push([j,dd]);}bs.sort((a,b)=>a[1]-b[1]);fs.sort((a,b)=>a[1]-b[1]);let error=Infinity,alpha=1;for(let [bi,bd] of bs.slice(0,4))for(let [fi,fd] of fs.slice(0,4)){let den=0,dot=0;for(let c=0;c<3;c++){let d=R[fi*3+c]-R[bi*3+c];den+=d*d;dot+=(src[p+c]-R[bi*3+c])*d;}if(den<900)continue;let u=clamp(dot/den,0,1),e=0;for(let c=0;c<3;c++)e+=(src[p+c]-R[bi*3+c]-u*(R[fi*3+c]-R[bi*3+c]))**2;e+=(bd+fd)*8;if(e<error){error=e;alpha=u;}}if(error<450&&alpha<.65)a=Math.min(out[p+3],Math.round(255*alpha));}if(a!==out[p+3]){changes.push([p+3,a]);removed+=+(a===0);}}
@@ -600,7 +602,7 @@ function d20Fusion(src,w,h,base,opts={}){
  let candidates=[['top-only',anchored,.50],['anchored-baseline',anchored,.50],['spectral',spectral,.56],['random-walker',p,.52],['geodesic',g,.52],['fusion',hybrid,.53],['consensus',fused,.53]].map(([name,field,threshold])=>{let m=name==='top-only'?topOnly:mask(field,threshold,name==='anchored-baseline');let s=score(m),loss=0,protectedN=0;for(let i=0;i<N;i++){let x=i%W,y=(i/W)|0;if(old[i]&&y>=a.y0-a.h*.66&&Math.abs(x-a.x)<a.w*(y<a.y+a.h*.5?.95:2.6)&&unary[i]>.18){protectedN++;loss+=1-m[i];}}return {name,m,...s,protectedLoss:loss/Math.max(1,protectedN),rank:s.energy+.48*loss/Math.max(1,protectedN)};});
  detail.baseline=oldScore;detail.candidates=candidates.map(({m,...x})=>x);
  candidates.sort((a,b)=>a.rank-b.rank);
- let best=opts.d20Trial&&opts.d20Trial!=='auto'?candidates.find(c=>c.name===opts.d20Trial):candidates.find(c=>c.area>.045&&c.area<.86&&c.protectedLoss<.13);
+ let best=opts.d20Trial&&opts.d20Trial!=='auto'?candidates.find(c=>c.name===opts.d20Trial):candidates.find(c=>c.area>.045&&c.area<.86&&c.protectedLoss<(opts.fusionProtectedLoss??.13));
  if(!best||(!opts.d20Trial&&best.rank>=oldScore.energy))return done('baseline retained: no sufficient evidence gain');
  // D20 topology: close small enclosed dropouts in the recovered silhouette.
  const holes=new Uint8Array(N);seen.fill(0);let filled=0;for(let i=0;i<N;i++)if(!best.m[i]&&!seen[i]){let h0=0,t0=1,border=false,forbidden=false,oldSupport=0;q[0]=i;seen[i]=1;while(h0<t0){let j=q[h0++],x=j%W,y=j/W|0;border||=x===0||x===W-1||y===0||y===H-1;forbidden||=seed[j]<0;oldSupport+=old[j];nb(j,k=>{if(!best.m[k]&&!seen[k]){seen[k]=1;q[t0++]=k;}});}if(!border&&!forbidden&&t0<N*.018&&(t0<N*.003||oldSupport/t0>.12)){for(let j=0;j<t0;j++){best.m[q[j]]=1;holes[q[j]]=1;}filled+=t0;}}
@@ -624,7 +626,7 @@ function d20Fusion(src,w,h,base,opts={}){
 
 /* D21: conservative close-up head recovery. Geometry and image-local evidence only.
    It is not a trained face detector. No reconstructed RGB, no template cut. */
-function humanGeometry22(src,w,h,out){
+function humanGeometry22(src,w,h,out,minLoss=.10){
  const start=performance.now(), sc=Math.min(1,280/Math.max(w,h)), W=Math.max(2,Math.round(w*sc)),H=Math.max(2,Math.round(h*sc)),N=W*H;
  const A=new Float32Array(N),L=new Float32Array(N),S=new Float32Array(N),C=new Float32Array(N),CR=new Float32Array(N),CB=new Float32Array(N);
  const clamp=(v,l=0,r=1)=>Math.max(l,Math.min(r,v)),median=a=>a.slice().sort((x,y)=>x-y)[Math.floor(a.length/2)]||0;
@@ -670,7 +672,7 @@ function humanGeometry22(src,w,h,out){
  let total=0,lost=0,leftLoss=0,rightLoss=0,leftN=0,rightN=0,warm=0,bright=0,shadow=0;
  for(let y=0;y<H;y++)for(let x=0;x<W;x++){let z=((x-cx)/(rx*.82))**2+((y-cy)/(ry*.88))**2;if(z>1)continue;let i=y*W+x;total++;lost+=1-A[i];warm+=S[i];if(x<cx){leftN++;leftLoss+=1-A[i];}else{rightN++;rightLoss+=1-A[i];}if(A[i]<.35){bright+=+(L[i]>195);shadow+=+(L[i]<83);}}
  const loss=lost/Math.max(1,total),asym=Math.abs(leftLoss/Math.max(1,leftN)-rightLoss/Math.max(1,rightN));Object.assign(detail,{loss,asym,warm:warm/total,bright,shadow});
- if(loss<.10||asym<.10||warm/total<.20||bright+shadow<lost*.27)return done('no large illumination-related facial dropout');
+ if(loss<minLoss||asym<.10||warm/total<.20||bright+shadow<lost*.27)return done('no large illumination-related facial dropout');
  // Retain every existing foreground pixel. Recover only missing alpha inside the head envelope,
  // supported either by the opposite half or by the interior facial geometry.
  const mirrorSide=leftLoss/Math.max(1,leftN)<rightLoss/Math.max(1,rightN)?-1:1;
@@ -840,7 +842,7 @@ function recoverPortraitCrown(src,w,h,out){
 /* Independent, experimental RGB segmentation of the head and original hair.
  * Existing alpha is an anatomy anchor, never a crown-shaped fill template.
  * Pixels are classified from this photograph's RGB; no neural inference. */
-function independentRGBHead(src,w,h,out){
+function independentRGBHead(src,w,h,out,minScore=-14){
  const start=Date.now(),info={added:0,removed:0,soft:0,reason:'',ms:0};
  const done=reason=>{info.reason=reason;info.ms=Date.now()-start;return info;};
  if(w<160||h<160||w*h>12000000||src.length!==w*h*4||out.length!==src.length)return done('unsupported image');
@@ -941,7 +943,7 @@ function independentRGBHead(src,w,h,out){
  let proposed=0,low=0;
  for(let i=0;i<N;i++)if(seen[i]){
   const X=x0+(i%W),Y=y0+Math.floor(i/W),p=(Y*w+X)*4,a=out[p+3];
-  if(Y>=top+fw*.52||src[p+3]===0||score[i]<-14)continue;
+  if(Y>=top+fw*.52||src[p+3]===0||score[i]<minScore)continue;
   const confidence=Math.max(.2,Math.min(1,.6+score[i]/24));
   const value=Math.min(src[p+3],Math.round(255*confidence));
   if(value>a){proposed++;if(score[i]<0)low++;}
@@ -949,7 +951,7 @@ function independentRGBHead(src,w,h,out){
  if(proposed<fw*.4||low>proposed*.40)return done('insufficient confident connected RGB foreground');
  for(let i=0;i<N;i++)if(seen[i]){
   const X=x0+(i%W),Y=y0+Math.floor(i/W),p=(Y*w+X)*4,a=out[p+3];
-  if(Y>=top+fw*.52||src[p+3]===0||score[i]<-14)continue;
+  if(Y>=top+fw*.52||src[p+3]===0||score[i]<minScore)continue;
   const confidence=Math.max(.2,Math.min(1,.6+score[i]/24));
   const value=Math.min(src[p+3],Math.round(255*confidence));
   if(value>a){
@@ -1027,7 +1029,7 @@ function independentRGBHead(src,w,h,out){
 /* Optional shoulder cleanup: image-local RGB background vs garment evidence.
  * Only exterior-connected pixels may be cleared, and RGB is never modified.
  * No geometric fill and no trained models. */
-function shoulderBackdropCleanup(src,w,h,out,headReference){
+function shoulderBackdropCleanup(src,w,h,out,headReference,minMargin=10){
  const t=Date.now(),info={removed:0,components:0,reason:'',ms:0};
  const done=reason=>{info.reason=reason;info.ms=Date.now()-t;return info;};
  if(w<160||h<160||w*h>12000000||src.length!==w*h*4||out.length!==src.length)return done('unsupported image');
@@ -1085,7 +1087,7 @@ function shoulderBackdropCleanup(src,w,h,out,headReference){
   for(let y=0;y<H;y++)for(let x=0;x<W;x++){
    let i=y*W+x,p=((y+y0)*w+x+x0)*4,r=src[p],g=src[p+1],b=src[p+2];
    const db=near(r,g,b,B),df=near(r,g,b,F),lum=(r+g+b)/3;
-   if(db+10<df&&db<53&&lum<lumF*.82)candidate[i]=1;
+   if(db+minMargin<df&&db<53&&lum<lumF*.82)candidate[i]=1;
   }
   let head=0,tail=0;
   for(let x=0;x<W;x++)if(candidate[x]){seen[x]=1;queue[tail++]=x;}
@@ -1121,7 +1123,7 @@ function shoulderBackdropCleanup(src,w,h,out,headReference){
    const distance=(r,g,b,c)=>Math.hypot(r-c[0],g-c[1],b-c[2]);
    for(let x=edge;side<0?x<inner:x>inner;x-=side){
     const p=(y*w+x)*4,r=src[p],g=src[p+1],b=src[p+2],bDist=distance(r,g,b,bc),fDist=distance(r,g,b,fc);
-    if(bDist+18>fDist||(r+g+b)/3>fLum*.77)break;
+    if(bDist+minMargin+8>fDist||(r+g+b)/3>fLum*.77)break;
     if(out[p+3]){out[p+3]=0;info.removed++;sleeveRemoved++;}
    }
   }
@@ -1130,13 +1132,42 @@ function shoulderBackdropCleanup(src,w,h,out,headReference){
  return done(info.removed?'RGB-connected exterior background removed':'no confident exterior background');
 }
 
-function floorCleanup(src,w,h,out){
-let floorRemoved=0;{const n=w*h,ys=Math.floor(h*.67),samples=[];for(let y=Math.floor(h*.92);y<h;y+=2)for(let x=0;x<w;x+=2)if(x<w*.035||x>w*.965){let j=(y*w+x)*4,r=src[j],g=src[j+1],b=src[j+2];samples.push([r-g,b-g,(r+g+b)/3]);}const median=a=>a.sort((a,b)=>a-b)[a.length>>1]||0,[u,v,l]=[0,1,2].map(c=>median(samples.map(a=>a[c]))),m=Math.hypot(u,v),sat=m/Math.max(1,l);if(m>35&&sat>1){const candidate=new Uint8Array(n),queue=new Int32Array(n);let head=0,tail=0;for(let i=ys*w;i<n;i++){let j=i*4,r=src[j],g=src[j+1],b=src[j+2],x=r-g,y=b-g,z=Math.hypot(x,y),lum=(r+g+b)/3,cos=(u*x+v*y)/Math.max(1,m*z);if(z>12&&cos>.99&&z/Math.max(1,lum)>sat*.78&&lum<l*1.7)candidate[i]=1;}
+// Shared numerical parameter definitions: default values preserve the exact previous pipeline.
+function chainParameterSchema(){
+ return {
+  cf:{label:'Радиус маттинга (px)',min:1,max:12,step:1,default:4},
+  foreground:{label:'Минимальная альфа для коррекции RGB',min:1,max:64,step:1,default:1},
+  floor:{label:'Косинус сходства пола',min:.99,max:1,step:.01,default:.99},
+  chroma:{label:'Косинус сходства фона',min:.79,max:.95,step:.01,default:.79},
+  texture:{label:'Преимущество фонового признака',min:2,max:10,step:1,default:2},
+  region:{label:'Минимум вероятности фона',min:.60,max:.85,step:.01,default:.60},
+  fusion:{label:'Максимум потери защищённой области',min:.01,max:.13,step:.01,default:.13},
+  anatomy:{label:'Минимальная доля потери лица',min:.10,max:.30,step:.01,default:.10},
+  head:{label:'Минимальная RGB-оценка волос',min:-14,max:0,step:1,default:-14},
+  shoulder:{label:'Преимущество RGB фона',min:10,max:30,step:1,default:10}
+ };
+}
+function validateChainParameters(values={},strengths={}){
+ const schema=chainParameterSchema(),parameters={},mix={};
+ for(const [table,type] of [[values,'parameter'],[strengths,'strength']]){
+  if(!table||typeof table!=='object'||Array.isArray(table))throw Error('Invalid chain '+type+' map');
+  for(const [id,value] of Object.entries(table)){
+   if(!Object.hasOwn(schema,id)||!Number.isFinite(value))throw Error('Invalid '+type+' for '+id);
+   const {min,max,step}=type==='parameter'?schema[id]:{min:0,max:100,step:1};
+   if(value<min||value>max||Math.abs((value-min)/step-Math.round((value-min)/step))>1e-7)throw Error('Out of range '+type+' for '+id);
+  }
+ }
+ for(const [id,cfg] of Object.entries(schema)){parameters[id]=values[id]??cfg.default;mix[id]=strengths[id]??100;}
+ return {parameters,mix};
+}
+function floorCleanup(src,w,h,out,minCosine=.99){
+let floorRemoved=0;{const n=w*h,ys=Math.floor(h*.67),samples=[];for(let y=Math.floor(h*.92);y<h;y+=2)for(let x=0;x<w;x+=2)if(x<w*.035||x>w*.965){let j=(y*w+x)*4,r=src[j],g=src[j+1],b=src[j+2];samples.push([r-g,b-g,(r+g+b)/3]);}const median=a=>a.sort((a,b)=>a-b)[a.length>>1]||0,[u,v,l]=[0,1,2].map(c=>median(samples.map(a=>a[c]))),m=Math.hypot(u,v),sat=m/Math.max(1,l);if(m>35&&sat>1){const candidate=new Uint8Array(n),queue=new Int32Array(n);let head=0,tail=0;for(let i=ys*w;i<n;i++){let j=i*4,r=src[j],g=src[j+1],b=src[j+2],x=r-g,y=b-g,z=Math.hypot(x,y),lum=(r+g+b)/3,cos=(u*x+v*y)/Math.max(1,m*z);if(z>12&&cos>minCosine&&z/Math.max(1,lum)>sat*.78&&lum<l*1.7)candidate[i]=1;}
  const nb=(i,fn)=>{let x=i%w,y=(i/w)|0;if(x)fn(i-1);if(x<w-1)fn(i+1);if(y>ys)fn(i-w);if(y<h-1)fn(i+w);};for(let i=ys*w;i<n;i++)if(candidate[i]&&out[i*4+3]<8){candidate[i]=2;queue[tail++]=i;}while(head<tail){let i=queue[head++];nb(i,j=>{if(candidate[j]===1){candidate[j]=2;queue[tail++]=j;}});}for(let k=0;k<tail;k++){let j=queue[k]*4+3;if(out[j]){out[j]=0;floorRemoved++;}}}}
  return floorRemoved;
 }
 function runD13(src,w,h,opts={}){
  const t=Date.now();if(opts.chain!==undefined){const ids=['cf','foreground','floor','chroma','texture','region','fusion','anatomy','head','shoulder'];if(!Array.isArray(opts.chain)||new Set(opts.chain).size!==opts.chain.length||opts.chain.some(k=>!ids.includes(k)))throw Error('Invalid algorithm chain');if(opts.chain.includes('head')&&opts.chain.includes('anatomy'))throw Error('Head and Human Geometry are mutually exclusive');}if(!Number.isInteger(w)||!Number.isInteger(h)||w<2||h<2||w*h>12000000||src.length!==w*h*4)throw Error('Размер вне диапазона 2 px – 12 MP');
+ const {parameters,mix}=validateChainParameters(opts.chainParameters,opts.chainStrengths);
  const requestedChain=opts.chain; if(requestedChain!==undefined)opts={...opts,closedForm:false,rgbLock:true};
  const manual=Array.isArray(opts.points)&&opts.points.length>=3;let result,route='automatic-classic',fallback='',groupContours=[];
  if(manual){result=d12(src,w,h,opts);route='manual-contour';}
@@ -1149,16 +1180,16 @@ function runD13(src,w,h,opts={}){
 }
  // Refine only the connected chromatic floor fringe after graph cut; never re-optimize the object.
  const registry={
- cf:()=>{result.metrics.cf=algorithmicClosedForm(src,w,h,result.pixels,Math.max(1,Math.min(12,opts.cfRadius??4)));return result.metrics.cf.applied;},
- foreground:()=>{const before=result.pixels.slice();result.metrics.ml=algorithmicForegroundRecovery(src,w,h,result.pixels);const strength=Math.max(0,Math.min(1,opts.rgbStrength??1));for(let i=0;i<before.length;i++)if(i%4!==3)result.pixels[i]=Math.round(before[i]+strength*(result.pixels[i]-before[i]));return result.metrics.ml.applied;},
- floor:()=>{if(route!=='automatic-group'||opts.strokes?.length)return false;result.metrics.floorRemoved=floorCleanup(src,w,h,result.pixels);return true;},
- chroma:()=>{if(route!=='automatic-classic')return false;result.metrics.chromaRemoved=chromaticCleanup(src,w,h,result.pixels,result.metrics.headRegion);return true;},
- texture:()=>{if(route!=='automatic-group'||opts.strokes?.length)return false;result.metrics.texture=textureCleanup(src,w,h,result.pixels,groupContours,opts.textureStrength??(opts.d20===false?3:4));return true;},
- region:()=>{if(route!=='automatic-group'||opts.strokes?.length)return false;result.metrics.region=regionRefine(src,w,h,result.pixels,groupContours);return true;},
- fusion:()=>{if(route!=='automatic-classic')return false;const d=d20Fusion(src,w,h,result.pixels,opts);result.pixels=d.pixels;result.metrics.d20=d.metrics;return true;},
- anatomy:()=>{if(route!=='automatic-classic'||opts.scheme==='portrait')return false;result.metrics.d22=humanGeometry22(src,w,h,result.pixels);return true;},
- head:()=>{if(route!=='automatic-classic')return false;result.metrics.rgbHead=independentRGBHead(src,w,h,result.pixels);return true;},
- shoulder:()=>{result.metrics.shoulderClean=shoulderBackdropCleanup(src,w,h,result.pixels,result.metrics.rgbHead?.geometry);return true;}
+ cf:()=>{result.metrics.cf=algorithmicClosedForm(src,w,h,result.pixels,Math.max(1,Math.min(12,opts.cfRadius??parameters.cf)));return result.metrics.cf.applied;},
+ foreground:()=>{const before=result.pixels.slice();result.metrics.ml=algorithmicForegroundRecovery(src,w,h,result.pixels,parameters.foreground);const strength=Math.max(0,Math.min(1,opts.rgbStrength??1));for(let i=0;i<before.length;i++)if(i%4!==3)result.pixels[i]=Math.round(before[i]+strength*(result.pixels[i]-before[i]));return result.metrics.ml.applied;},
+ floor:()=>{if(route!=='automatic-group'||opts.strokes?.length)return false;result.metrics.floorRemoved=floorCleanup(src,w,h,result.pixels,parameters.floor);return true;},
+ chroma:()=>{if(route!=='automatic-classic')return false;result.metrics.chromaRemoved=chromaticCleanup(src,w,h,result.pixels,result.metrics.headRegion,parameters.chroma);return true;},
+ texture:()=>{if(route!=='automatic-group'||opts.strokes?.length)return false;result.metrics.texture=textureCleanup(src,w,h,result.pixels,groupContours,opts.textureStrength??(opts.d20===false?3:4),parameters.texture);return true;},
+ region:()=>{if(route!=='automatic-group'||opts.strokes?.length)return false;result.metrics.region=regionRefine(src,w,h,result.pixels,groupContours,0,parameters.region);return true;},
+ fusion:()=>{if(route!=='automatic-classic')return false;const d=d20Fusion(src,w,h,result.pixels,{...opts,fusionProtectedLoss:parameters.fusion});result.pixels=d.pixels;result.metrics.d20=d.metrics;return true;},
+ anatomy:()=>{if(route!=='automatic-classic'||opts.scheme==='portrait')return false;result.metrics.d22=humanGeometry22(src,w,h,result.pixels,parameters.anatomy);return true;},
+ head:()=>{if(route!=='automatic-classic')return false;result.metrics.rgbHead=independentRGBHead(src,w,h,result.pixels,parameters.head);return true;},
+ shoulder:()=>{result.metrics.shoulderClean=shoulderBackdropCleanup(src,w,h,result.pixels,result.metrics.rgbHead?.geometry,parameters.shoulder);return true;}
  };
  const defaults=['floor','chroma','texture',...(opts.region===true?['region']:[]),...(opts.d20!==false?['fusion',...(opts.scheme!=='portrait'?['anatomy']:[])]:[]),...(opts.scheme==='portrait'?['head']:[]),...(opts.shoulderClean===true?['shoulder']:[])];
  const chain=opts.chain??defaults;
@@ -1166,8 +1197,8 @@ function runD13(src,w,h,opts={}){
  if(opts.textureStrength!==undefined&&![3,4].includes(opts.textureStrength))throw Error('Invalid texture strength');
  result.metrics.chain=[];result.snapshots=[];
  if(opts.inspect&&w*h<=2000000)result.snapshots.push({id:'base',pixels:result.pixels.slice()});
- for(const id of chain){const started=Date.now();let state='skipped',reason='';try{const strength=Math.max(0,Math.min(100,Number(opts.chainStrengths?.[id]??100)))/100;const before=strength<1?result.pixels.slice():null;state=registry[id]()?'executed':'skipped';if(before&&state==='executed'){for(let i=0;i<before.length;i++)result.pixels[i]=Math.round(before[i]+strength*(result.pixels[i]-before[i]));}if(state==='skipped')reason='Incompatible route or protected manual strokes';}catch(e){throw Error('Algorithm '+id+': '+String(e.message||e));}
- result.metrics.chain.push({id,state,reason,ms:Date.now()-started});
+ for(const id of chain){const started=Date.now();let state='skipped',reason='';try{const strength=mix[id]/100;if(strength===0){reason='Strength 0%';}else{const before=strength<1?result.pixels.slice():null;state=registry[id]()?'executed':'skipped';if(before&&state==='executed'){for(let i=0;i<before.length;i++)result.pixels[i]=Math.round(before[i]+strength*(result.pixels[i]-before[i]));}if(state==='skipped')reason='Incompatible route or protected manual strokes';}}catch(e){throw Error('Algorithm '+id+': '+String(e.message||e));}
+ result.metrics.chain.push({id,state,reason,parameter:parameters[id],strength:mix[id],ms:Date.now()-started});
  if(opts.inspect&&state==='executed'&&w*h<=2000000)result.snapshots.push({id,pixels:result.pixels.slice()});
  }
  // D34: owner contour marks are applied LAST, after every automatic stage,
@@ -1186,7 +1217,7 @@ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 function modeTo(m){mode=m;for(const k of ['automatic','outline','add','keep','remove'])$(k).setAttribute('aria-pressed',String(m===k));}for(const k of ['automatic','outline','add','keep','remove'])$(k).onclick=()=>{if(k==='automatic'){snapshot();points=[];contours=[];strokes=[];modeTo(k);dirty();draw();if(ready&&!worker)$('run').click();}else modeTo(k);};
 function snapshot(){history.push({points:points.map(p=>p.slice()),contours:contours.map(c=>c.map(p=>p.slice())),band:$('band').value,strokes:strokes.map(s=>({kind:s.kind,radius:s.radius,points:s.points.map(p=>p.slice())}))});if(history.length>30)history.shift();}
 function state(){ $('run').disabled=!ready||!!worker;$('undo').disabled=!!worker||!history.length;$('clear').disabled=!!worker||!ready;$('save').disabled=!finalPixels||!!worker;$('resolution').disabled=!!worker;$('scheme').disabled=!!worker;$('reset').disabled=!!worker;for(const k of ['automatic','outline','add','keep','remove','band','brush','cf','lock','group','hair','region','d20','shoulder-clean','auto'])$(k).disabled=!!worker;}
-function dirty(){finalPixels=null;state();}
+function dirty(){finalPixels=null;clearChainReview();if(ready&&!worker){status.dataset.state='dirty';status.textContent='Параметры изменены. Запустите обработку.';}state();}
 function draw(){const g=overlay.getContext('2d'),w=overlay.width,h=overlay.height;g.clearRect(0,0,w,h);function path(ps,color,width,close){if(!ps.length)return;g.beginPath();g.moveTo(ps[0][0]*w,ps[0][1]*h);for(let p of ps.slice(1))g.lineTo(p[0]*w,p[1]*h);if(close&&ps.length>2)g.closePath();g.strokeStyle=color;g.lineWidth=width;g.lineCap='round';g.lineJoin='round';g.stroke();if(ps.length===1){g.beginPath();g.arc(ps[0][0]*w,ps[0][1]*h,width/2,0,Math.PI*2);g.fillStyle=color;g.fill();}}
  for(const c of contours)path(c,'#43ee88',Math.max(3,Math.min(w,h)*.006),c!==active);path(points,'#43ee88',Math.max(3,Math.min(w,h)*.006),!active||mode!=='outline');for(const s of strokes)path(s.points,s.kind===1?'#43ee88aa':'#ff5555aa',2*s.radius*Math.min(w,h),false);}
 function pxy(e){const r=overlay.getBoundingClientRect();return [clamp((e.clientX-r.left)/r.width,0,1),clamp((e.clientY-r.top)/r.height,0,1)];}
@@ -1214,7 +1245,7 @@ async function g3Decode(file,size){
  }
 }
 async function g3Load(file){
- const token=++rev;worker?.terminate();worker=null;ready=false;active=null;points=[];contours=[];strokes=[];history=[];finalPixels=null;
+ const token=++rev;worker?.terminate();worker=null;ready=false;active=null;points=[];contours=[];strokes=[];history=[];finalPixels=null;clearChainReview();renderChain();
  source.width=overlay.width=target.width=1;source.height=overlay.height=target.height=1;modeTo('automatic');state();$('stop').disabled=true;g3CurrentFile=file||null;
  if(!file){g3SourceWidth=g3SourceHeight=0;$('image-meta').textContent='Нет фотографии';status.dataset.state='idle';status.textContent='Выберите фото (0,5–8 МП).';return;}
  status.dataset.state='loading';status.textContent='Чтение размеров и проверка бюджета…';
@@ -1235,25 +1266,110 @@ const chainNames={cf:'Closed Form Matting',foreground:'Foreground Recovery',floo
 let chainOrder=Object.keys(chainNames),chainCustom=false,chainImages=[];
 function chainDefaults(){return [...($('cf').checked?['cf']:[]),...(!$('lock').checked?['foreground']:[]),'floor','chroma','texture',...($('region').checked?['region']:[]),...($('d20').checked?['fusion',...($('scheme').value!=='portrait'?['anatomy']:[])]:[]),...($('scheme').value==='portrait'?['head']:[]),...($('shoulder-clean').checked?['shoulder']:[])];}
 let chainEnabled=new Set(chainDefaults());
-const chainStrengths=Object.create(null);let draggedChain=null;const expandedChain=new Set();
-function renderChain(){const root=$('chain-list');root.replaceChildren();chainOrder.forEach((id,i)=>{const row=document.createElement('div');row.className='chain-item';row.dataset.algorithm=id;row.draggable=!worker;const bar=document.createElement('div');bar.className='chain-bar';const name=document.createElement('button');name.type='button';name.className='chain-name';name.textContent=(i+1)+'. '+chainNames[id];name.setAttribute('aria-pressed',String(chainEnabled.has(id)));name.disabled=!!worker;name.onclick=()=>{chainCustom=true;if(chainEnabled.has(id))chainEnabled.delete(id);else{chainEnabled.add(id);if(id==='head')chainEnabled.delete('anatomy');if(id==='anatomy')chainEnabled.delete('head');}renderChain();dirty();};const toggle=document.createElement('button');toggle.type='button';toggle.className='chain-expand';toggle.textContent=expandedChain.has(id)?'⌃':'⌄';toggle.setAttribute('aria-label','Параметры '+chainNames[id]);toggle.setAttribute('aria-expanded',String(expandedChain.has(id)));toggle.onclick=()=>{expandedChain.has(id)?expandedChain.delete(id):expandedChain.add(id);renderChain();};bar.append(name,toggle);row.append(bar);if(expandedChain.has(id)){const panel=document.createElement('div');panel.className='chain-params';const configs={cf:['Радиус уточнения','chain-cf-radius',1,12,4],foreground:['Сила восстановления RGB','chain-rgb-strength',0,100,100],texture:['Интенсивность','chain-strength',3,4,4]};const cfg=configs[id];if(cfg){const label=document.createElement('label'),input=document.createElement('input');input.type='range';input.min=cfg[2];input.max=cfg[3];input.value=$(cfg[1]).value;input.disabled=!!worker;label.textContent=cfg[0]+': '+input.value;input.oninput=()=>{ $(cfg[1]).value=input.value;label.firstChild.textContent=cfg[0]+': '+input.value;dirty();};panel.append(label,input);}else{const label=document.createElement('label'),input=document.createElement('input');input.type='range';input.min=0;input.max=100;input.value=chainStrengths[id]??100;input.disabled=!!worker;label.textContent='Сила изменения маски: '+input.value+'%';input.oninput=()=>{chainStrengths[id]=Number(input.value);label.textContent='Сила изменения маски: '+input.value+'%';dirty();};panel.append(label,input);}row.append(panel);}row.ondragstart=e=>{draggedChain=id;e.dataTransfer.setData('text/plain',id);e.dataTransfer.effectAllowed='move';};row.ondragover=e=>{if(!worker&&draggedChain){e.preventDefault();row.classList.add('drop-target');}};row.ondragleave=()=>row.classList.remove('drop-target');row.ondragend=()=>{draggedChain=null;root.querySelectorAll('.drop-target').forEach(x=>x.classList.remove('drop-target'));};row.ondrop=e=>{e.preventDefault();const from=chainOrder.indexOf(draggedChain),to=chainOrder.indexOf(id);if(!worker&&from>=0&&from!==to){chainOrder.splice(from,1);chainOrder.splice(to,0,draggedChain);chainCustom=true;dirty();}draggedChain=null;renderChain();};root.append(row);});}
-$('chain-reset').onclick=()=>{chainCustom=false;chainOrder=Object.keys(chainNames);chainEnabled=new Set(chainDefaults());renderChain();dirty();};
-$('chain-preview').onchange=()=>{const s=chainImages[Number($('chain-preview').value)];if(!s)return;const c=$('chain-canvas');c.width=source.width;c.height=source.height;c.getContext('2d').putImageData(new ImageData(s.pixels,c.width,c.height),0,0);};
-function showChain(data){$('chain-canvas').width=1;$('chain-canvas').height=1;chainImages=data.snapshots||[];$('chain-log').textContent=(data.metrics.chain||[]).map(s=>chainNames[s.id]+': '+s.state+' · '+s.ms+' ms '+s.reason).join('\n');$('chain-preview').replaceChildren(new Option('Выберите этап','-1'),...chainImages.map((s,i)=>new Option((chainNames[s.id]||'Base segmentation'),String(i))));}
+const parameterSchema=chainParameterSchema();let chainParameters={},chainStrengths={},draggedChain=null,expandedChain=null;
+const chainIds=()=>chainOrder.filter(id=>chainEnabled.has(id));
+function resetChain(){
+ chainCustom=false;chainOrder=Object.keys(chainNames);chainEnabled=new Set(chainDefaults());
+ chainParameters={};chainStrengths={};expandedChain=null;
+ $('chain-strength').value='4';$('chain-cf-radius').value='4';$('chain-rgb-strength').value='100';
+ $('base-portrait').checked=$('base-strand').checked=true;$('base-sensitivity').value='50';
+ renderChain();dirty();
+}
+function moveChain(from,to){
+ if(worker||from===to||from<0||to<0||to>=chainOrder.length)return;
+ const [id]=chainOrder.splice(from,1);chainOrder.splice(to,0,id);chainCustom=true;renderChain();dirty();
+}
+function renderChain(){
+ const root=$('chain-list');root.replaceChildren();
+ const button=(label,cls,action,disabled=false)=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.className=cls;b.disabled=disabled;b.onclick=action;return b;};
+ chainOrder.forEach((id,i)=>{
+  const row=document.createElement('div');row.className='chain-item';row.dataset.algorithm=id;
+  const bar=document.createElement('div');bar.className='chain-bar';
+  const handle=button('⠿','chain-handle',()=>{},!!worker);handle.draggable=!worker;
+  handle.title='Перетащить '+chainNames[id];handle.setAttribute('aria-label',handle.title);
+  handle.ondragstart=e=>{draggedChain=id;e.dataTransfer.setData('text/plain',id);e.dataTransfer.effectAllowed='move';};
+  handle.onkeydown=e=>{if(e.key==='ArrowUp'||e.key==='ArrowDown'){e.preventDefault();moveChain(i,i+(e.key==='ArrowUp'?-1:1));root.querySelector('[data-algorithm="'+id+'"] .chain-handle')?.focus();}};
+  handle.ondragend=()=>{draggedChain=null;root.querySelectorAll('.drop-target').forEach(x=>x.classList.remove('drop-target'));};
+  const name=button((i+1)+'. '+chainNames[id],'chain-name',()=>{
+   chainCustom=true;if(chainEnabled.has(id))chainEnabled.delete(id);else{chainEnabled.add(id);if(id==='head')chainEnabled.delete('anatomy');if(id==='anatomy')chainEnabled.delete('head');}renderChain();dirty();
+  },!!worker);name.setAttribute('aria-pressed',String(chainEnabled.has(id)));
+  const toggle=button(expandedChain===id?'⌃':'⌄','chain-expand',()=>{expandedChain=expandedChain===id?null:id;renderChain();});
+  toggle.setAttribute('aria-label','Параметры '+chainNames[id]);toggle.setAttribute('aria-expanded',String(expandedChain===id));
+  bar.append(handle,name,toggle);row.append(bar);
+  if(expandedChain===id){
+   const panel=document.createElement('div');panel.className='chain-params';
+   function slider(label,min,max,step,value,change,key){
+    const l=document.createElement('label'),o=document.createElement('output'),input=document.createElement('input');
+    l.textContent=label+' · ';o.textContent=value;input.type='range';input.min=min;input.max=max;input.step=step;input.value=value;
+    input.dataset.parameter=key;input.disabled=!!worker;input.setAttribute('aria-label',label);
+    input.oninput=()=>{const v=Number(input.value);o.textContent=v;change(v);dirty();};l.append(o,input);panel.append(l);
+   }
+   const cfg=parameterSchema[id];slider(cfg.label,cfg.min,cfg.max,cfg.step,chainParameters[id]??cfg.default,v=>chainParameters[id]=v,id);
+   slider('Сила изменения (%)',0,100,1,chainStrengths[id]??100,v=>chainStrengths[id]=v,'strength');
+   if(id==='texture'){
+    const l=document.createElement('label');l.textContent='Режим текстуры';
+    const sel=document.createElement('select');sel.append(new Option('3 · мягко','3'),new Option('4 · активно','4'));sel.value=$('chain-strength').value;sel.disabled=!!worker;
+    sel.onchange=()=>{$('chain-strength').value=sel.value;dirty();};l.append(sel);panel.append(l);
+   }
+   panel.append(button('Сбросить параметры этапа','chain-param-reset',()=>{delete chainParameters[id];delete chainStrengths[id];if(id==='texture')$('chain-strength').value='4';renderChain();dirty();},!!worker));
+   row.append(panel);
+  }
+  row.ondragover=e=>{if(!worker&&draggedChain){e.preventDefault();e.dataTransfer.dropEffect='move';row.classList.add('drop-target');}};
+  row.ondragleave=e=>{if(!row.contains(e.relatedTarget))row.classList.remove('drop-target');};
+  row.ondrop=e=>{e.preventDefault();const from=chainOrder.indexOf(draggedChain),to=chainOrder.indexOf(id);draggedChain=null;root.querySelectorAll('.drop-target').forEach(x=>x.classList.remove('drop-target'));moveChain(from,to);};
+  root.append(row);
+ });
+ $('chain-reset').disabled=$('chain-import').disabled=$('chain-inspect').disabled=!!worker;
+ for(const id of ['base-portrait','base-strand','base-sensitivity'])$(id).disabled=!!worker;
+ $('chain-count').textContent=chainIds().length+' / '+chainOrder.length+' активны';
+}
+$('chain-reset').onclick=resetChain;
+for(const id of ['base-portrait','base-strand','base-sensitivity','chain-inspect'])$(id).addEventListener('input',dirty);
+$('chain-preview').onchange=()=>{
+ const snap=chainImages[Number($('chain-preview').value)];const c=$('chain-canvas');$('chain-png').disabled=!snap;
+ if(!snap){c.width=c.height=1;return;}c.width=source.width;c.height=source.height;c.getContext('2d').putImageData(new ImageData(snap.pixels,c.width,c.height),0,0);$('chain-zoom').onchange();
+};
+function clearChainReview(){
+ chainImages=[];$('chain-canvas').width=$('chain-canvas').height=1;$('chain-png').disabled=true;
+ $('chain-log').textContent='';$('chain-preview').replaceChildren(new Option('Выберите этап','-1'));
+}
+function showChain(data){
+ clearChainReview();chainImages=data.snapshots||[];
+ $('chain-log').textContent=(data.metrics.chain||[]).map((s,i)=>(i+1)+'. '+chainNames[s.id]+': '+(s.state==='executed'?'выполнен':'пропущен')+' · '+s.ms+' ms · порог '+s.parameter+' · '+s.strength+'% '+s.reason).join('\n');
+ $('chain-preview').replaceChildren(new Option('Выберите этап','-1'),...chainImages.map((s,i)=>new Option((chainNames[s.id]||'Base segmentation'),String(i))));
+}
 function syncChain(){if(!chainCustom){chainEnabled=new Set(chainDefaults());renderChain();}}
 for(const id of ['d20','region','shoulder-clean','cf','lock'])$(id).addEventListener('change',syncChain);
-$('chain-export').onclick=()=>{const blob=new Blob([JSON.stringify({version:2,scheme:$('scheme').value,order:chainOrder,enabled:[...chainEnabled],textureStrength:Number($('chain-strength').value),chainStrengths:{...chainStrengths},cfRadius:Number($('chain-cf-radius').value),rgbStrength:Number($('chain-rgb-strength').value)},null,2)],{type:'application/json'});const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='drm-chain.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
-$('chain-import').onchange=async()=>{if(worker)return;try{const f=$('chain-import').files[0];if(!f||f.size>16000)throw Error('Invalid preset file');const p=JSON.parse(await f.text()),keys=Object.keys(chainNames);if(p.version!==2||!Array.isArray(p.order)||p.order.length!==keys.length||new Set(p.order).size!==keys.length||p.order.some(k=>!keys.includes(k))||!Array.isArray(p.enabled)||p.enabled.some(k=>!keys.includes(k))||!['smart','classic','uniform','group','portrait'].includes(p.scheme)||![3,4].includes(p.textureStrength))throw Error('Invalid preset');for(const k of keys){const v=p.chainStrengths?.[k];chainStrengths[k]=Number.isFinite(v)?Math.max(0,Math.min(100,v)):100;}$('chain-cf-radius').value=String(Math.max(1,Math.min(12,Number(p.cfRadius)||4)));$('chain-rgb-strength').value=String(Number.isFinite(p.rgbStrength)?Math.max(0,Math.min(100,p.rgbStrength)):100);chainOrder=p.order;chainEnabled=new Set(p.enabled);chainCustom=true;$('scheme').value=p.scheme;$('chain-strength').value=String(p.textureStrength);renderChain();dirty();}catch(e){status.textContent=e.message;}};
-$('chain-png').onclick=()=>{const s=chainImages[Number($('chain-preview').value)];if(!s)return;$('chain-canvas').toBlob(b=>{if(!b)return;const u=URL.createObjectURL(b),a=document.createElement('a');a.href=u;a.download=s.id+'.png';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);});};
+$('chain-export').onclick=()=>{
+ const blob=new Blob([JSON.stringify({version:3,scheme:$('scheme').value,order:chainOrder,enabled:chainIds(),textureStrength:Number($('chain-strength').value),chainStrengths,chainParameters,base:{portrait:$('base-portrait').checked,strand:$('base-strand').checked,sensitivity:Number($('base-sensitivity').value)}},null,2)],{type:'application/json'});
+ const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='drm-chain.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+};
+$('chain-import').onchange=async()=>{
+ if(worker)return;try{
+ const f=$('chain-import').files[0];if(!f||f.size>16000)throw Error('Invalid preset file');
+ const p=JSON.parse(await f.text()),keys=Object.keys(chainNames);if(worker)return;
+ if(![2,3].includes(p.version)||!Array.isArray(p.order)||p.order.length!==keys.length||new Set(p.order).size!==keys.length||p.order.some(k=>!keys.includes(k))||!Array.isArray(p.enabled)||new Set(p.enabled).size!==p.enabled.length||p.enabled.some(k=>!keys.includes(k))||(p.enabled.includes('head')&&p.enabled.includes('anatomy'))||!['smart','classic','uniform','group','portrait'].includes(p.scheme)||![3,4].includes(p.textureStrength))throw Error('Invalid preset');
+ const legacy=p.cfRadius!==undefined?{cf:p.cfRadius}:{};
+ const legacyMix={...(p.chainStrengths??{})};
+ if(p.version===2&&p.rgbStrength!==undefined){if(!Number.isFinite(p.rgbStrength)||p.rgbStrength<0||p.rgbStrength>100)throw Error('Invalid RGB strength');legacyMix.foreground=Math.round((legacyMix.foreground??100)*p.rgbStrength/100);}
+ const {parameters,mix}=validateChainParameters(p.version===2?legacy:p.chainParameters,p.version===2?legacyMix:p.chainStrengths);
+ const base=p.base??{portrait:true,strand:true,sensitivity:50};
+ if(typeof base.portrait!=='boolean'||typeof base.strand!=='boolean'||!Number.isFinite(base.sensitivity)||base.sensitivity<0||base.sensitivity>100)throw Error('Invalid base settings');
+ chainParameters=parameters;chainStrengths=mix;chainOrder=p.order;chainEnabled=new Set(p.enabled);chainCustom=true;
+ $('scheme').value=p.scheme;$('chain-strength').value=String(p.textureStrength);
+ $('base-portrait').checked=base.portrait;$('base-strand').checked=base.strand;$('base-sensitivity').value=String(base.sensitivity);
+ expandedChain=null;renderChain();dirty();status.textContent='Схема загружена. Запустите обработку.';
+ }catch(e){status.textContent='Ошибка схемы: '+e.message;}finally{$('chain-import').value='';}
+};
+$('chain-png').onclick=()=>{const snap=chainImages[Number($('chain-preview').value)];if(!snap)return;$('chain-canvas').toBlob(b=>{if(!b)return;const u=URL.createObjectURL(b),a=document.createElement('a');a.href=u;a.download=snap.id+'.png';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);});};
 $('chain-zoom').onchange=()=>{$('chain-canvas').style.width=(Number($('chain-zoom').value)*$('chain-canvas').width/100)+'px';};
-$('chain-preview').addEventListener('change',()=> $('chain-zoom').onchange());
 renderChain();
-const workerScript=[algorithmicClosedForm,algorithmicForegroundRecovery,d9,autoContours,d12,flatBackdrop,chromaticCleanup,textureCleanup,regionRefine,d20Fusion,humanGeometry22,independentRGBHead,shoulderBackdropCleanup,floorCleanup,runD13].map(fn=>fn.toString()).join("\n")+"\nself.onmessage=({data})=>{try{const r=runD13(new Uint8ClampedArray(data.buffer),data.w,data.h,data.opts);self.postMessage(r,[r.pixels.buffer]);}catch(e){self.postMessage({error:e.message});}}";
-$('run').onclick=()=>{if(!ready||worker)return;const selected=chainOrder.filter(k=>chainEnabled.has(k));if(chainCustom&&selected.includes('head')&&(selected.includes('anatomy'))){status.textContent='Несовместимая цепочка: Head исключает Human Geometry';return;}const token=++rev,w=source.width,h=source.height,input=source.getContext('2d').getImageData(0,0,w,h).data;finalPixels=null;status.dataset.state='running';status.textContent='Уточнение формы и прозрачности…';const url=URL.createObjectURL(new Blob([workerScript],{type:'text/javascript'}));function finish(error,data){if(token!==rev)return;worker?.terminate();worker=null;$('stop').disabled=true;if(error){renderChain();status.dataset.state='error';status.textContent='Ошибка: '+error;state();return;}target.width=w;target.height=h;finalPixels=data.pixels;target.getContext('2d').putImageData(new ImageData(finalPixels,w,h),0,0);window.algorithmicV2Metrics=data.metrics;showChain(data);renderChain();status.dataset.state='done';status.textContent=`Готово · ${data.metrics.route==='manual-contour'?'ручной режим':data.metrics.route==='automatic-group'?'авто: группа':data.metrics.route==='automatic-uniform'?'авто: однородный фон':data.metrics.route==='existing-alpha'?'исходная прозрачность':'авто'} · ${data.metrics.ms} мс · ${data.metrics.cf.applied?'CF применён':('CF: '+data.metrics.cf.reason)} · ${data.metrics.ml.applied?'цвет уточнён':'RGB Lock'}${data.metrics.d20?(data.metrics.d20.selected==='D18'?' · исходная маска сохранена':' · уточнено '+data.metrics.d20.changed+' px'):''}`;if(data.metrics.d22?.changed)status.textContent+=' · анатомия: '+data.metrics.d22.changed+' px';if(data.metrics.rgbHead)status.textContent+=data.metrics.rgbHead.added||data.metrics.rgbHead.removed?' · RGB Head: +'+data.metrics.rgbHead.added+' / −'+data.metrics.rgbHead.removed+' px':' · RGB Head: '+data.metrics.rgbHead.reason;if(data.metrics.shoulderClean)status.textContent+=data.metrics.shoulderClean.removed?' · фон плеча −'+data.metrics.shoulderClean.removed+' px':' · плечи: '+data.metrics.shoulderClean.reason;if(data.metrics.fallback)status.textContent+=' · резервная схема Classic';state();}try{worker=new Worker(url);state();renderChain();$('stop').disabled=false;worker.onmessage=({data})=>finish(data.error,data);worker.onerror=e=>finish(e.message||'Ошибка Worker');worker.postMessage({buffer:input.buffer,w,h,opts:{chainStrengths:{...chainStrengths},cfRadius:Number($('chain-cf-radius').value),rgbStrength:Number($('chain-rgb-strength').value)/100,portraitRefine:$('base-portrait').checked,strandRefine:$('base-strand').checked,sensitivity:Number($('base-sensitivity').value),chain:chainOrder.filter(k=>chainEnabled.has(k)),inspect:$('chain-inspect').checked,textureStrength:Number($('chain-strength').value),scheme:$('scheme').value,points,contours,strokes,band:Number($('band').value)/100,rgbLock:$('lock').checked,closedForm:$('cf').checked,group:$('group').checked,region:$('region').checked,shoulderClean:$('shoulder-clean').checked,d20:$('d20').checked,hair:$('hair').checked}},[input.buffer]);}catch(e){finish(e.message);}finally{URL.revokeObjectURL(url);}};
-$('stop').onclick=()=>{++rev;worker?.terminate();worker=null;$('stop').disabled=true;status.dataset.state='stopped';status.textContent='Остановлено';state();renderChain();};
+const workerScript=[algorithmicClosedForm,algorithmicForegroundRecovery,d9,autoContours,d12,flatBackdrop,chromaticCleanup,textureCleanup,regionRefine,d20Fusion,humanGeometry22,independentRGBHead,shoulderBackdropCleanup,chainParameterSchema,validateChainParameters,floorCleanup,runD13].map(fn=>fn.toString()).join("\n")+"\nself.onmessage=({data})=>{try{const r=runD13(new Uint8ClampedArray(data.buffer),data.w,data.h,data.opts);self.postMessage(r,[r.pixels.buffer]);}catch(e){self.postMessage({error:e.message});}}";
+$('run').onclick=()=>{if(!ready||worker)return;const selected=chainIds();if(chainCustom&&selected.includes('head')&&(selected.includes('anatomy'))){status.textContent='Несовместимая цепочка: Head исключает Human Geometry';return;}const token=++rev,w=source.width,h=source.height,input=source.getContext('2d').getImageData(0,0,w,h).data;finalPixels=null;clearChainReview();status.dataset.state='running';status.textContent='Уточнение формы и прозрачности…';const url=URL.createObjectURL(new Blob([workerScript],{type:'text/javascript'}));function finish(error,data){if(token!==rev)return;worker?.terminate();worker=null;$('stop').disabled=true;if(!error&&JSON.stringify(data.metrics.chain.map(s=>s.id))!==JSON.stringify(selected))error='Порядок Worker не совпадает с выбранной цепочкой';if(error){renderChain();status.dataset.state='error';status.textContent='Ошибка: '+error;state();return;}target.width=w;target.height=h;finalPixels=data.pixels;target.getContext('2d').putImageData(new ImageData(finalPixels,w,h),0,0);window.algorithmicV2Metrics=data.metrics;showChain(data);renderChain();status.dataset.state='done';status.textContent=`Готово · ${data.metrics.route==='manual-contour'?'ручной режим':data.metrics.route==='automatic-group'?'авто: группа':data.metrics.route==='automatic-uniform'?'авто: однородный фон':data.metrics.route==='existing-alpha'?'исходная прозрачность':'авто'} · ${data.metrics.ms} мс · ${data.metrics.cf.applied?'CF применён':('CF: '+data.metrics.cf.reason)} · ${data.metrics.ml.applied?'цвет уточнён':'RGB Lock'}${data.metrics.d20?(data.metrics.d20.selected==='D18'?' · исходная маска сохранена':' · уточнено '+data.metrics.d20.changed+' px'):''}`;if(data.metrics.d22?.changed)status.textContent+=' · анатомия: '+data.metrics.d22.changed+' px';if(data.metrics.rgbHead)status.textContent+=data.metrics.rgbHead.added||data.metrics.rgbHead.removed?' · RGB Head: +'+data.metrics.rgbHead.added+' / −'+data.metrics.rgbHead.removed+' px':' · RGB Head: '+data.metrics.rgbHead.reason;if(data.metrics.shoulderClean)status.textContent+=data.metrics.shoulderClean.removed?' · фон плеча −'+data.metrics.shoulderClean.removed+' px':' · плечи: '+data.metrics.shoulderClean.reason;if(data.metrics.fallback)status.textContent+=' · резервная схема Classic';state();}try{worker=new Worker(url);state();renderChain();$('stop').disabled=false;worker.onmessage=({data})=>finish(data.error,data);worker.onerror=e=>finish(e.message||'Ошибка Worker');worker.postMessage({buffer:input.buffer,w,h,opts:{chainStrengths:{...chainStrengths},chainParameters:{...chainParameters},portraitRefine:$('base-portrait').checked,strandRefine:$('base-strand').checked,sensitivity:Number($('base-sensitivity').value),chain:selected,inspect:$('chain-inspect').checked,textureStrength:Number($('chain-strength').value),scheme:$('scheme').value,points,contours,strokes,band:Number($('band').value)/100,rgbLock:$('lock').checked,closedForm:$('cf').checked,group:$('group').checked,region:$('region').checked,shoulderClean:$('shoulder-clean').checked,d20:$('d20').checked,hair:$('hair').checked}},[input.buffer]);}catch(e){finish(e.message);}finally{URL.revokeObjectURL(url);}};
+$('stop').onclick=()=>{++rev;worker?.terminate();worker=null;$('stop').disabled=true;clearChainReview();status.dataset.state='stopped';status.textContent='Остановлено';state();renderChain();};
 $('save').onclick=()=>{if(!finalPixels)return;target.toBlob(blob=>{if(!blob)return;const a=document.createElement('a'),url=URL.createObjectURL(blob);a.href=url;a.download=fileName+'-algorithmic-v2.png';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);},'image/png');};state();
 
 $('scheme').onchange=()=>{if(!chainCustom){chainEnabled=new Set(chainDefaults());renderChain();}dirty();if(ready&&!worker)$('run').click();};
-$('reset').onclick=()=>{if(worker)return;$('scheme').value='smart';$('resolution').value='4';$('d20').checked=$('cf').checked=$('lock').checked=$('hair').checked=$('auto').checked=true;$('region').checked=$('group').checked=$('shoulder-clean').checked=false;$('band').value='6.5';$('brush').value='1';$('band').oninput();$('brush').oninput();if(g3CurrentFile)g3Load(g3CurrentFile);else{points=[];contours=[];strokes=[];history=[];modeTo('automatic');dirty();draw();state();}};
+$('reset').onclick=()=>{if(worker)return;$('scheme').value='smart';$('resolution').value='4';$('d20').checked=$('cf').checked=$('lock').checked=$('hair').checked=$('auto').checked=true;$('region').checked=$('group').checked=$('shoulder-clean').checked=false;$('band').value='6.5';$('brush').value='1';$('band').oninput();$('brush').oninput();resetChain();if(g3CurrentFile)g3Load(g3CurrentFile);else{points=[];contours=[];strokes=[];history=[];modeTo('automatic');dirty();draw();state();}};
 
 </script></body></html>

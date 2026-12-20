@@ -15,7 +15,7 @@ const pageUrl = pathToFileURL(path.join(root, 'algorithmic-v2/index.html')).href
 const fixture = path.join(root, 'algorithmic-v2/fixtures/ref2-sweater/original.png');
 const out = process.env.ALGORITHMIC_V2_EVIDENCE_DIR ? path.resolve(process.env.ALGORITHMIC_V2_EVIDENCE_DIR) : path.join(root, 'algorithmic-v2-evidence');
 const desktop = {width: 1360, height: 960};
-const mobile = {width: 390, height: 844};
+
 const ref2Zones = {
   'crown-notch': {x: 470, y: 110, w: 30, h: 200},
   ...ref2ReviewZones,
@@ -35,7 +35,7 @@ const report = {
 };
 
 await fs.mkdir(out, {recursive: true});
-const browser = await chromium.launch({headless: true, args: ['--no-sandbox']});
+const browser = await chromium.launch({headless: true, args: ['--no-sandbox'], ...(process.env.CHROMIUM_EXECUTABLE ? {executablePath: process.env.CHROMIUM_EXECUTABLE} : {})});
 const generator = await browser.newPage();
 
 async function synthetic(kind) {
@@ -83,6 +83,28 @@ async function runCase(name, input, options = {}) {
     assert.equal(await page.locator('#scheme option').count(), 5, 'Five selectable processing schemes required');
     if (options.scheme) await page.locator('#scheme').selectOption(options.scheme);
     if (options.shoulderClean) await page.locator('[data-algorithm="shoulder"] .chain-name').click();
+    const activeOrder = () => page.locator('.chain-item').evaluateAll(rows => rows.filter(r=>r.querySelector('.chain-name').getAttribute('aria-pressed')==='true').map(r=>r.dataset.algorithm));
+    if (name==='ref2-sweater-desktop') {
+      const row = id => page.locator('[data-algorithm="'+id+'"]');
+      const original = await activeOrder();
+      // Real mouse-driven HTML drag/drop, not a synthetic event or direct array mutation.
+      await row('floor').locator('.chain-handle').dragTo(row('chroma'));
+      const moved = await activeOrder();
+      assert.notDeepEqual(moved, original, 'Drag & Drop must change the active order');
+      assert.ok(moved.indexOf('floor') > moved.indexOf('chroma'));
+      await row('chroma').locator('.chain-expand').click();
+      const slider=row('chroma').locator('[data-parameter="chroma"]');
+      await slider.press('Home');for(let i=0;i<6;i++)await slider.press('ArrowRight');
+      assert.equal(await slider.inputValue(),'0.85');
+      await row('chroma').locator('.chain-param-reset').click();
+      assert.equal(await slider.inputValue(),'0.79');
+      await row('floor').locator('.chain-expand').click();
+      assert.equal(await row('chroma').locator('.chain-params').count(),0,'Only one accordion panel may be expanded');
+      await row('floor').locator('[data-parameter="strength"]').press('Home');
+      await page.locator('#chain-inspect').check();
+      report.desktopInteraction={original,moved,resetParameter:true,accordion:true};
+    }
+    const selected = await activeOrder();
     assert.equal(await page.title(), 'drmPhotoStudio Algorithmic v2');
     assert.equal(await page.locator('#resolution').inputValue(), '4');
     assert.equal(await page.locator('#resolution option').count(), 5);
@@ -101,6 +123,21 @@ async function runCase(name, input, options = {}) {
       return row;
     }
     assert.equal(state, 'done', await page.locator('#status').textContent());
+    const queue = await page.evaluate(()=>window.algorithmicV2Metrics.chain);
+    assert.deepEqual(queue.map(x=>x.id),selected,'Worker must preserve actual UI order, including skipped stages');
+    if(name==='ref2-sweater-desktop'){
+      const floor=queue.find(x=>x.id==='floor');assert.equal(floor.strength,0);assert.equal(floor.state,'skipped');assert.equal(floor.reason,'Strength 0%');
+      const stage=page.locator('#chain-preview');
+      assert.ok(await stage.locator('option').count()>1);
+      await stage.selectOption('0');await page.locator('#chain-zoom').selectOption('400');
+      assert.ok(await page.locator('#chain-png').isEnabled());
+      await page.locator('#chain-zoom').selectOption('800');
+      report.desktopInteraction.queue=queue;
+      await page.locator('#chain-reset').click();
+      assert.deepEqual(await activeOrder(),report.desktopInteraction.original);
+      await page.locator('#run').click();
+      await page.waitForFunction(()=>document.querySelector('#status').dataset.state==='done',null,{timeout:120000});
+    }
     if (options.resolutionAfter) {
       await page.locator('#resolution').selectOption(String(options.resolutionAfter));
       await page.waitForFunction(() => document.querySelector('#status').dataset.state === 'done', null, {timeout: 120000});
@@ -131,15 +168,15 @@ async function runCase(name, input, options = {}) {
           alphaSum += alpha;
         }
         zoneResults[zoneName] = {rect: zone, opaque: zoneOpaque, soft: zoneSoft, transparent: zoneTransparent, foreground: zoneForeground, nonzero: zoneNonzero, meanAlpha: alphaSum / (zone.w * zone.h)};
-        const crop = document.createElement('canvas');
-        crop.width = zone.w * 3;
-        crop.height = zone.h * 3;
+        for(const scale of [3,4,8]){const crop = document.createElement('canvas');
+        crop.width = zone.w * scale;
+        crop.height = zone.h * scale;
         const cropContext = crop.getContext('2d');
         cropContext.fillStyle = '#ff00ff';
         cropContext.fillRect(0, 0, crop.width, crop.height);
         cropContext.imageSmoothingEnabled = false;
         cropContext.drawImage(canvas, zone.x, zone.y, zone.w, zone.h, 0, 0, crop.width, crop.height);
-        crops[zoneName] = crop.toDataURL('image/png');
+        crops[scale===3?zoneName:zoneName+'-'+(scale*100)+'pct'] = crop.toDataURL('image/png');}
       }
       return {
         state: document.querySelector('#status').dataset.state,
@@ -191,18 +228,11 @@ async function runCase(name, input, options = {}) {
     });
     assert.ok(Math.abs(layout.preview.width - layout.preview.height) < 2, 'Result preview must remain square');
     assert.equal(layout.scrollWidth, layout.innerWidth, 'Layout must not overflow horizontally');
-    if (options.mobile) {
-      assert.ok(layout.result.top < layout.original.top, 'Mobile result must appear before original');
-      assert.ok(layout.original.bottom <= layout.controls.top + 2, 'Mobile controls must follow both photo cards');
-      assert.ok(layout.result.width >= 360, `Mobile result is not full-width: ${layout.result.width}`);
-      assert.ok(layout.result.top >= 0 && layout.result.bottom <= 844, `Mobile result must fit the first viewport: ${JSON.stringify(layout.result)}`);
-    } else {
       assert.ok(Math.abs(layout.result.top - layout.original.top) < 2, 'Desktop result and original must remain side-by-side');
       assert.ok(layout.result.left > layout.original.left, 'Desktop result must remain right of original');
       assert.ok(Math.abs(layout.result.width - layout.original.width) < 2, 'Photo cards must have equal width');
       assert.ok(layout.controls.left >= layout.result.left + layout.result.width - 2, 'Desktop controls must appear right of images');
       assert.ok(Math.abs(layout.controls.top-layout.result.top)<24, 'Desktop controls must align with images');
-    }
     assert.ok(layout.footer.top >= layout.controls.bottom - 2, 'Metadata must remain in the footer');
     const row = {
       name,

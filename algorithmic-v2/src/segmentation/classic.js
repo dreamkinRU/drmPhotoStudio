@@ -31,7 +31,7 @@ function algorithmicClosedForm(src,w,h,out,radius){
   for(let k=0;k<tail;k++){let i=q[k],a=clamp(xv[k],0,src[i*4+3]/255);out[i*4+3]=Math.round(a*255);}
   return {applied:true,unknown:tail,iterations:iter,residual:Math.sqrt(err/Math.max(norm,1e-12))};
  }
-function algorithmicForegroundRecovery(src,w,h,out){
+function algorithmicForegroundRecovery(src,w,h,out,minAlpha=1){
  const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
   const factor=Math.min(1,Math.sqrt(2000000/(w*h))),w0=Math.max(2,Math.round(w*factor)),h0=Math.max(2,Math.round(h*factor)),levels=Math.ceil(Math.log2(Math.max(w0,h0)));let fp=new Float32Array(3),bp=new Float32Array(3),fc=0,bc=0;
   for(let i=0;i<w*h;i++){let a=out[4*i+3];if(a>229){fc++;for(let c=0;c<3;c++)fp[c]+=src[4*i+c]/255;}if(a<26){bc++;for(let c=0;c<3;c++)bp[c]+=src[4*i+c]/255;}}
@@ -43,7 +43,7 @@ function algorithmicForegroundRecovery(src,w,h,out){
    for(let it=0;it<iters;it++)for(let y=0;y<H;y++)for(let x=0;x<W;x++){let i=y*W+x,a=A[i],b=1-a,a00=a*a,a01=a*b,a11=b*b,j=i*3,r0=a*I[j],r1=a*I[j+1],r2=a*I[j+2],s0=b*I[j],s1=b*I[j+1],s2=b*I[j+2];for(const k of [x?i-1:i,x<W-1?i+1:i,y?i-W:i,y<H-1?i+W:i]){let d=1e-5+Math.abs(a-A[k]),p=k*3;a00+=d;a11+=d;r0+=d*F[p];r1+=d*F[p+1];r2+=d*F[p+2];s0+=d*B[p];s1+=d*B[p+1];s2+=d*B[p+2];}let d=a00*a11-a01*a01;F[j]=clamp((a11*r0-a01*s0)/d,0,1);F[j+1]=clamp((a11*r1-a01*s1)/d,0,1);F[j+2]=clamp((a11*r2-a01*s2)/d,0,1);B[j]=clamp((a00*s0-a01*r0)/d,0,1);B[j+1]=clamp((a00*s1-a01*r1)/d,0,1);B[j+2]=clamp((a00*s2-a01*r2)/d,0,1);}
    fp=F;bp=B;pw=W;ph=H;
   }
-  let changed=0;for(let y=0;y<h;y++)for(let x=0;x<w;x++){let i=(y*w+x)*4,a=out[i+3];if(a===0||a===255)continue;let j=(Math.floor(y*ph/h)*pw+Math.floor(x*pw/w))*3;for(let c=0;c<3;c++){let v=Math.round(fp[j+c]*255);if(v!==out[i+c])changed++;out[i+c]=v;}}
+  let changed=0;for(let y=0;y<h;y++)for(let x=0;x<w;x++){let i=(y*w+x)*4,a=out[i+3];if(a<minAlpha||a===255)continue;let j=(Math.floor(y*ph/h)*pw+Math.floor(x*pw/w))*3;for(let c=0;c<3;c++){let v=Math.round(fp[j+c]*255);if(v!==out[i+c])changed++;out[i+c]=v;}}
   return {applied:true,workWidth:pw,workHeight:ph,changedChannels:changed};
  }
 function d9(src,w,h,opts={}){
