@@ -23,8 +23,16 @@ function independentRGBHead(src,w,h,out){
   const center=Math.abs(x-cx)<fw*.28&&y>top+fw*.18&&y<top+fw*.88;
   if(edge&&a<12)bg.push(color);
   if(center&&a>245)fg.push(color);
-  if(Math.abs(x-cx)<fw*.48&&y>=top-fw*.45&&y<top+fw*.20&&Math.min(...bg.map(b=>Math.hypot(color[0]-b[0],color[1]-b[1],color[2]-b[2])))>55)fg.push(color);
+
  }
+ // Learn hair only after the background palette is complete.
+ const hair=[];
+ for(let y=y0;y<Math.min(y1,top+fw*.20);y+=step)for(let x=x0;x<x1;x+=step){
+  if(Math.abs(x-cx)>=fw*.48)continue;
+  const p=(y*w+x)*4,c=[src[p],src[p+1],src[p+2]];
+  if(bg.length>=8&&Math.min(...bg.map(b=>Math.hypot(c[0]-b[0],c[1]-b[1],c[2]-b[2])))>55)hair.push(c);
+ }
+ fg.push(...hair);
  if(bg.length<8||fg.length<8)return done('insufficient RGB seeds');
  // Distant fg/bg palette samples are not trustworthy: require separability.
  const distance=(p,c)=>Math.hypot(src[p]-c[0],src[p+1]-c[1],src[p+2]-c[2]);
@@ -55,7 +63,7 @@ function independentRGBHead(src,w,h,out){
   if(a<160&&cls[i]===1&&neighbor&&f+20<b&&f<46){
    // Avoid thick artificial crowns by limiting recovery to a thin fringe.
    let local=0;for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++){const j=i+dy*W+dx;if(cls[j]===1)local++;}
-   if(local>=4){edits.push([p+3,Math.max(a,Math.min(255,Math.round(255*(b-f)/(b+1))))]);proposed++;}
+   if(local>=4){edits.push([p+3,Math.max(a,Math.min(255,Math.round(255*Math.min(1,(b-f)/Math.max(1,b*.65)))))]);proposed++;}
   }else if(a>0&&a<210&&connected[i]&&b+20<f&&b<35){edits.push([p+3,Math.min(a,Math.round(a*.35))]);removable++;}
  }
  // A weak or huge proposed edit is less safe than the unmodified baseline.
